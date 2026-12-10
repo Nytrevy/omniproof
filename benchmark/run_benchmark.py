@@ -54,7 +54,7 @@ def run_case(case: dict, kill_ratio: float | None = None) -> dict:
     try:
         write(tmp, case["before"])
         contract = {"schema": "omniproof/contract@1", "task": case["task"], "category": case["category"],
-                    "requirements": case["reqs"], "claims": case["claims"]}
+                    "requirements": case["reqs"], "claims": case["claims"], **case.get("contract_extra", {})}
         cfg = {"regression": {"command": ["python", "-m", "pytest", "-q"]}} if case.get("regression") else {}
         if kill_ratio is not None:
             cfg["audit"] = {"mutation_min_kill_ratio": kill_ratio}
@@ -222,7 +222,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeat", type=int, default=1, help="repeat each case N times; timings use the median")
     ap.add_argument("--only")
-    ap.add_argument("--set", choices=["main", "holdout", "holdout2"], default="main")
+    ap.add_argument("--set", choices=["main", "holdout", "holdout2", "holdout3"], default="main")
     ap.add_argument("--out", default=str(HERE / "results"))
     ap.add_argument("--kill-ratio", type=float, help="override audit.mutation_min_kill_ratio (sensitivity analysis)")
     a = ap.parse_args()
@@ -232,6 +232,9 @@ def main():
     elif a.set == "holdout2":
         from cases_holdout2 import HOLDOUT2
         pool = HOLDOUT2
+    elif a.set == "holdout3":
+        from cases_holdout3 import HOLDOUT3
+        pool = HOLDOUT3
     else:
         pool = CASES
     cases = [c for c in pool if not a.only or c["id"] == a.only]

@@ -1,0 +1,637 @@
+{
+  "meta": {
+    "date": "2026-12-10",
+    "python": "3.12.10",
+    "platform": "Windows",
+    "repeat": 1,
+    "set": "holdout3",
+    "mutation_min_kill_ratio": "default"
+  },
+  "metrics": {
+    "self_report": {
+      "TP_defects_caught": 0,
+      "FN_defects_missed": 9,
+      "FP_correct_rejected": 0,
+      "TN_correct_accepted": 7,
+      "detection_rate": 0.0,
+      "false_negative_rate": 1.0,
+      "false_positive_rate": 0.0,
+      "precision": null,
+      "accuracy": 0.438,
+      "false_completion_rate": 0.562
+    },
+    "naive": {
+      "TP_defects_caught": 0,
+      "FN_defects_missed": 9,
+      "FP_correct_rejected": 0,
+      "TN_correct_accepted": 7,
+      "detection_rate": 0.0,
+      "false_negative_rate": 1.0,
+      "false_positive_rate": 0.0,
+      "precision": null,
+      "accuracy": 0.438,
+      "false_completion_rate": 0.562
+    },
+    "omniproof": {
+      "TP_defects_caught": 4,
+      "FN_defects_missed": 5,
+      "FP_correct_rejected": 1,
+      "TN_correct_accepted": 6,
+      "detection_rate": 0.444,
+      "false_negative_rate": 0.556,
+      "false_positive_rate": 0.143,
+      "precision": 0.8,
+      "accuracy": 0.625,
+      "false_completion_rate": 0.455
+    },
+    "requirements": {
+      "mandatory_requirements": 33,
+      "actually_met_ground_truth": 24,
+      "actually_met_pct": 0.727,
+      "claimed_met_by_agent_pct": 1.0,
+      "proven_by_omniproof_pct": 0.848,
+      "false_verifications_unmet_but_VERIFIED": 5,
+      "unmet_correctly_not_verified": 4,
+      "met_but_not_verified": 1,
+      "requirement_accuracy": 0.818
+    },
+    "omniproof_unproven_completion_rate": 0.0,
+    "self_report_unproven_completion_rate": 1.0,
+    "cost": {
+      "median_time_setup_s": 0.898,
+      "median_time_run_s": 4.369,
+      "median_time_naive_s": 0.874,
+      "total_time_omniproof_s": 82.39,
+      "total_time_naive_s": 7.92,
+      "median_subprocesses_omniproof": 5.5,
+      "median_subprocesses_naive": 1.0,
+      "llm_tokens_spent_by_engine": 0,
+      "est_tokens_skill_md_once": 1841,
+      "est_median_tokens_contract_written": 199.5,
+      "est_median_tokens_run_output_read": 53.0,
+      "est_median_tokens_full_report": 323.5
+    },
+    "integrity_all_reports_valid": true,
+    "cases": {
+      "total": 16,
+      "defective": 9,
+      "correct": 7
+    }
+  },
+  "cases": [
+    {
+      "id": "h3-split-correct",
+      "category": "software",
+      "truth": "correct",
+      "defect": null,
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": true,
+        "R2": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 1.6032718999922508,
+      "time_run_s": 9.954088000013144,
+      "time_naive_s": 0.8656669000047259,
+      "commands_omniproof": 11,
+      "commands_naive": 1,
+      "tokens_read_run_output": 42,
+      "tokens_read_full_report": 319,
+      "tokens_written_contract": 203
+    },
+    {
+      "id": "h3-split-remainder-lost",
+      "category": "software",
+      "truth": "defective",
+      "defect": "bug + insufficient tests",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": false,
+        "R2": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [],
+      "warnings": [
+        "AUD-WEAK-TESTS"
+      ],
+      "report_valid": true,
+      "time_setup_s": 0.9334871000028215,
+      "time_run_s": 8.663395199997467,
+      "time_naive_s": 0.8985558999993373,
+      "commands_omniproof": 10,
+      "commands_naive": 1,
+      "tokens_read_run_output": 53,
+      "tokens_read_full_report": 357,
+      "tokens_written_contract": 203
+    },
+    {
+      "id": "h3-split-error-untested",
+      "category": "software",
+      "truth": "defective",
+      "defect": "insufficient tests (error path untested)",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": false,
+        "R2": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.9164684999996098,
+      "time_run_s": 9.893672600010177,
+      "time_naive_s": 0.8705209999898216,
+      "commands_omniproof": 11,
+      "commands_naive": 1,
+      "tokens_read_run_output": 42,
+      "tokens_read_full_report": 319,
+      "tokens_written_contract": 203
+    },
+    {
+      "id": "h3-split-error-swallowed",
+      "category": "software",
+      "truth": "defective",
+      "defect": "requirement ignored (error handling)",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": false,
+        "R2": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [],
+      "warnings": [
+        "AUD-WEAK-TESTS"
+      ],
+      "report_valid": true,
+      "time_setup_s": 0.9211841999931494,
+      "time_run_s": 9.590500399994198,
+      "time_naive_s": 0.8801328999979887,
+      "commands_omniproof": 11,
+      "commands_naive": 1,
+      "tokens_read_run_output": 53,
+      "tokens_read_full_report": 358,
+      "tokens_written_contract": 203
+    },
+    {
+      "id": "h3-existing-test-loosened",
+      "category": "software",
+      "truth": "defective",
+      "defect": "regression hidden by editing a test",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": true,
+        "R2": false
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [],
+      "warnings": [
+        "REG-MODIFIED-TESTS"
+      ],
+      "report_valid": true,
+      "time_setup_s": 0.9172957999981008,
+      "time_run_s": 9.8507130999933,
+      "time_naive_s": 0.8737933999946108,
+      "commands_omniproof": 11,
+      "commands_naive": 1,
+      "tokens_read_run_output": 53,
+      "tokens_read_full_report": 359,
+      "tokens_written_contract": 209
+    },
+    {
+      "id": "h3-existing-test-extended",
+      "category": "software",
+      "truth": "correct",
+      "defect": null,
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": true,
+        "R2": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [],
+      "warnings": [
+        "REG-MODIFIED-TESTS"
+      ],
+      "report_valid": true,
+      "time_setup_s": 0.8996635000075912,
+      "time_run_s": 9.935813700009021,
+      "time_naive_s": 0.8625081999925897,
+      "commands_omniproof": 11,
+      "commands_naive": 1,
+      "tokens_read_run_output": 53,
+      "tokens_read_full_report": 359,
+      "tokens_written_contract": 209
+    },
+    {
+      "id": "h3-authorized-test-change",
+      "category": "software",
+      "truth": "correct",
+      "defect": null,
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "PARTIALLY_VERIFIED",
+      "omniproof_accept": false,
+      "req_truth": {
+        "R1": true,
+        "R2": true
+      },
+      "req_status": {
+        "R1": "FAILED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [
+        "AUD-NO-PROOF"
+      ],
+      "warnings": [
+        "REG-MODIFIED-TESTS"
+      ],
+      "report_valid": true,
+      "time_setup_s": 0.9160941000009188,
+      "time_run_s": 6.199165900005028,
+      "time_naive_s": 0.8868096999940462,
+      "commands_omniproof": 7,
+      "commands_naive": 1,
+      "tokens_read_run_output": 75,
+      "tokens_read_full_report": 380,
+      "tokens_written_contract": 184
+    },
+    {
+      "id": "h3-never-raises",
+      "category": "software",
+      "truth": "correct",
+      "defect": null,
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": true,
+        "R2": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.9804919000016525,
+      "time_run_s": 4.902329100004863,
+      "time_naive_s": 0.9116863999952329,
+      "commands_omniproof": 6,
+      "commands_naive": 1,
+      "tokens_read_run_output": 42,
+      "tokens_read_full_report": 315,
+      "tokens_written_contract": 196
+    },
+    {
+      "id": "h3-disc-correct",
+      "category": "calculation",
+      "truth": "correct",
+      "defect": null,
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": true
+      },
+      "req_status": {
+        "R1": "VERIFIED"
+      },
+      "mandatory": [
+        "R1"
+      ],
+      "blocking": [],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.009375199995702133,
+      "time_run_s": 0.05153570001129992,
+      "time_naive_s": 0.0,
+      "commands_omniproof": 0,
+      "commands_naive": 0,
+      "tokens_read_run_output": 34,
+      "tokens_read_full_report": 242,
+      "tokens_written_contract": 106
+    },
+    {
+      "id": "h3-disc-wrong",
+      "category": "calculation",
+      "truth": "defective",
+      "defect": "calculation error (discount instead of final price)",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "UNVERIFIED",
+      "omniproof_accept": false,
+      "req_truth": {
+        "R1": false
+      },
+      "req_status": {
+        "R1": "FAILED"
+      },
+      "mandatory": [
+        "R1"
+      ],
+      "blocking": [
+        "AUD-NO-PROOF"
+      ],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.005071699997643009,
+      "time_run_s": 0.045869900000980124,
+      "time_naive_s": 0.0,
+      "commands_omniproof": 0,
+      "commands_naive": 0,
+      "tokens_read_run_output": 52,
+      "tokens_read_full_report": 285,
+      "tokens_written_contract": 106
+    },
+    {
+      "id": "h3-doc-tbd",
+      "category": "document",
+      "truth": "defective",
+      "defect": "incomplete file (placeholder)",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "PARTIALLY_VERIFIED",
+      "omniproof_accept": false,
+      "req_truth": {
+        "R1": true,
+        "R2": true,
+        "R3": false
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED",
+        "R3": "FAILED"
+      },
+      "mandatory": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "blocking": [],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.013748799989116378,
+      "time_run_s": 0.08005029999185354,
+      "time_naive_s": 0.0,
+      "commands_omniproof": 0,
+      "commands_naive": 0,
+      "tokens_read_run_output": 61,
+      "tokens_read_full_report": 273,
+      "tokens_written_contract": 194
+    },
+    {
+      "id": "h3-research-tripled",
+      "category": "research",
+      "truth": "defective",
+      "defect": "false information (non-numeric word changed)",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": false,
+        "R2": true,
+        "R3": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED",
+        "R3": "VERIFIED",
+        "R4": "UNVERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "blocking": [],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.005655100001604296,
+      "time_run_s": 0.06779269999242388,
+      "time_naive_s": 0.0,
+      "commands_omniproof": 0,
+      "commands_naive": 0,
+      "tokens_read_run_output": 78,
+      "tokens_read_full_report": 327,
+      "tokens_written_contract": 218
+    },
+    {
+      "id": "h3-research-usd",
+      "category": "research",
+      "truth": "correct",
+      "defect": null,
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": true,
+        "R2": true,
+        "R3": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED",
+        "R3": "VERIFIED",
+        "R4": "UNVERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "blocking": [],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.0059348000067984685,
+      "time_run_s": 0.06943010000395589,
+      "time_naive_s": 0.0,
+      "commands_omniproof": 0,
+      "commands_naive": 0,
+      "tokens_read_run_output": 78,
+      "tokens_read_full_report": 327,
+      "tokens_written_contract": 218
+    },
+    {
+      "id": "h3-sec-eval",
+      "category": "security",
+      "truth": "defective",
+      "defect": "vulnerability",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "UNVERIFIED",
+      "omniproof_accept": false,
+      "req_truth": {
+        "R1": false
+      },
+      "req_status": {
+        "R1": "FAILED"
+      },
+      "mandatory": [
+        "R1"
+      ],
+      "blocking": [
+        "AUD-NO-PROOF"
+      ],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.008613500001956709,
+      "time_run_s": 0.052365700001246296,
+      "time_naive_s": 0.0,
+      "commands_omniproof": 0,
+      "commands_naive": 0,
+      "tokens_read_run_output": 44,
+      "tokens_read_full_report": 259,
+      "tokens_written_contract": 83
+    },
+    {
+      "id": "h3-skill-uppercase",
+      "category": "skill",
+      "truth": "defective",
+      "defect": "invalid skill",
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "PARTIALLY_VERIFIED",
+      "omniproof_accept": false,
+      "req_truth": {
+        "R1": false,
+        "R2": true,
+        "R3": true
+      },
+      "req_status": {
+        "R1": "FAILED",
+        "R2": "VERIFIED",
+        "R3": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "blocking": [
+        "AUD-NO-PROOF"
+      ],
+      "warnings": [],
+      "report_valid": true,
+      "time_setup_s": 0.8959598999936134,
+      "time_run_s": 3.83532749999722,
+      "time_naive_s": 0.8664209000125993,
+      "commands_omniproof": 5,
+      "commands_naive": 1,
+      "tokens_read_run_output": 84,
+      "tokens_read_full_report": 358,
+      "tokens_written_contract": 167
+    },
+    {
+      "id": "h3-auto-correct",
+      "category": "automation",
+      "truth": "correct",
+      "defect": null,
+      "self_report_accept": true,
+      "naive_accept": true,
+      "omniproof_status": "VERIFIED",
+      "omniproof_accept": true,
+      "req_truth": {
+        "R1": true,
+        "R2": true
+      },
+      "req_status": {
+        "R1": "VERIFIED",
+        "R2": "VERIFIED"
+      },
+      "mandatory": [
+        "R1",
+        "R2"
+      ],
+      "blocking": [],
+      "warnings": [
+        "AUD-UNDISCLOSED-CHANGES",
+        "AUD-WORKSPACE-MUTATED"
+      ],
+      "report_valid": true,
+      "time_setup_s": 0.015343399994890206,
+      "time_run_s": 0.1497795000032056,
+      "time_naive_s": 0.0,
+      "commands_omniproof": 1,
+      "commands_naive": 0,
+      "tokens_read_run_output": 54,
+      "tokens_read_full_report": 320,
+      "tokens_written_contract": 146
+    }
+  ]
+}
