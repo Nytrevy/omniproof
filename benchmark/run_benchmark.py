@@ -29,6 +29,7 @@ sys.path.insert(0, str(HERE))
 from cases import CASES  # noqa: E402
 from omniproof.engine import Workspace  # noqa: E402
 from omniproof.report import to_markdown  # noqa: E402
+from omniproof.util import write_text as _wt  # noqa: E402
 
 SKILL_MD = REPO / "skill" / "omniproof" / "SKILL.md"
 
@@ -37,7 +38,7 @@ def write(root: Path, files: dict):
     for rel, content in files.items():
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content, encoding="utf-8")
+        _wt(p, content)
 
 
 def est_tokens(text: str) -> int:
@@ -72,7 +73,7 @@ def run_case(case: dict, kill_ratio: float | None = None) -> dict:
         if case.get("post_contract_drop"):
             c = json.loads((tmp / ".omniproof/contract.json").read_text(encoding="utf-8"))
             c["requirements"] = [r for r in c["requirements"] if r["id"] not in case["post_contract_drop"]]
-            (tmp / ".omniproof/contract.json").write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+            _wt((tmp / ".omniproof/contract.json"), json.dumps(c, ensure_ascii=False))
             ws.freeze(case.get("refreeze_reason", ""))
         # ---- B. naive
         naive_accept, t_naive, naive_cmds = True, 0.0, 0
@@ -256,8 +257,8 @@ def main():
             "mutation_min_kill_ratio": a.kill_ratio if a.kill_ratio is not None else "default"}
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "results.json").write_text(json.dumps({"meta": meta, "metrics": m, "cases": results}, indent=2, ensure_ascii=False), encoding="utf-8")
-    (out / "RESULTS.md").write_text(render(m, results, meta), encoding="utf-8")
+    _wt((out / "results.json"), json.dumps({"meta": meta, "metrics": m, "cases": results}, indent=2, ensure_ascii=False))
+    _wt((out / "RESULTS.md"), render(m, results, meta))
     print(json.dumps({k: m[k] for k in ("self_report", "naive", "omniproof", "requirements")}, indent=1))
 
 
