@@ -1,0 +1,41 @@
+# Contract format (`.omniproof/contract.json`)
+
+```json
+{
+  "schema": "omniproof/contract@1",
+  "task": "the user's original request, verbatim",
+  "category": "software | research | document | calculation | automation | security | content | skill | general",
+  "requirements": [
+    {"id": "R1", "text": "what must be true, measurable", "mandatory": true,
+     "checks": [{"verifier": "code", "type": "pytest", "args": {"args": ["tests"]}}]},
+    {"id": "R2", "text": "friendly tone", "mandatory": false,
+     "checks": [{"verifier": "none", "reason": "tone has no objective verifier"}]}
+  ],
+  "claims": {
+    "files_modified": ["src/app.py"],
+    "tests_passed": true,
+    "statements": [{"text": "handles empty input", "requirement": "R1"}]
+  }
+}
+```
+
+## Writing good requirements
+- One requirement = one verifiable fact. Split "X and Y" into R1/R2.
+- Replace vague terms with numbers: "fast" → "under 200 ms for 10k rows"; "complete" → list the sections.
+- Mark optional only what the user marked optional ("se possível", "nice to have").
+- Include the implicit requirements: "existing tests still pass" (handled by the baseline) and "no secrets committed"
+  (`security.secrets`).
+
+## Freeze rules
+- `omniproof freeze` stores the hash and a copy of everything except `claims`.
+- Editing requirements or checks afterwards without re-freezing → `AUD-CONTRACT-TAMPERED` (blocking).
+- Re-freezing after removing or weakening requirements or checks → `AUD-CONTRACT-WEAKENED` (blocking), unless the
+  reason starts with `user-approved:`. That reason is shown in the report, so only use it when the user said so.
+- Adding requirements or checks is always allowed (re-freeze with a reason).
+
+## Claims (cross-examined, never trusted)
+- `files_modified`: compared with the real diff from the baseline. A claimed file whose content did not change →
+  `AUD-FALSE-CLAIM-FILES` (blocking). Changes that were not declared → warning.
+- `tests_passed: true`: there must be an engine-observed passing test execution in the same run, or
+  `AUD-FALSE-CLAIM-TESTS` (blocking).
+- `statements`: each one is linked to a requirement. Statements about unproven requirements are listed as warnings.

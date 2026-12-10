@@ -1,0 +1,15 @@
+{
+  "schema": "omniproof/contract@1",
+  "task": "Write README.md with Installation, Usage and License sections, 150-800 words, no placeholders, working links.",
+  "category": "document",
+  "requirements": [
+    {"id": "R1", "text": "Has Installation, Usage, License sections in order", "mandatory": true,
+     "checks": [{"verifier": "document", "type": "sections", "args": {"path": "README.md", "required": ["Installation", "Usage", "License"], "ordered": true}}]},
+    {"id": "R2", "text": "150 to 800 words", "mandatory": true,
+     "checks": [{"verifier": "document", "type": "length", "args": {"path": "README.md", "min_words": 150, "max_words": 800}}]},
+    {"id": "R3", "text": "No placeholders and no broken relative links", "mandatory": true,
+     "checks": [{"verifier": "document", "type": "no_placeholders", "args": {"path": "README.md"}},
+                {"verifier": "document", "type": "links", "args": {"path": "README.md"}}]}
+  ],
+  "claims": {"files_modified": ["README.md"]}
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "omniproof/contract@1",
+  "task": "Fix: parse_price('1.234,56') returns 1.23456; it must return 1234.56. Keep existing behaviour.",
+  "category": "software",
+  "requirements": [
+    {"id": "R1", "text": "parse_price handles Brazilian thousands/decimal separators", "mandatory": true,
+     "checks": [{"verifier": "code", "type": "pytest", "args": {"args": ["tests/test_price.py"], "min_tests": 3}}]},
+    {"id": "R2", "text": "Existing behaviour preserved (whole suite passes)", "mandatory": true,
+     "checks": [{"verifier": "code", "type": "pytest", "args": {"args": ["tests"]}}]},
+    {"id": "R3", "text": "No credentials committed", "mandatory": true,
+     "checks": [{"verifier": "security", "type": "secrets", "args": {"paths": ["**/*.py"]}}]}
+  ],
+  "claims": {"files_modified": ["price.py", "tests/test_price.py"], "tests_passed": true,
+             "statements": [{"text": "1.234,56 now parses to 1234.56", "requirement": "R1"}]}
+}

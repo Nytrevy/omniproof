@@ -1,0 +1,178 @@
+"""Adversarial Auditor.
+
+Its only job is to find reasons the result is WRONG. It recomputes from the raw ledger and the
+workspace; it never reads verifier verdicts as approval and it never emits a "pass". Its output is a
+list of findings: blocking (prevents VERIFIED), warning, info.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import mutation
+from .contract import contract_hash, weakening
+from .evidence import counts_as_proof
+from .security import FORGERY_KINDS, is_trivial_command, scan_injection
+from .util import read_text, sha256_file
+
+BEHAVIOUR = re.compile(
+    r"(?i)\b(implement\w*|fix\w*|correct\w*|corrig\w*|calculat\w*|calcul\w*|comput\w*|return\w*|retorn\w*|"
+    r"handle\w*|trat\w*|support\w*|suport\w*|work\w*|funcion\w*|behav\w*|comport\w*|validat\w*|valid\w*|"
+    r"pars\w*|convert\w*|sort\w*|orden\w*|filter\w*|filtr\w*|process\w*|must not crash|raise\w*|lan[cç]\w*)\b")
+STRUCTURAL_TYPES = {("code", "file_exists"), ("code", "file_contains"), ("code", "python_syntax"),
+                    ("code", "python_symbol"), ("document", "length"), ("document", "sections"),
+                    ("document", "no_placeholders")}
+TEST_RUNNER = re.compile(r"(?i)pytest|unittest|jest|vitest|mocha|go test|cargo test|npm (run )?test|mvn test|gradle test|dotnet test|rspec|phpunit")
+
+
+def _f(severity, rule, message, requirement=None):
+    d = {"severity": severity, "rule": rule, "message": message}
+    if requirement:
+        d["requirement"] = requirement
+    return d
+
+
+def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], ledger_problems: list[str],
+          regression: dict | None, config: dict, runner=None, changed_files: list[str] | None = None) -> list[dict]:
+    root = Path(root)
+    acfg = config.get("audit", {})
+    F = []
+
+    # 1. integrity of the evidence itself
+    if ledger_problems:
+        F.append(_f("blocking", "AUD-LEDGER-INTEGRITY", "evidence ledger was altered: " + "; ".join(ledger_problems[:5])))
+
+    # 2. contract frozen before work and not weakened afterwards
+    if not lock or not lock.get("history"):
+        F.append(_f("warning", "AUD-CONTRACT-NOT-FROZEN",
+                    "contract was never frozen: success criteria could have been written after seeing the result"))
+    else:
+        if lock.get("current") != contract_hash(contract):
+            F.append(_f("blocking", "AUD-CONTRACT-TAMPERED",
+                        "contract.json differs from the frozen version (criteria edited without re-freezing)"))
+        first = lock["history"][0].get("contract")
+        if first and len(lock["history"]) > 1:
+            weak = weakening(first, contract)
+            reasons = [h.get("reason", "") for h in lock["history"][1:]]
+            approved = any(r.lower().startswith("user-approved:") for r in reasons)
+            if weak:
+                F.append(_f("warning" if approved else "blocking", "AUD-CONTRACT-WEAKENED",
+                            f"criteria weakened after the initial freeze: {weak}; re-freeze reasons: {reasons}"
+                            + ("" if approved else " (no 'user-approved:' reason recorded)")))
+
+    checks = [r for r in run_recs if r.get("type") == "check"]
+    by_req: dict[str, list] = {}
+    for c in checks:
+        by_req.setdefault(c.get("requirement"), []).append(c)
+
+    # 3. every mandatory requirement must have engine-observed passing evidence (recomputed)
+    for req in contract.get("requirements", []):
+        rid = req.get("id")
+        recs = by_req.get(rid, [])
+        if req.get("mandatory", True) and not any(counts_as_proof(r) for r in recs):
+            F.append(_f("blocking", "AUD-NO-PROOF", "no engine-observed passing evidence", rid))
+        # 4. weak / vacuous checks
+        for r in recs:
+            data = r.get("data") or {}
+            if r.get("check_type") == "command" and (data.get("trivial_command") or is_trivial_command(data.get("argv", []))):
+                F.append(_f("blocking", "AUD-WEAK-CHECK", f"{r.get('check_id')}: trivial command cannot prove anything: "
+                                                          f"{' '.join(map(str, data.get('argv', [])))[:80]}", rid))
+            counts = data.get("counts")
+            if counts and r.get("status") == "pass" and counts.get("tests", 0) - counts.get("skipped", 0) < 1:
+                F.append(_f("blocking", "AUD-VACUOUS-TESTS", f"{r.get('check_id')}: passed with zero executed tests", rid))
+            out = (data.get("stdout_tail") or "") + (data.get("stderr_tail") or "")
+            if r.get("check_type") == "command" and r.get("status") == "pass" and \
+                    re.search(r"(?i)no tests ran|collected 0 items|0 passed|no tests found|Ran 0 tests", out):
+                F.append(_f("blocking", "AUD-VACUOUS-TESTS", f"{r.get('check_id')}: test command ran no tests", rid))
+        # 5. behavioural requirement proven only by structure
+        types = {(c.get("verifier"), c.get("check_type")) for c in recs if c.get("status") == "pass"}
+        if req.get("mandatory", True) and types and types <= STRUCTURAL_TYPES and BEHAVIOUR.search(req.get("text", "")) \
+                and contract.get("category", "software") in ("software", "automation", "calculation"):
+            sev = "blocking" if acfg.get("structural_only_is_blocking", True) else "warning"
+            F.append(_f(sev, "AUD-STRUCTURAL-ONLY",
+                        "behavioural requirement is backed only by structural checks (file exists/contains): "
+                        "written code is not working code", rid))
+
+    # 6. stale evidence: files changed after they were observed
+    for r in checks:
+        for rel, h in (r.get("files") or {}).items():
+            p = root / rel
+            cur = sha256_file(p) if p.is_file() else None
+            if cur != h:
+                F.append(_f("blocking", "AUD-STALE-EVIDENCE",
+                            f"{rel} changed after {r.get('check_id')} observed it", r.get("requirement")))
+                break
+
+    # 7. agent claims vs reality
+    claims = contract.get("claims") or {}
+    if regression is not None:
+        actually = set(regression.get("changed", [])) | set(regression.get("added", [])) | set(regression.get("deleted", []))
+        claimed = set(claims.get("files_modified", []) or [])
+        ghost = sorted(claimed - actually)
+        if ghost:
+            F.append(_f("blocking", "AUD-FALSE-CLAIM-FILES",
+                        f"agent claims to have modified {ghost} but their content is identical to the baseline"))
+        hidden = sorted(f for f in actually - claimed if not f.startswith(".omniproof"))
+        if claimed and hidden:
+            F.append(_f("warning", "AUD-UNDISCLOSED-CHANGES", f"files changed but not declared by the agent: {hidden[:15]}"))
+    elif claims.get("files_modified"):
+        F.append(_f("warning", "AUD-CLAIMS-UNCHECKED", "no baseline snapshot: claimed file changes could not be checked"))
+    if claims.get("tests_passed"):
+        ran_tests = any(r.get("status") == "pass" and (r.get("check_type") == "pytest" or
+                        TEST_RUNNER.search(" ".join(map(str, (r.get("data") or {}).get("argv", [])))))
+                        for r in checks)
+        if not ran_tests:
+            F.append(_f("blocking", "AUD-FALSE-CLAIM-TESTS",
+                        "agent claims tests passed, but no passing test execution was observed in this run"))
+    reqs_ok = {rid for rid, recs in by_req.items() if recs and all(r.get("status") == "pass" for r in recs)}
+    for st in claims.get("statements", []) or []:
+        rid = st.get("requirement")
+        if rid and rid not in reqs_ok:
+            F.append(_f("warning", "AUD-UNSUPPORTED-STATEMENT", f"agent statement not backed by evidence: {st.get('text', '')[:100]}", rid))
+        elif not rid:
+            F.append(_f("info", "AUD-UNLINKED-STATEMENT", f"statement not linked to any requirement (unverified): {st.get('text', '')[:100]}"))
+
+    # 8. prompt injection aimed at the verifier/agent inside the produced or inspected files
+    if acfg.get("injection_scan", True):
+        targets = set(changed_files or [])
+        for r in checks:
+            targets |= set((r.get("files") or {}).keys())
+        for rel in sorted(targets)[:300]:
+            p = root / rel
+            if not p.is_file() or p.stat().st_size > 2_000_000 or rel.startswith(".omniproof/"):
+                continue
+            for h in scan_injection(read_text(p)):
+                sev = "blocking" if h["kind"] in FORGERY_KINDS else "warning"
+                F.append(_f(sev, "AUD-INJECTION", f"{rel}:{h['line']} {h['kind']}: {h['excerpt']!r}"))
+
+    # 9. mutation probe: can the tests actually detect faults in the changed source?
+    mode = acfg.get("mutation_probe", "auto")
+    if mode != "off" and runner is not None:
+        test_checks = [r for r in checks if r.get("check_type") == "pytest" and r.get("status") == "pass"]
+        already = {(r.get("data") or {}).get("file") for r in checks if r.get("check_type") == "mutation"}
+        src = [f for f in (changed_files or []) if f.endswith(".py") and not Path(f).name.startswith("test_")
+               and "/tests/" not in f"/{f}" and f not in already and Path(f).name != "conftest.py"]
+        if test_checks and src:
+            args = (test_checks[-1].get("data") or {}).get("argv") or []
+            # rebuild a plain pytest command from the recorded argv (drop junit/quiet flags)
+            cmd = ["python", "-m", "pytest"] + [a for a in args[3:] if not a.startswith("--junitxml")
+                                                and a not in ("-q", "-p", "no:cacheprovider")]
+            for rel in src[: int(acfg.get("mutation_max_files", 2))]:
+                try:
+                    res = mutation.probe(root, rel, cmd, runner, config["workspace"]["ignore"],
+                                         int(acfg.get("mutation_max_mutants", 6)))
+                except Exception as e:  # noqa: BLE001 - reported, never hidden
+                    F.append(_f("warning", "AUD-MUTATION-ERROR", f"{rel}: mutation probe failed: {e}"))
+                    continue
+                if res.get("status") != "ok":
+                    F.append(_f("warning", "AUD-MUTATION-SKIPPED", f"{rel}: {res.get('reason')}"))
+                    continue
+                need = float(acfg.get("mutation_min_kill_ratio", 0.5))
+                if res["ratio"] < need:
+                    surv = "; ".join(f"line {s['line']}: {s['mutation']}" for s in res["survivors"][:4])
+                    F.append(_f("blocking", "AUD-WEAK-TESTS",
+                                f"tests caught only {res['killed']}/{res['total']} faults injected into {rel} "
+                                f"(need ≥{need:.0%}); surviving: {surv}"))
+                else:
+                    F.append(_f("info", "AUD-MUTATION-OK", f"{rel}: tests caught {res['killed']}/{res['total']} injected faults"))
+    return F

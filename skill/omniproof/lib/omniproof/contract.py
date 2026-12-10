@@ -1,0 +1,119 @@
+"""Requirement contract: load, validate, hash, freeze."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from .util import canonical, now_iso, read_json, sha256_text, write_json
+
+SCHEMA = "omniproof/contract@1"
+ID_RE = re.compile(r"^[A-Za-z][\w.\-]{0,40}$")
+
+
+def contract_hash(contract: dict) -> str:
+    # claims are the agent's statements and may legitimately be filled in after the work;
+    # everything that defines *what must be proven* is hashed.
+    body = {k: v for k, v in contract.items() if k not in ("claims",)}
+    return sha256_text(canonical(body))
+
+
+def load(path: Path) -> dict:
+    data = read_json(path)
+    if data is None:
+        raise FileNotFoundError(f"contract not found: {path}")
+    return data
+
+
+def validate(contract: dict, verifier_names: set[str], check_types: dict[str, set[str]] | None = None) -> dict:
+    """Return {'errors': [...], 'warnings': [...]}. Errors make the contract unusable."""
+    errors, warnings = [], []
+    if not isinstance(contract, dict):
+        return {"errors": ["contract must be a JSON object"], "warnings": []}
+    if contract.get("schema") != SCHEMA:
+        warnings.append(f"schema should be '{SCHEMA}'")
+    if not str(contract.get("task", "")).strip():
+        errors.append("'task' (the original request) is required")
+    reqs = contract.get("requirements")
+    if not isinstance(reqs, list) or not reqs:
+        errors.append("'requirements' must be a non-empty list")
+        return {"errors": errors, "warnings": warnings}
+    seen = set()
+    mandatory = 0
+    for i, r in enumerate(reqs):
+        where = f"requirements[{i}]"
+        if not isinstance(r, dict):
+            errors.append(f"{where} must be an object")
+            continue
+        rid = r.get("id")
+        if not rid or not ID_RE.match(str(rid)):
+            errors.append(f"{where}: invalid id {rid!r}")
+        elif rid in seen:
+            errors.append(f"{where}: duplicate id {rid}")
+        seen.add(rid)
+        if not str(r.get("text", "")).strip():
+            errors.append(f"{rid}: 'text' is required")
+        is_mand = r.get("mandatory", True)
+        mandatory += bool(is_mand)
+        checks = r.get("checks", [])
+        if not isinstance(checks, list):
+            errors.append(f"{rid}: 'checks' must be a list")
+            continue
+        if not checks:
+            (warnings if not is_mand else warnings).append(
+                f"{rid}: no checks -> it can never be VERIFIED" + (" (mandatory!)" if is_mand else ""))
+        for j, c in enumerate(checks):
+            cw = f"{rid}.checks[{j}]"
+            if not isinstance(c, dict):
+                errors.append(f"{cw} must be an object")
+                continue
+            v = c.get("verifier")
+            if v == "none":
+                if not c.get("reason"):
+                    errors.append(f"{cw}: verifier 'none' requires a 'reason' (why it cannot be checked)")
+                continue
+            if v not in verifier_names:
+                errors.append(f"{cw}: unknown verifier {v!r} (available: {', '.join(sorted(verifier_names))})")
+                continue
+            t = c.get("type")
+            if check_types and t not in check_types.get(v, set()):
+                errors.append(f"{cw}: verifier '{v}' has no check type {t!r} "
+                              f"(available: {', '.join(sorted(check_types.get(v, [])))})")
+            if not isinstance(c.get("args", {}), dict):
+                errors.append(f"{cw}: 'args' must be an object")
+    if mandatory == 0:
+        errors.append("at least one requirement must be mandatory (nothing to prove otherwise)")
+    claims = contract.get("claims", {})
+    if claims and not isinstance(claims, dict):
+        errors.append("'claims' must be an object")
+    return {"errors": errors, "warnings": warnings}
+
+
+def freeze(contract_path: Path, lock_path: Path, reason: str = "") -> dict:
+    contract = load(contract_path)
+    lock = read_json(lock_path, {"history": []})
+    body = {k: v for k, v in contract.items() if k != "claims"}
+    entry = {"hash": contract_hash(contract), "ts": now_iso(), "reason": reason or "initial freeze",
+             "contract": body}
+    lock["history"].append(entry)
+    lock["current"] = entry["hash"]
+    write_json(lock_path, lock)
+    return entry
+
+
+def weakening(old: dict, new: dict) -> list[str]:
+    """Describe how `new` proves less than `old` (removed requirements/checks, mandatory->optional)."""
+    out = []
+    old_reqs = {r.get("id"): r for r in old.get("requirements", []) if isinstance(r, dict)}
+    new_reqs = {r.get("id"): r for r in new.get("requirements", []) if isinstance(r, dict)}
+    for rid, r in old_reqs.items():
+        if rid not in new_reqs:
+            out.append(f"{rid} removed")
+            continue
+        n = new_reqs[rid]
+        if r.get("mandatory", True) and not n.get("mandatory", True):
+            out.append(f"{rid} changed from mandatory to optional")
+        old_checks = {canonical(c) for c in r.get("checks", [])}
+        new_checks = {canonical(c) for c in n.get("checks", [])}
+        if old_checks - new_checks:
+            out.append(f"{rid}: {len(old_checks - new_checks)} check(s) removed or altered")
+    return out

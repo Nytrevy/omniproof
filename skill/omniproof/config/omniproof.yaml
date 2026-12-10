@@ -1,0 +1,34 @@
+# OMNIPROOF configuration — copy to <project>/.omniproof/config.yaml (or config.json) and edit.
+# Every key is optional; omitted keys keep these defaults. YAML needs PyYAML; JSON needs nothing.
+
+limits:
+  max_verify_runs: 8          # `omniproof run` budget per project: stops endless fix loops
+  max_step_attempts: 3        # failed attempts per plan step before "escalate" to the user
+  command_timeout_s: 300      # per command executed by a verifier
+  max_output_bytes: 200000    # stdout/stderr kept per command (tail)
+  max_file_bytes_hashed: 20000000
+
+runner:                       # commands run WITHOUT a shell, with a secret-free environment
+  allowed_executables: [python, python3, py, pytest, node, npm, pnpm, yarn, deno, bun, go, cargo, java,
+                        mvn, gradle, dotnet, make, git, ruff, mypy, flake8, black, eslint, tsc, jest, vitest,
+                        php, ruby, bundle, rake]
+  git_readonly_subcommands: [status, diff, log, show, rev-parse, ls-files, blame]
+  extra_deny_patterns: []     # regexes added to the built-in denylist (rm -rf, curl, pip install, git push…)
+
+workspace:
+  ignore: [.git, .omniproof, node_modules, __pycache__, .venv, venv, env, .pytest_cache, .mypy_cache,
+           .ruff_cache, dist, build, .tox, .idea, .vscode]
+
+regression:
+  command: null               # e.g. [python, -m, pytest, -q]  (pytest gets per-test tracking)
+  strict_api: false           # true: removing a public Python function/class blocks VERIFIED
+
+audit:
+  mutation_probe: auto        # auto: inject faults into changed .py files and re-run the tests; off: disable
+  mutation_max_mutants: 6
+  mutation_min_kill_ratio: 0.5
+  mutation_max_files: 2
+  injection_scan: true
+  structural_only_is_blocking: true
+
+plugins: []                   # verifier plugin files (inside the project or <skill>/plugins/)

@@ -1,0 +1,14 @@
+{
+  "schema": "omniproof/contract@1",
+  "task": "Create an Agent Skill 'csv-cleaner' with a script that removes empty rows, plus tests.",
+  "category": "skill",
+  "requirements": [
+    {"id": "R1", "text": "Skill folder is valid per the Agent Skills rules", "mandatory": true,
+     "checks": [{"verifier": "skill", "type": "skill", "args": {"path": ".claude/skills/csv-cleaner"}}]},
+    {"id": "R2", "text": "The cleaning script removes empty rows (tested)", "mandatory": true,
+     "checks": [{"verifier": "code", "type": "pytest", "args": {"args": ["tests/test_clean.py"], "min_tests": 2}}]},
+    {"id": "R3", "text": "Script has no dangerous calls", "mandatory": true,
+     "checks": [{"verifier": "security", "type": "dangerous_calls", "args": {"paths": [".claude/skills/csv-cleaner/scripts/*.py"]}}]}
+  ],
+  "claims": {"files_modified": [".claude/skills/csv-cleaner/SKILL.md"], "tests_passed": true}
+}

@@ -1,0 +1,5 @@
+{"steps": [
+  {"id": "S1", "action": "Write failing test reproducing the bug", "requirements": ["R1"], "risk": "low"},
+  {"id": "S2", "action": "Fix parse_price", "depends_on": ["S1"], "requirements": ["R1"], "risk": "medium"},
+  {"id": "S3", "action": "Run full suite and secret scan", "depends_on": ["S2"], "requirements": ["R2", "R3"], "risk": "low"}
+]}

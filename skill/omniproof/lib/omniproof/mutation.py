@@ -1,0 +1,158 @@
+"""Mutation probe: do the tests actually detect injected faults?
+
+Works on an isolated temporary copy of the workspace; the real files are never modified.
+"""
+from __future__ import annotations
+
+import ast
+import shutil
+import tempfile
+from pathlib import Path
+
+CMP_SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq,
+            ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In, ast.Is: ast.IsNot, ast.IsNot: ast.Is}
+BIN_SWAP = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div, ast.Div: ast.Mult,
+            ast.FloorDiv: ast.Mult, ast.Mod: ast.FloorDiv}
+BOOL_SWAP = {ast.And: ast.Or, ast.Or: ast.And}
+
+
+class _Mutator(ast.NodeTransformer):
+    """target=None -> only collect sites; target=i -> apply the i-th mutation."""
+
+    def __init__(self, target: int | None = None):
+        self.target = target
+        self.sites: list[tuple[str, int, str]] = []  # (kind, line, description)
+        self.applied = None
+
+    def _site(self, kind, node, desc) -> bool:
+        idx = len(self.sites)
+        self.sites.append((kind, getattr(node, "lineno", 0), desc))
+        if idx == self.target:
+            self.applied = (desc, getattr(node, "lineno", 0))
+            return True
+        return False
+
+    def visit_FunctionDef(self, node):
+        # skip docstring constants by visiting body normally (docstrings are str -> ignored anyway)
+        self.generic_visit(node)
+        return node
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Compare(self, node):
+        self.generic_visit(node)
+        for i, op in enumerate(node.ops):
+            swap = CMP_SWAP.get(type(op))
+            if swap and self._site("op", node, f"{type(op).__name__} -> {swap.__name__}"):
+                node.ops[i] = swap()
+        return node
+
+    def visit_BinOp(self, node):
+        self.generic_visit(node)
+        swap = BIN_SWAP.get(type(node.op))
+        if swap and self._site("op", node, f"{type(node.op).__name__} -> {swap.__name__}"):
+            node.op = swap()
+        return node
+
+    def visit_AugAssign(self, node):
+        self.generic_visit(node)
+        swap = BIN_SWAP.get(type(node.op))
+        if swap and self._site("op", node, f"{type(node.op).__name__}= -> {swap.__name__}="):
+            node.op = swap()
+        return node
+
+    def visit_BoolOp(self, node):
+        self.generic_visit(node)
+        swap = BOOL_SWAP.get(type(node.op))
+        if swap and self._site("op", node, f"{type(node.op).__name__} -> {swap.__name__}"):
+            node.op = swap()
+        return node
+
+    def visit_UnaryOp(self, node):
+        self.generic_visit(node)
+        if isinstance(node.op, ast.Not) and self._site("op", node, "remove 'not'"):
+            return node.operand
+        return node
+
+    def visit_Return(self, node):
+        self.generic_visit(node)
+        if node.value is not None and not (isinstance(node.value, ast.Constant) and node.value.value is None):
+            if self._site("return", node, "return None"):
+                return ast.copy_location(ast.Return(value=ast.Constant(value=None)), node)
+        return node
+
+    def visit_Constant(self, node):
+        v = node.value
+        if isinstance(v, bool):
+            if self._site("const", node, f"{v} -> {not v}"):
+                return ast.copy_location(ast.Constant(value=not v), node)
+        elif isinstance(v, int):
+            if self._site("const", node, f"{v} -> {v + 1}"):
+                return ast.copy_location(ast.Constant(value=v + 1), node)
+        return node
+
+
+def sites(source: str) -> list[tuple[str, int, str]]:
+    m = _Mutator(None)
+    m.visit(ast.parse(source))
+    return m.sites
+
+
+def mutate(source: str, index: int) -> tuple[str, tuple]:
+    tree = ast.parse(source)
+    m = _Mutator(index)
+    tree = m.visit(tree)
+    ast.fix_missing_locations(tree)
+    return ast.unparse(tree), m.applied
+
+
+def choose(all_sites: list, limit: int) -> list[int]:
+    """Prefer operator/return mutations, spread evenly across the file; deterministic."""
+    ranked = [i for i, s in enumerate(all_sites) if s[0] != "const"] or list(range(len(all_sites)))
+    if len(ranked) < limit:
+        ranked += [i for i, s in enumerate(all_sites) if s[0] == "const"]
+    if len(ranked) <= limit:
+        return ranked
+    step = len(ranked) / limit
+    return sorted({ranked[int(k * step)] for k in range(limit)})
+
+
+def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_mutants: int = 6,
+          timeout: float | None = None) -> dict:
+    root = Path(root).resolve()
+    src_path = (root / source_rel).resolve()
+    src_path.relative_to(root)  # raises if outside
+    source = src_path.read_text(encoding="utf-8")
+    all_sites = sites(source)
+    if not all_sites:
+        return {"status": "unverifiable", "reason": "no mutable sites in source", "file": source_rel}
+    tmp = Path(tempfile.mkdtemp(prefix="omniproof-mut-"))
+    try:
+        ws = tmp / "ws"
+        shutil.copytree(root, ws, ignore=shutil.ignore_patterns(*ignore))
+        runner.allow_root(tmp)
+        env = {"PYTHONPATH": str(ws)}
+        cmd = list(test_cmd)
+        if any("pytest" in str(a) for a in cmd):
+            cmd += ["-x", "-q", "-p", "no:cacheprovider"]
+        base = runner.run(cmd, cwd=ws, timeout=timeout, env_extra=env)
+        if base.exit_code != 0:
+            return {"status": "error", "reason": "tests do not pass on the unmodified copy",
+                    "file": source_rel, "exit_code": base.exit_code}
+        per_timeout = max(10.0, base.duration_s * 3 + 5)
+        target = ws / source_rel
+        results = []
+        for idx in choose(all_sites, max_mutants):
+            mutated, applied = mutate(source, idx)
+            target.write_text(mutated, encoding="utf-8")
+            r = runner.run(cmd, cwd=ws, timeout=per_timeout, env_extra=env)
+            killed = r.timed_out or r.exit_code != 0
+            results.append({"mutation": applied[0] if applied else "?", "line": applied[1] if applied else 0,
+                            "killed": killed})
+        target.write_text(source, encoding="utf-8")
+        killed = sum(1 for r in results if r["killed"])
+        return {"status": "ok", "file": source_rel, "sites": len(all_sites), "total": len(results),
+                "killed": killed, "ratio": round(killed / len(results), 3) if results else 0.0,
+                "survivors": [r for r in results if not r["killed"]], "mutants": results}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

@@ -1,0 +1,16 @@
+{
+  "schema": "omniproof/contract@1",
+  "task": "Calcule a parcela de um financiamento de R$ 50.000 em 48 meses a 1,49% a.m. (Price) e escreva em parcela.md",
+  "category": "calculation",
+  "requirements": [
+    {"id": "R1", "text": "Installment value in parcela.md is correct to the cent", "mandatory": true,
+     "checks": [{"verifier": "calc", "type": "loan_payment",
+                 "args": {"principal": 50000, "rate": "1.49%", "periods": 48,
+                          "claim_file": "parcela.md", "claim_regex": "Parcela:\\s*R\\$\\s*([\\d.,]+)"}}]},
+    {"id": "R2", "text": "Total paid is installment x 48", "mandatory": true,
+     "checks": [{"verifier": "calc", "type": "expression",
+                 "args": {"expr": "round(50000*0.0149/(1-(1+0.0149)**-48), 2)*48",
+                          "claim_file": "parcela.md", "claim_regex": "Total pago:\\s*R\\$\\s*([\\d.,]+)", "tolerance": "0.05"}}]}
+  ],
+  "claims": {"files_modified": ["parcela.md"], "tests_passed": false, "statements": []}
+}

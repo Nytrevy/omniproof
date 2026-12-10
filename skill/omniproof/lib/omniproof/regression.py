@@ -1,0 +1,165 @@
+"""Regression Guardian: snapshot before the work, compare after.
+
+Snapshot = file hashes + public Python API per module + outcome of every test (when a regression
+command is configured). Comparison flags broken/removed tests, removed public symbols, deleted files.
+"""
+from __future__ import annotations
+
+import ast
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+from . import junit
+from .util import canonical, read_text, sha256_file, sha256_text
+
+
+def walk(root: Path, ignore: list[str]):
+    root = Path(root)
+    ignore_set = set(ignore)
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in ignore_set and not d.endswith(".egg-info"))
+        for f in sorted(filenames):
+            p = Path(dirpath) / f
+            if p.is_symlink():
+                continue
+            yield p
+
+
+def file_hashes(root: Path, config: dict) -> dict:
+    cap = config["limits"].get("max_file_bytes_hashed", 20_000_000)
+    out = {}
+    for p in walk(root, config["workspace"]["ignore"]):
+        rel = p.relative_to(root).as_posix()
+        try:
+            size = p.stat().st_size
+            out[rel] = sha256_file(p) if size <= cap else f"size:{size}"
+        except OSError:
+            continue
+    return out
+
+
+def fingerprint(hashes: dict) -> str:
+    return sha256_text(canonical(hashes))
+
+
+def python_api(root: Path, hashes: dict) -> dict:
+    api = {}
+    for rel in hashes:
+        if not rel.endswith(".py") or "/tests/" in f"/{rel}" or Path(rel).name.startswith("test_"):
+            continue
+        try:
+            tree = ast.parse(read_text(Path(root) / rel))
+        except (SyntaxError, ValueError, OSError):
+            api[rel] = ["<syntax error>"]
+            continue
+        names = []
+        for n in tree.body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and not n.name.startswith("_"):
+                names.append(n.name)
+                if isinstance(n, ast.ClassDef):
+                    names += [f"{n.name}.{m.name}" for m in n.body
+                              if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and not m.name.startswith("_")]
+        api[rel] = sorted(names)
+    return api
+
+
+def test_bodies(root: Path, hashes: dict) -> dict:
+    """Hash of every Python test function body, to notice edited assertions in existing tests."""
+    out = {}
+    for rel in hashes:
+        name = Path(rel).name
+        if not rel.endswith(".py") or not (name.startswith("test_") or name.endswith("_test.py")):
+            continue
+        try:
+            tree = ast.parse(read_text(Path(root) / rel))
+        except (SyntaxError, ValueError, OSError):
+            continue
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test"):
+                out[f"{rel}::{n.name}"] = sha256_text(ast.dump(n, include_attributes=False))
+    return out
+
+
+def run_tests(root: Path, config: dict, runner) -> dict | None:
+    cmd = config.get("regression", {}).get("command")
+    if not cmd:
+        return None
+    argv = runner.normalize(cmd)
+    tmp = Path(tempfile.mkdtemp(prefix="omniproof-reg-"))
+    try:
+        runner.allow_root(tmp)
+        xml = tmp / "junit.xml"
+        is_pytest = any("pytest" in a for a in argv)
+        if is_pytest:
+            argv = argv + ["-p", "no:cacheprovider", f"--junitxml={xml}"]
+        r = runner.run(argv, cwd=root)
+        res = {"argv": argv[: len(runner.normalize(cmd))], "exit_code": r.exit_code, "duration_s": round(r.duration_s, 3)}
+        if is_pytest and xml.exists():
+            parsed = junit.parse(xml)
+            res.update(counts=parsed["counts"], cases=parsed["cases"])
+        return res
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def snapshot(root: Path, config: dict, runner, with_tests: bool = True) -> dict:
+    hashes = file_hashes(root, config)
+    return {"files": hashes, "fingerprint": fingerprint(hashes), "api": python_api(root, hashes),
+            "test_bodies": test_bodies(root, hashes),
+            "tests": run_tests(root, config, runner) if with_tests else None}
+
+
+def compare(base: dict, cur: dict, config: dict) -> dict:
+    bf, cf = base.get("files", {}), cur.get("files", {})
+    changed = sorted(k for k in cf if k in bf and bf[k] != cf[k])
+    added = sorted(k for k in cf if k not in bf)
+    deleted = sorted(k for k in bf if k not in cf)
+    findings = []
+    bt, ct = base.get("tests") or {}, cur.get("tests") or {}
+    bcases, ccases = bt.get("cases") or {}, ct.get("cases") or {}
+    broken = sorted(k for k, v in bcases.items() if v == "passed" and ccases.get(k) in ("failed", "error"))
+    vanished = sorted(k for k, v in bcases.items() if v == "passed" and k not in ccases) if ccases or bcases else []
+    # a module that fails to import shows up as one error case named after the module: its tests are broken, not removed
+    errored_modules = [k for k, v in ccases.items() if v == "error" and k not in bcases]
+    collapsed = [k for k in vanished if any(k.split("::")[0] == m or k.split("::")[0].startswith(m + ".") for m in errored_modules)]
+    if collapsed:
+        broken = sorted(set(broken) | set(collapsed))
+        vanished = [k for k in vanished if k not in collapsed]
+    newly_skipped = sorted(k for k, v in bcases.items() if v == "passed" and ccases.get(k) == "skipped")
+    if broken:
+        findings.append({"severity": "blocking", "rule": "REG-BROKEN-TESTS",
+                         "message": f"{len(broken)} test(s) that passed before now fail: {broken[:10]}"})
+    if vanished:
+        findings.append({"severity": "blocking", "rule": "REG-REMOVED-TESTS",
+                         "message": f"{len(vanished)} previously passing test(s) no longer exist: {vanished[:10]}"})
+    if newly_skipped:
+        findings.append({"severity": "blocking", "rule": "REG-SKIPPED-TESTS",
+                         "message": f"{len(newly_skipped)} previously passing test(s) are now skipped: {newly_skipped[:10]}"})
+    if bt and not bcases and ct and bt.get("exit_code") == 0 and ct.get("exit_code") not in (0, None):
+        findings.append({"severity": "blocking", "rule": "REG-COMMAND-FAILS",
+                         "message": f"regression command passed before, now exits {ct.get('exit_code')}"})
+    bb, cb = base.get("test_bodies") or {}, cur.get("test_bodies") or {}
+    edited = sorted(k for k in bb if k in cb and bb[k] != cb[k])
+    if edited:
+        findings.append({"severity": "warning", "rule": "REG-MODIFIED-TESTS",
+                         "message": f"{len(edited)} pre-existing test(s) were edited (were expectations loosened?): {edited[:10]}"})
+    removed_api = {}
+    for mod, names in base.get("api", {}).items():
+        now = cur.get("api", {}).get(mod)
+        gone = sorted(set(names) - set(now or []))
+        if gone:
+            removed_api[mod] = gone
+    if removed_api:
+        sev = "blocking" if config.get("regression", {}).get("strict_api") else "warning"
+        findings.append({"severity": sev, "rule": "REG-REMOVED-API",
+                         "message": f"public symbols removed: {removed_api}"})
+    if deleted:
+        findings.append({"severity": "warning", "rule": "REG-DELETED-FILES", "message": f"files deleted: {deleted[:20]}"})
+    if not bt:
+        findings.append({"severity": "info", "rule": "REG-NO-TEST-BASELINE",
+                         "message": "no regression command configured: behaviour regressions were not measured"})
+    return {"changed": changed, "added": added, "deleted": deleted, "broken_tests": broken,
+            "removed_tests": vanished, "removed_api": removed_api, "findings": findings,
+            "tests_before": bt.get("counts"), "tests_after": ct.get("counts")}

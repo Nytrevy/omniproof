@@ -1,0 +1,181 @@
+"""Orchestration: baseline -> freeze -> run (verify + regression + audit) -> report -> check-report."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from . import auditor, contract as C, regression, report
+from .config import load_config
+from .evidence import OBSERVED, Ledger
+from .requirements import analyze
+from .security import PolicyError, SafeRunner, redact
+from .util import canonical, read_json, sha256_text, write_json
+from .verifiers import check_type_map, registry
+from .verifiers.base import ERROR, ArgError, VerifyContext
+
+
+class ContractError(Exception):
+    pass
+
+
+class BudgetExceeded(Exception):
+    pass
+
+
+def _redact_data(obj):
+    if isinstance(obj, str):
+        return redact(obj)
+    if isinstance(obj, dict):
+        return {k: _redact_data(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact_data(v) for v in obj]
+    return obj
+
+
+class Workspace:
+    def __init__(self, root, config_path: Path | None = None):
+        self.root = Path(root).resolve()
+        self.dir = self.root / ".omniproof"
+        self.config = load_config(self.root, config_path)
+        self.contract_path = self.dir / "contract.json"
+        self.lock_path = self.dir / "contract.lock.json"
+        self.baseline_path = self.dir / "baseline.json"
+        self.plan_path = self.dir / "plan.json"
+        self.plan_state_path = self.dir / "plan_state.json"
+        self.report_json = self.dir / "report.json"
+        self.report_md = self.dir / "report.md"
+        self.ledger = Ledger(self.dir / "ledger.jsonl")
+        self.runner = SafeRunner(self.root, self.config)
+        self.registry = registry(self.config, self.root)
+
+    # ------------------------------------------------------------------ setup
+    def init(self, task: str, force: bool = False) -> dict:
+        a = analyze(task)
+        if self.contract_path.exists() and not force:
+            raise ContractError(f"{self.contract_path} already exists (use --force to overwrite the draft)")
+        write_json(self.contract_path, a["contract_draft"])
+        write_json(self.dir / "analysis.json", a)
+        gi = self.dir / ".gitignore"
+        if not gi.exists():
+            gi.write_text("# OMNIPROOF working files; commit report.md if you want to keep the proof\n*\n!report.md\n", encoding="utf-8")
+        return a
+
+    def validate(self) -> dict:
+        contract = C.load(self.contract_path)
+        return C.validate(contract, set(self.registry), check_type_map(self.registry))
+
+    def baseline(self) -> dict:
+        snap = regression.snapshot(self.root, self.config, self.runner)
+        write_json(self.baseline_path, snap)
+        return {"files": len(snap["files"]), "fingerprint": snap["fingerprint"],
+                "tests": (snap["tests"] or {}).get("counts"), "test_exit": (snap["tests"] or {}).get("exit_code")}
+
+    def freeze(self, reason: str = "") -> dict:
+        v = self.validate()
+        if v["errors"]:
+            raise ContractError("contract invalid: " + "; ".join(v["errors"]))
+        e = C.freeze(self.contract_path, self.lock_path, reason)
+        return {"hash": e["hash"], "reason": e["reason"], "warnings": v["warnings"]}
+
+    # ------------------------------------------------------------------ run
+    def run(self) -> dict:
+        t0 = time.perf_counter()
+        contract = C.load(self.contract_path)
+        v = C.validate(contract, set(self.registry), check_type_map(self.registry))
+        if v["errors"]:
+            raise ContractError("contract invalid: " + "; ".join(v["errors"]))
+        runs = self.ledger.runs()
+        limit = int(self.config["limits"]["max_verify_runs"])
+        if len(runs) >= limit:
+            raise BudgetExceeded(f"verification budget exhausted ({len(runs)}/{limit} runs). Stop fixing and report "
+                                 f"the current state to the user; they can raise limits.max_verify_runs.")
+        run_id = f"run-{len(runs) + 1:03d}"
+        pre = regression.file_hashes(self.root, self.config)
+        pre_fp = regression.fingerprint(pre)
+        L = self.ledger
+        L.append({"type": "run_start", "kind": OBSERVED, "source": "engine", "run": run_id,
+                  "data": {"contract_hash": C.contract_hash(contract), "fingerprint": pre_fp, "contract": contract,
+                           "plan_state": read_json(self.plan_state_path), "warnings": v["warnings"],
+                           "config_source": self.config.get("_source", "defaults")}})
+        ctx = VerifyContext(self.root, self.runner, self.config)
+        for req in contract["requirements"]:
+            for j, chk in enumerate(req.get("checks", []), 1):
+                if chk.get("verifier") == "none":
+                    continue
+                cid = f"{req['id']}.c{j}"
+                ver = self.registry[chk["verifier"]]
+                try:
+                    res = ver.run(chk.get("type", ""), chk.get("args", {}), ctx)
+                    status, summary, data, files = res.status, res.summary, res.data, res.files
+                except ArgError as e:
+                    status, summary, data, files = ERROR, f"bad arguments: {e}", {}, {}
+                except PolicyError as e:
+                    status, summary, data, files = ERROR, f"refused by security policy: {e}", {"policy": True}, {}
+                except Exception as e:  # noqa: BLE001 - every crash is evidence, never hidden
+                    status, summary, data, files = ERROR, f"verifier crashed: {type(e).__name__}: {e}", {}, {}
+                L.append({"type": "check", "kind": OBSERVED, "source": f"verifier:{ver.name}", "run": run_id,
+                          "requirement": req["id"], "check_id": cid, "verifier": ver.name,
+                          "check_type": chk.get("type"), "status": status, "summary": redact(summary),
+                          "data": _redact_data(data), "files": files})
+        base = read_json(self.baseline_path)
+        cmp, changed = None, []
+        if base:
+            cur = regression.snapshot(self.root, self.config, self.runner, with_tests=base.get("tests") is not None)
+            cmp = regression.compare(base, cur, self.config)
+            changed = cmp["changed"] + cmp["added"]
+            L.append({"type": "regression", "kind": OBSERVED, "source": "regression", "run": run_id, "data": cmp})
+        else:
+            L.append({"type": "regression", "kind": OBSERVED, "source": "regression", "run": run_id,
+                      "data": {"findings": [{"severity": "info", "rule": "REG-NO-BASELINE",
+                                             "message": "no baseline snapshot was taken before the work: regressions and "
+                                                        "claimed file changes were not checked"}]}})
+        run_recs = L.run_records(run_id)
+        findings = auditor.audit(self.root, contract, read_json(self.lock_path), run_recs, L.verify_chain(), cmp,
+                                 self.config, self.runner, changed)
+        post_fp = regression.fingerprint(regression.file_hashes(self.root, self.config))
+        if post_fp != pre_fp:
+            findings.append({"severity": "warning", "rule": "AUD-WORKSPACE-MUTATED",
+                             "message": "workspace files changed while verification was running (tests writing files?)"})
+        if not runs and self.report_json.exists() and (read_json(self.report_json) or {}).get("run", "run-001") != "run-001":
+            findings.append({"severity": "warning", "rule": "AUD-LEDGER-RESET",
+                             "message": "a report from a later run exists but the ledger has no earlier runs (ledger reset?)"})
+        L.append({"type": "audit", "kind": OBSERVED, "source": "auditor", "run": run_id, "data": {"findings": findings}})
+        L.append({"type": "run_end", "kind": OBSERVED, "source": "engine", "run": run_id,
+                  "data": {"duration_s": round(time.perf_counter() - t0, 3), "commands": self.runner.invocations}})
+        rep = self.build_report(run_id)
+        write_json(self.report_json, rep)
+        self.report_md.write_text(report.to_markdown(rep), encoding="utf-8")
+        return rep
+
+    def build_report(self, run_id: str) -> dict:
+        recs = self.ledger.records()
+        end_seq = max(r["seq"] for r in recs if r.get("run") == run_id and r.get("type") == "run_end")
+        upto = [r for r in recs if r.get("seq", 1 << 30) <= end_seq]
+        run_recs = [r for r in upto if r.get("run") == run_id]
+        start = next(r for r in run_recs if r.get("type") == "run_start")
+        return report.build(start["data"]["contract"], run_recs, upto)
+
+    # ------------------------------------------------------------------ anti-forgery
+    def check_report(self) -> dict:
+        rep = read_json(self.report_json)
+        if not rep:
+            return {"valid": False, "stale": None, "problems": ["no report.json"]}
+        problems = []
+        body = {k: v for k, v in rep.items() if k != "digest"}
+        if sha256_text(canonical(body)) != rep.get("digest"):
+            problems.append("report.json was edited after it was generated (digest mismatch)")
+        chain = self.ledger.verify_chain()
+        problems += [f"ledger: {p}" for p in chain]
+        try:
+            again = self.build_report(rep.get("run"))
+            if again["digest"] != rep.get("digest"):
+                problems.append(f"report.json does not match the evidence ledger (recomputed status: {again['status']})")
+        except (StopIteration, ValueError, KeyError):
+            problems.append(f"run {rep.get('run')} not found in the ledger")
+        if self.report_md.exists():
+            if self.report_md.read_text(encoding="utf-8") != report.to_markdown(rep):
+                problems.append("report.md was edited after generation (it no longer matches report.json)")
+        now = regression.fingerprint(regression.file_hashes(self.root, self.config))
+        stale = now != rep.get("workspace_fingerprint")
+        return {"valid": not problems, "stale": stale, "status": rep.get("status"), "problems": problems,
+                "note": "workspace changed since verification: re-run `omniproof run`" if stale else ""}

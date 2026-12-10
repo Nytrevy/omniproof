@@ -1,0 +1,16 @@
+{
+  "schema": "omniproof/contract@1",
+  "task": "Summarize the attached market study (sources/study.txt) in summary.md with citations; no unsupported numbers.",
+  "category": "research",
+  "requirements": [
+    {"id": "R1", "text": "Every numeric statement in summary.md is backed by the source", "mandatory": true,
+     "checks": [{"verifier": "research", "type": "claims_file", "args": {"document": "summary.md", "sources": ["sources/study.txt"]}}]},
+    {"id": "R2", "text": "Key quote is verbatim", "mandatory": true,
+     "checks": [{"verifier": "research", "type": "quote", "args": {"quote": "adoption doubled among small firms", "source": "sources/study.txt"}}]},
+    {"id": "R3", "text": "Cites the source file", "mandatory": true,
+     "checks": [{"verifier": "research", "type": "citations", "args": {"document": "summary.md"}}]},
+    {"id": "R4", "text": "Neutral, readable tone", "mandatory": false,
+     "checks": [{"verifier": "none", "reason": "tone has no objective verifier"}]}
+  ],
+  "claims": {"files_modified": ["summary.md"], "statements": []}
+}
