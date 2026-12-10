@@ -21,8 +21,18 @@ workspace:
            .ruff_cache, dist, build, .tox, .idea, .vscode]
 
 regression:
-  command: null               # e.g. [python, -m, pytest, -q]  (pytest gets per-test tracking)
+  command: null               # e.g. [python, -m, pytest, -q]  (pytest gets per-test tracking automatically)
+  junit_xml: null             # other runners: path/glob(s) of the JUnit XML they write, read only if fresh
+  env: {}                     # extra environment for the command; "{junit}" anywhere = a temporary report path
   strict_api: false           # true: removing a public Python function/class blocks VERIFIED
+  # Per-test tracking for other runners (each needs a JUnit reporter; add its executable to allowed_executables):
+  #   jest:   command: [npx, jest, --ci, --reporters=default, --reporters=jest-junit]
+  #           env: {JEST_JUNIT_OUTPUT_FILE: "{junit}"}
+  #   go:     command: [gotestsum, --junitfile, "{junit}", --, ./...]
+  #   cargo:  command: [cargo, nextest, run, --profile, ci]      # with [profile.ci.junit] in .config/nextest.toml
+  #           junit_xml: target/nextest/ci/junit.xml
+  #   maven:  command: [mvn, -q, test]
+  #           junit_xml: target/surefire-reports/*.xml
 
 audit:
   mutation_probe: auto        # auto: inject faults into changed .py files and re-run the tests; off: disable

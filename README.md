@@ -119,7 +119,7 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 | Correct work rejected | 0 of 25 | **1 of 25** |
 | Accuracy | 40.9% | **95.5%** |
 | Defective among accepted work | 60.9% | **7.7%** |
-| Median time per case | 0.41 s | **1.45 s** |
+| Median time per case | 0.42 s | **1.9 s** |
 | LLM tokens spent by the engine | 0 | **0** |
 
 "Without" means the agent's word plus the project's test suite. With the agent's word alone, detection is 0%.
@@ -138,7 +138,8 @@ Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md).
 - **A weak contract is the biggest risk.** OMNIPROOF proves what the contract asks for, nothing more.
 - **Weak tests the agent wrote** can still hide a bug in a branch they never reach. Mutation testing only warns
   between 50% and 80% killed; acceptance examples close that gap.
-- **Python-centric.** Mutation testing and regression tracking of tests and API only work for Python.
+- **Python-centric mutation testing.** Mutation testing and public-API tracking only work for Python. Per-test
+  regression tracking works with any runner that writes JUnit XML (pytest, jest, go, cargo, Maven…).
 - **Offline research checks.** Remote URLs are reported as `unverifiable`.
 - **No verifier for subjective quality** such as tone or design. Those requirements stay UNVERIFIED, and the report says so.
 - **Policy layer, not a sandbox.** The ledger is tamper-evident, not tamper-proof.

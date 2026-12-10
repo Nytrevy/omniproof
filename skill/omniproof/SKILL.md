@@ -27,6 +27,8 @@ Never turn a simple task into ceremony. Never skip it for a task that has files,
 
 1. **Analyze.** Run `omniproof init "<request>"`. It writes `.omniproof/contract.json` (draft) and lists the
    requirements, vague terms, unmeasurable items, missing information and the verification limits for the category.
+   Examples written in the request as calls (`fn("Aba") -> True`, `fn(10) == 20`, `fn("") raises ValueError`) are
+   drafted as `code.examples` checks; review them, and fill in `<module.py>` when the file was not named.
    If a mandatory requirement is ambiguous and the answer changes the work, **ask the user** before you start.
 2. **Write the contract.** Edit `.omniproof/contract.json`. Every mandatory requirement gets ≥1 check
    (see `reference/verifiers.md` for all check types and arguments). Rules:
@@ -44,7 +46,8 @@ Never turn a simple task into ceremony. Never skip it for a task that has files,
      It will stay UNVERIFIED and appear under limitations. **Never invent a check that cannot fail.**
    - For bug fixes, add a test that reproduces the bug **before** fixing it.
 3. **Baseline and freeze.** Set `regression.command` in `.omniproof/config.json` when the project has tests
-   (see `config/omniproof.yaml`). Then run `omniproof baseline` and `omniproof freeze`.
+   (see `config/omniproof.yaml`). pytest is tracked per test automatically; for jest, go, cargo and other runners
+   that write JUnit XML, put `"{junit}"` in the command or set `regression.junit_xml`. Then run `omniproof baseline` and `omniproof freeze`.
    Do this **before** changing any file. The baseline records file hashes, the public API and every test outcome.
 4. **Plan** (full level only). Write `.omniproof/plan.json` and run `omniproof plan validate`.
    Steps flagged in `needs_authorization` (delete, deploy, publish, overwrite…) need the user's explicit OK.

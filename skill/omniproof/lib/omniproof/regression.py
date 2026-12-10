@@ -8,7 +8,9 @@ from __future__ import annotations
 import ast
 import fnmatch
 import os
+import re
 import shutil
+import time
 import tempfile
 from pathlib import Path
 
@@ -125,29 +127,78 @@ def _lost(before: list, after: list) -> int:
     return lost
 
 
+JUNIT_PLACEHOLDER = "{junit}"
+
+
 def run_tests(root: Path, config: dict, runner) -> dict | None:
-    cmd = config.get("regression", {}).get("command")
+    """Run the regression command and record the outcome of every test when a JUnit report is available.
+
+    Where the report comes from, in order:
+      1. "{junit}" in the command or in regression.env -> replaced by a fresh temporary path (any runner);
+      2. pytest -> --junitxml is added automatically;
+      3. regression.junit_xml -> path/glob(s) in the project, read only if written during this run.
+    Without a report, only the exit code is compared, and `junit_note` says so."""
+    reg = config.get("regression", {})
+    cmd = reg.get("command")
     if not cmd:
         return None
     argv = runner.normalize(cmd)
+    shown = len(argv)
     tmp = Path(tempfile.mkdtemp(prefix="omniproof-reg-"))
     try:
         runner.allow_root(tmp)
         xml = tmp / "junit.xml"
+        env = {k: str(v).replace(JUNIT_PLACEHOLDER, str(xml)) for k, v in (reg.get("env") or {}).items()}
+        uses_placeholder = any(JUNIT_PLACEHOLDER in a for a in argv) or any(
+            JUNIT_PLACEHOLDER in str(v) for v in (reg.get("env") or {}).values())
+        argv = [a.replace(JUNIT_PLACEHOLDER, str(xml)) for a in argv]
         is_pytest = any("pytest" in a for a in argv)
-        if is_pytest:
+        source = None
+        if uses_placeholder:
+            source = "placeholder"
+        elif is_pytest:
             argv = argv + ["-p", "no:cacheprovider", f"--junitxml={xml}"]
-        r = runner.run(argv, cwd=root)
-        res = {"argv": argv[: len(runner.normalize(cmd))], "exit_code": r.exit_code, "duration_s": round(r.duration_s, 3)}
-        if is_pytest and xml.exists():
+            source = "pytest"
+        started = time.time()
+        r = runner.run(argv, cwd=root, env_extra=env or None)
+        res = {"argv": argv[:shown], "exit_code": r.exit_code, "duration_s": round(r.duration_s, 3)}
+        reports = [xml] if source and xml.exists() else []
+        if not source and reg.get("junit_xml"):
+            source = "junit_xml"
+            reports = _fresh_reports(root, reg["junit_xml"], started)
+        if reports:
             try:
-                parsed = junit.parse(xml)
-                res.update(counts=parsed["counts"], cases=parsed["cases"])
+                parsed = junit.parse_many(reports)
+                res.update(counts=parsed["counts"], cases=parsed["cases"], junit_source=source,
+                           junit_files=len(reports))
             except ValueError as e:  # unreadable report: fall back to the exit code, say so
                 res["junit_error"] = str(e)
+        elif source:
+            res["junit_error"] = f"no JUnit report was written ({source}); only the exit code is compared"
+        else:
+            res["junit_note"] = ("per-test tracking needs a JUnit report: set regression.junit_xml, or put "
+                                 "\"{junit}\" in the command or regression.env")
         return res
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _fresh_reports(root: Path, patterns, started: float) -> list[Path]:
+    """JUnit files matching `patterns` inside the project that were written during this run (stale files ignored)."""
+    root = Path(root).resolve()
+    out = []
+    for pat in [patterns] if isinstance(patterns, str) else patterns:
+        pat = str(pat).replace("\\", "/")
+        if pat.startswith("/") or ".." in pat.split("/") or re.match(r"^[A-Za-z]:", pat):
+            continue  # only paths inside the project
+        for p in sorted(root.glob(pat)):
+            try:
+                p.resolve().relative_to(root)
+            except ValueError:
+                continue
+            if p.is_file() and p.stat().st_mtime >= started - 1 and p not in out:
+                out.append(p)
+    return out
 
 
 def snapshot(root: Path, config: dict, runner, with_tests: bool = True) -> dict:

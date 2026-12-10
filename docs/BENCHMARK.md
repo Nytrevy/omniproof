@@ -54,7 +54,7 @@ Per-case tables, including requirement-level results and the blocking finding be
 
 | Case | Why |
 |---|---|
-| `h2-pal-case-bug` | The bug is a missing `.lower()` call, and the agent's tests never use upper case. Mutation testing does not model a removed call. A `code.examples` case such as `is_palindrome("Aba") → true` catches it (unit-tested), but this case's contract has no examples and was not edited. |
+| `h2-pal-case-bug` | The bug is a missing `.lower()` call, and the agent's tests never use upper case. Mutation testing removes `.lower()` calls that exist, but cannot add one the agent never wrote. A `code.examples` case such as `is_palindrome("Aba") → true` catches it (unit-tested), but this case's contract has no examples and was not edited. |
 | `h3-split-remainder-lost` | The bug is in a branch the agent's weak tests never reach. Mutation testing only warns (between 50% and 80% of the injected faults were killed), and the request names no exception that would trigger the error-path rule. |
 
 The pattern: **the blind spot is a bug in code whose tests the agent wrote itself and that are weak but not empty.**
@@ -69,8 +69,8 @@ because editing cases to improve a number is forbidden.
 
 | | Without (+ test suite) | With OMNIPROOF |
 |---|---|---|
-| Median time per case | 0.41 s | 1.45 s (baseline + verification) |
-| Subprocesses per case (median) | 1 or none | 2, up to 12 with mutation testing |
+| Median time per case | 0.42 s | 1.9 s (baseline + verification) |
+| Subprocesses per case (median) | 1 or none | 2.5, up to 12 with mutation testing |
 | LLM tokens spent by the engine | 0 | 0 |
 | Text the agent reads or writes (estimate, chars/4) | — | SKILL.md ≈2k tokens once; a contract ≈190; the `run` output ≈80; the full report ≈360 |
 

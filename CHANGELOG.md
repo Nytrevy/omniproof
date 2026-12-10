@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.4.0
+Closing known gaps without new dependencies. The benchmark verdicts are unchanged: 95.1% detection and 1 false
+positive out of 25 correct cases, the same case as before. No case gained a new warning or block.
+
+### Mutation testing: new operators (inside functions only)
+- **Removal of argument-less normaliser calls:** `s.lower()` becomes `s`. Also covers `.upper()`, `.strip()`,
+  `.lstrip()`, `.rstrip()`, `.casefold()`, `.title()` and `.capitalize()`.
+- **Integer slice bounds ±1:** `s[1:-1]` becomes `s[2:-1]` or `s[1:-2]`. Bounds are no longer also mutated as plain
+  constants.
+- **Non-empty string constants become `""`.** Error messages, assert messages, logging/print arguments, docstrings,
+  f-strings, format strings (`"{}"`, `"%s"`) and dict/subscript keys are skipped, because changing them only makes
+  equivalent mutants.
+- String mutants are used only when logic mutants leave room in `audit.mutation_max_mutants`, which still caps the cost.
+- **Cost:** median time per benchmark case rose from 1.45 s to 1.9 s, because more lines now have something to
+  mutate (one extra mutant in 7 of 66 cases, still within the cap).
+- **Not solved:** `h2-pal-case-bug` is still missed. The bug there is a `.lower()` the agent never wrote, and mutation
+  testing can only remove code that exists.
+
+### Acceptance examples drafted from the request
+- `omniproof analyze` / `init` detect examples written as calls with literal arguments: `fn("Aba") -> True`,
+  `fn(10) == 20`, `fn(1) => [2]`, `fn("") raises ValueError`, `soma(2, 3) deve retornar 5`, keyword arguments, and JSON
+  `true`/`false`/`null`.
+- They become `code.examples` checks in the draft contract, under the requirement that contains them. When the file
+  is unknown, the check stays a suggestion with a `<module.py>` placeholder and a question.
+- Built-ins (`len`, `print`…), non-literal arguments and text with no expected value are ignored.
+
+### Regression tracking for any JUnit runner
+- The JUnit parser now accepts reports from jest-junit, gotestsum / go-junit-report, cargo-nextest, Maven Surefire and
+  similar. It handles nested suites, namespaces, `status`/`result` attributes, class-less test cases (named after
+  their suite) and retry markers (a test that passed on retry counts as passed). Several files are merged, and the
+  worst outcome wins.
+- Reports with a DOCTYPE/ENTITY, more than 50 MB, or a non-JUnit root element are refused.
+- New `regression.junit_xml` (path or globs inside the project; only files written during the run are read) and
+  `regression.env` (extra environment variables). `"{junit}"` in the command or env is replaced by a temporary report
+  path. `regression.env` may not set PATH, PYTHONPATH, LD_*/DYLD_*, NODE_OPTIONS and similar.
+- Without a report, the result says per-test tracking is off and why (`junit_note`).
+
 ## 0.3.3
 Full check of the installed skill (run from outside the repository on finance, research and code tasks).
 - **`calc` crashed on results of 10^18 or more** (`InvalidOperation` while formatting). Differences and tolerances are

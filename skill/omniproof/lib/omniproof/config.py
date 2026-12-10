@@ -3,7 +3,12 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
+
+# environment variables a project config may not override: they decide which interpreter, libraries or startup code run
+PROTECTED_ENV = {"PATH", "PATHEXT", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONSAFEPATH", "NODE_OPTIONS",
+                 "NODE_PATH", "BASH_ENV", "ENV", "COMSPEC", "SHELL", "HOME", "USERPROFILE", "SYSTEMROOT", "OMNIPROOF_VERIFYING"}
 
 DEFAULTS: dict = {
     "limits": {
@@ -29,6 +34,8 @@ DEFAULTS: dict = {
     },
     "regression": {
         "command": None,               # e.g. ["python", "-m", "pytest", "-q"]
+        "junit_xml": None,             # non-pytest runners: path/glob(s) of the JUnit XML they write
+        "env": {},                     # extra environment for the command; "{junit}" = a temp report path
         "strict_api": False,           # removed public Python symbols block VERIFIED when True
     },
     "audit": {
@@ -99,6 +106,18 @@ def validate_config(cfg: dict) -> dict:
     cmd = cfg.get("regression", {}).get("command")
     if cmd is not None and not (isinstance(cmd, str) or (isinstance(cmd, list) and cmd)):
         raise ValueError("config regression.command must be null, a string or a non-empty list")
+    jx = cfg.get("regression", {}).get("junit_xml")
+    if jx is not None and not (isinstance(jx, str) and jx.strip()) and not (
+            isinstance(jx, list) and jx and all(isinstance(x, str) and x.strip() for x in jx)):
+        raise ValueError("config regression.junit_xml must be null, a path/glob or a list of them")
+    env = cfg.get("regression", {}).get("env") or {}
+    if not isinstance(env, dict) or not all(isinstance(k, str) and isinstance(v, (str, int, float)) for k, v in env.items()):
+        raise ValueError("config regression.env must map variable names to strings")
+    bad = sorted(k for k in env if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) or k.upper() in PROTECTED_ENV
+                 or k.upper().startswith(("LD_", "DYLD_")))
+    if bad:
+        raise ValueError(f"config regression.env may not set {bad} (they change which code runs)")
+    cfg["regression"]["env"] = {k: str(v) for k, v in env.items()}
     a = cfg.get("audit", {})
     if isinstance(a.get("mutation_probe"), bool):  # YAML 1.1 reads `off`/`on` as booleans
         a["mutation_probe"] = "auto" if a["mutation_probe"] else "off"

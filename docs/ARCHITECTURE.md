@@ -31,7 +31,7 @@ The engine spends 0 LLM tokens; the agent only reads a short report.
 | C. Evidence Engine | `evidence.py` | Append-only ledger with a SHA-256 chain. Kinds: `observed` (only verifiers produce it), `inferred`, `assumed`, `claimed`. Only `observed` proves anything. |
 | D. Independent Verification | `verifiers/*.py`, `engine.py` | Plugins that inspect the result themselves (run tests, recompute numbers, read files). They never read the agent's verdict. |
 | E. Adversarial Auditor | `auditor.py`, `mutation.py` | Recomputes from the raw ledger, without trusting verdicts: weak checks, vacuous tests, mutation testing, stale evidence, false claims, tampered contract, prompt injection, broken ledger. It only produces findings, never approvals. |
-| F. Regression Guardian | `regression.py` | Baseline snapshot (hashes, Python public API, result of each test) × current state: broken tests, removed tests, removed API, deleted files. |
+| F. Regression Guardian | `regression.py`, `junit.py` | Baseline snapshot (hashes, Python public API, result of each test from any JUnit-writing runner) × current state: broken tests, removed tests, rewritten assertions, removed API, deleted files. |
 | G. Final Proof Report | `report.py` | Pure function of (contract + ledger). Status VERIFIED / PARTIALLY_VERIFIED / UNVERIFIED, digest, and `check-report` to detect a forged or stale report. |
 | Security | `security.py` | Safe command runner (no shell, executable allowlist, denylist, timeout, output cap, secret-free env), path confinement, secret redaction, injection detection. |
 | Config | `config.py` | Defaults in code + YAML/JSON override (PyYAML optional). |

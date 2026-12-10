@@ -12,7 +12,7 @@ Contents: code · calc · research · document · skill · security · none · p
 | `pytest` | `args` (list), `min_tests`=1, `allow_skipped`=false, `cwd`, `timeout` | tests **executed** and passed (JUnit parsed; 0 tests or skipped tests = fail) |
 | `command` | `cmd` (list), `expect_exit`=0, `stdout_contains`, `stdout_not_contains`, `stdout_regex`, `cwd`, `timeout` | a command behaves as expected (e.g. CLI output) |
 | `examples` | `path`, `function`, `cases` = [{`args`, `kwargs`, `expect` or `raises`}], `tolerance`=0, `timeout` | the function meets acceptance examples fixed in the contract, **independent of the agent's tests** |
-| `mutation` | `source`, `cmd`, `max_mutants`=6, `min_kill_ratio`=0.5, `timeout` (per test run) | the tests catch faults injected into `source` |
+| `mutation` | `source`, `cmd`, `max_mutants`=6, `min_kill_ratio`=0.5, `timeout` (per test run) | the tests catch faults injected into `source`: flipped comparisons and operators, `return None`, changed constants, removed `.lower()`/`.strip()`-style calls, slice bounds ±1, emptied strings |
 | `file_exists` | `path`, `min_bytes`=1 | *structural only* |
 | `file_contains` | `path`, `text` or `regex`, `absent`=false | *structural only* |
 | `python_syntax` | `paths` (globs) | files parse (*structural*) |

@@ -1,5 +1,5 @@
 {
-  "omniproof_version": "0.3.3",
+  "omniproof_version": "0.4.0",
   "date": "2026-12-10",
   "python": "3.12.10",
   "platform": "Windows",
@@ -84,15 +84,15 @@
     "omniproof_unproven_completion_rate": 0.0,
     "self_report_unproven_completion_rate": 1.0,
     "cost": {
-      "median_time_setup_s": 0.443,
-      "median_time_run_s": 0.996,
-      "median_time_naive_s": 0.846,
-      "total_time_omniproof_s": 277.68,
-      "total_time_naive_s": 28.53,
-      "median_subprocesses_omniproof": 2.0,
+      "median_time_setup_s": 0.447,
+      "median_time_run_s": 1.454,
+      "median_time_naive_s": 0.871,
+      "total_time_omniproof_s": 296.0,
+      "total_time_naive_s": 29.4,
+      "median_subprocesses_omniproof": 2.5,
       "median_subprocesses_naive": 0.5,
       "llm_tokens_spent_by_engine": 0,
-      "est_tokens_skill_md_once": 1988,
+      "est_tokens_skill_md_once": 2085,
       "est_median_tokens_contract_written": 193.5,
       "est_median_tokens_run_output_read": 78.0,
       "est_median_tokens_full_report": 356.5
@@ -125,8 +125,8 @@
       ]
     }
   ],
-  "median_time_with_s": 1.45,
-  "median_time_without_tests_s": 0.41,
-  "median_commands_with": 2.0,
+  "median_time_with_s": 1.9,
+  "median_time_without_tests_s": 0.42,
+  "median_commands_with": 2.5,
   "max_commands_with": 12
 }

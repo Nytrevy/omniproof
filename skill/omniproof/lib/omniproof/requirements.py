@@ -6,6 +6,7 @@ write precise, checkable requirements — and ask the user when something is gen
 """
 from __future__ import annotations
 
+import ast
 import re
 
 from .classifier import PROFILES, classify, triage
@@ -43,6 +44,164 @@ CATEGORY_QUESTIONS = {
     "content": [(r"tom|tone|p[uú]blico|audience", "Who is the audience and what tone is expected?")],
     "automation": [(r"agenda|schedule|cron|trigger|gatilho", "What triggers the automation and what is the expected output?")],
 }
+
+
+# ------------------------------------------------------------------ acceptance examples written in the request
+_CALL_START = re.compile(r"(?<![\w.])([A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)*)\(")
+_ARROW = re.compile(r"\s*(?:->|→|=>|==|returns?|should return|must return|gives|yields|retorna(?:r)?|deve retornar|"
+                    r"devolve|resulta em|=)\s*", re.I)
+_RAISES = re.compile(r"\s*(?:->|→|=>)?\s*(?:raises?|should raise|must raise|throws?|lan[cç]a(?:r)?|deve lan[cç]ar|"
+                     r"levanta|gera)\s+([A-Z]\w*(?:Error|Exception|Warning|Exit|Interrupt))\b", re.I)
+_NOT_TARGETS = {"print", "len", "range", "round", "int", "str", "float", "bool", "list", "dict", "set", "tuple", "sum",
+                "min", "max", "abs", "sorted", "type", "isinstance", "open", "repr", "map", "filter", "zip", "any", "all"}
+_JSONISH = {"true": "True", "false": "False", "null": "None", "none": "None"}
+
+
+def _matching_paren(text: str, start: int) -> int:
+    """Index of the ')' closing the '(' at text[start], honouring quotes; -1 if unbalanced."""
+    depth, quote, i = 0, None, start
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in "'\"":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
+
+
+def _literal(src: str):
+    """Python/JSON literal -> value; raises ValueError. Accepts true/false/null."""
+    src = re.sub(r"\b(true|false|null|none)\b", lambda m: _JSONISH[m.group(1).lower()], src.strip()) \
+        if not re.search(r"['\"]", src) else src.strip()
+    node = ast.parse(src, mode="eval").body
+    value = ast.literal_eval(node)
+    if isinstance(value, (set, frozenset, bytes, complex)) or callable(value):
+        raise ValueError("not JSON-representable")
+    return _jsonable(value)
+
+
+def _jsonable(v):
+    if isinstance(v, tuple):
+        return [_jsonable(x) for x in v]
+    if isinstance(v, list):
+        return [_jsonable(x) for x in v]
+    if isinstance(v, dict):
+        if not all(isinstance(k, str) for k in v):
+            raise ValueError("dict keys must be strings")
+        return {k: _jsonable(x) for k, x in v.items()}
+    return v
+
+
+def _leading_literal(rest: str):
+    """Longest prefix of `rest` that is a literal (the expected value), or raise ValueError."""
+    rest = rest.strip()
+    cuts = [m.start() for m in re.finditer(r"[\s,;]|\.(?=\s|$)", rest)] + [len(rest)]
+    for cut in sorted(set(cuts), reverse=True):
+        piece = rest[:cut].strip().rstrip(".")
+        if not piece or piece.endswith(","):
+            continue
+        try:  # "True, other text" must not become the tuple (True,): only parenthesised tuples count
+            if isinstance(ast.parse(piece, mode="eval").body, ast.Tuple) and not piece.startswith("("):
+                continue
+        except (SyntaxError, ValueError, MemoryError, RecursionError):
+            continue
+        try:
+            return _literal(piece)
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            continue
+    raise ValueError("no literal")
+
+
+def extract_examples(text: str) -> list[dict]:
+    """Concrete input/output examples written in a request, e.g. `is_pal("Aba") -> True`, `double(10) == 20`,
+    `parse("") raises ValueError`. Returns [{function, args, kwargs, expect | raises, source, pos}]."""
+    out = []
+    for m in _CALL_START.finditer(text):
+        name = m.group(1)
+        if name.split(".")[-1] in _NOT_TARGETS:
+            continue
+        close = _matching_paren(text, m.end() - 1)
+        if close < 0 or close - m.end() > 500:
+            continue
+        inner = text[m.end():close]
+        try:
+            call = ast.parse(f"f({inner})", mode="eval").body
+            args = [_literal(ast.unparse(a)) for a in call.args]
+            kwargs = {k.arg: _literal(ast.unparse(k.value)) for k in call.keywords if k.arg}
+            if len(kwargs) != len(call.keywords) or any(isinstance(a, ast.Starred) for a in call.args):
+                continue
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            continue
+        tail = text[close + 1:close + 1 + 300].split("\n")[0]
+        ex = {"function": name, "args": args}
+        if kwargs:
+            ex["kwargs"] = kwargs
+        r = _RAISES.match(tail)
+        if r:
+            ex["raises"] = r.group(1)
+            end = r.end()
+        else:
+            a = _ARROW.match(tail)
+            if not a or not a.group(0).strip():
+                continue
+            try:
+                ex["expect"] = _leading_literal(tail[a.end():])
+            except ValueError:
+                continue
+            end = a.end()
+        ex["source"] = text[m.start():close + 1 + end].strip() + (" …" if "expect" in ex else "")
+        ex["pos"] = m.start()
+        out.append(ex)
+    return out
+
+
+def _examples_checks(examples: list[dict], path: str) -> list[dict]:
+    by_fn: dict[str, list] = {}
+    for e in examples:
+        case = {k: e[k] for k in ("args", "kwargs", "expect", "raises") if k in e}
+        if case not in by_fn.setdefault(e["function"], []):
+            by_fn[e["function"]].append(case)
+    return [{"verifier": "code", "type": "examples", "args": {"path": path, "function": fn, "cases": cases}}
+            for fn, cases in by_fn.items()]
+
+
+def _attach_examples(text: str, reqs: list[dict], examples: list[dict], ambiguities: list[dict]) -> None:
+    """Add each example to the requirement whose clause contains it (else the first requirement).
+
+    The check goes into `checks` when the file is known (a .py named in the clause, or the only .py in the request);
+    otherwise into `suggested_checks` with a `<module.py>` placeholder and a question for the agent."""
+    py_files = sorted({f.group(0) for f in FILE_RE.finditer(text) if f.group(0).endswith(".py")})
+    spans, cursor = [], 0
+    for r in reqs:
+        start = text.find(r["text"], cursor)
+        start = text.find(r["text"]) if start < 0 else start
+        spans.append((start, start + len(r["text"])) if start >= 0 else (-1, -1))
+        cursor = max(cursor, start + 1) if start >= 0 else cursor
+    groups: dict[int, list] = {}
+    for e in examples:
+        owner = next((k for k, (a, b) in enumerate(spans) if a <= e["pos"] < b), 0)
+        groups.setdefault(owner, []).append(e)
+    for k, mine in groups.items():
+        r = reqs[k]
+        clause_py = [f.group(0) for f in FILE_RE.finditer(r["text"]) if f.group(0).endswith(".py")]
+        path = clause_py[0] if clause_py else py_files[0] if len(py_files) == 1 else None
+        if path:
+            r["checks"].extend(_examples_checks(mine, path))
+        else:
+            r["suggested_checks"].extend(_examples_checks(mine, "<module.py>"))
+            ambiguities.append({"requirement": r["id"], "terms": [],
+                                "question": "Which .py file defines " + ", ".join(sorted({e["function"] for e in mine}))
+                                            + "? It is needed to run the acceptance examples."})
 
 
 def _clauses(text: str) -> list[str]:
@@ -114,12 +273,17 @@ def analyze(text: str) -> dict:
         reqs.append({"id": "R1", "text": text.strip()[:300], "mandatory": True, "measurable": False,
                      "vague_terms": [], "checks": [], "suggested_checks": _suggest_checks(text, category)})
         ambiguities.append({"requirement": "R1", "terms": [], "question": "The request has no explicit, checkable requirement: what does 'done' mean?"})
+    # acceptance examples written in the request become `code.examples` drafts (tests the agent cannot weaken)
+    examples = extract_examples(text)
+    if examples:
+        _attach_examples(text, reqs, examples, ambiguities)
     questions = [q for rx, q in CATEGORY_QUESTIONS.get(category, []) if not re.search(rx, plain)]
     tri = triage(text, category, len(reqs))
     profile = PROFILES.get(category, PROFILES["general"])
     return {
         "category": category, "classification": cls, "triage": tri,
         "requirements": reqs, "ambiguities": ambiguities, "missing_information": questions,
+        "examples": [{k: v for k, v in e.items() if k != "pos"} for e in examples],
         "recommended_verifiers": profile["verifiers"], "verification_limits": profile["limits"],
         "contract_draft": {"schema": SCHEMA, "task": text.strip(), "category": category,
                            "requirements": [{k: r[k] for k in ("id", "text", "mandatory", "checks")} for r in reqs],

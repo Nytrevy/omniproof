@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ast
 import difflib
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -16,6 +17,11 @@ CMP_SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, 
 BIN_SWAP = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div, ast.Div: ast.Mult,
             ast.FloorDiv: ast.Mult, ast.Mod: ast.FloorDiv}
 BOOL_SWAP = {ast.And: ast.Or, ast.Or: ast.And}
+# argument-less normalisation calls whose removal changes behaviour only for some inputs (`s.lower()` -> `s`)
+NORMALIZERS = {"lower", "upper", "strip", "lstrip", "rstrip", "casefold", "title", "capitalize"}
+# calls whose string arguments are messages, not logic: mutating them only creates equivalent mutants
+_MESSAGE_CALLS = {"print", "debug", "info", "warning", "warn", "error", "exception", "critical", "log", "write", "echo"}
+_FORMAT_RE = re.compile(r"\{[^{}]*\}|%[-+ #0]*\d*(?:\.\d+)?[sdifrxXeEgGc%]")
 
 
 class _Mutator(ast.NodeTransformer):
@@ -26,6 +32,7 @@ class _Mutator(ast.NodeTransformer):
         self.sites: list[tuple[str, int, str]] = []  # (kind, line, description)
         self.applied = None
         self.func_depth = 0
+        self.no_str = 0  # > 0 inside messages, docstrings, f-strings, dict keys and subscripts
 
     def visit_If(self, node):
         # `if __name__ == "__main__":` is entry-point glue that importing tests never execute: not mutated
@@ -48,6 +55,81 @@ class _Mutator(ast.NodeTransformer):
         self.func_depth += 1
         self.generic_visit(node)
         self.func_depth -= 1
+        return node
+
+    def _quiet(self, node, fields=None):
+        """Visit `node` (or only `fields` of it) without creating string-constant mutants."""
+        self.no_str += 1
+        try:
+            if fields is None:
+                return self.generic_visit(node)
+            for f in fields:
+                v = getattr(node, f, None)
+                if isinstance(v, list):
+                    setattr(node, f, [self.visit(x) if isinstance(x, ast.AST) else x for x in v])
+                elif isinstance(v, ast.AST):
+                    setattr(node, f, self.visit(v))
+            return node
+        finally:
+            self.no_str -= 1
+
+    def visit_Expr(self, node):
+        # docstrings and bare string statements are documentation
+        if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            return node
+        self.generic_visit(node)
+        return node
+
+    def visit_Raise(self, node):
+        return self._quiet(node)  # exception messages: tests rarely pin them, mutants would be equivalent
+
+    def visit_Assert(self, node):
+        node.test = self.visit(node.test)
+        if node.msg is not None:
+            self._quiet(node, ["msg"])
+        return node
+
+    def visit_JoinedStr(self, node):
+        return self._quiet(node)
+
+    def visit_Dict(self, node):
+        node.keys = [self._quiet(k) if isinstance(k, ast.Constant) else (self.visit(k) if k is not None else None)
+                     for k in node.keys]
+        node.values = [self.visit(v) for v in node.values]
+        return node
+
+    def visit_Subscript(self, node):
+        node.value = self.visit(node.value)
+        if isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):
+            return node  # d["key"]: a lookup key, not logic
+        node.slice = self.visit(node.slice)
+        return node
+
+    def visit_Call(self, node):
+        f = node.func
+        fname = f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else ""
+        if fname in _MESSAGE_CALLS:
+            node.func = self.visit(node.func)
+            return self._quiet(node, ["args", "keywords"])
+        self.generic_visit(node)
+        if (self.func_depth and isinstance(node.func, ast.Attribute) and node.func.attr in NORMALIZERS
+                and not node.args and not node.keywords):
+            if self._site("call", node, f"remove .{node.func.attr}()"):
+                return node.func.value
+        return node
+
+    def visit_Slice(self, node):
+        # integer bounds get the dedicated slice mutation below, not the generic constant one (no duplicates)
+        for field in ("lower", "upper", "step"):
+            v = getattr(node, field)
+            if v is not None and (field == "step" or _int_value(v) is None):
+                setattr(node, field, self.visit(v))
+        if not self.func_depth:
+            return node
+        for field, delta in (("lower", 1), ("upper", -1)):
+            v = _int_value(getattr(node, field))
+            if v is not None and self._site("slice", node, f"slice {field} {v} -> {v + delta}"):
+                setattr(node, field, ast.copy_location(_int_node(v + delta), getattr(node, field)))
         return node
 
     visit_AsyncFunctionDef = visit_FunctionDef
@@ -104,7 +186,28 @@ class _Mutator(ast.NodeTransformer):
         elif isinstance(v, int):
             if self._site("const", node, f"{v} -> {v + 1}"):
                 return ast.copy_location(ast.Constant(value=v + 1), node)
+        elif isinstance(v, str) and v and not self.no_str and not _FORMAT_RE.search(v):
+            if self._site("str", node, f"{_short(v)} -> ''"):
+                return ast.copy_location(ast.Constant(value=""), node)
         return node
+
+
+def _int_value(node):
+    """Integer value of a constant slice bound (`2`, `-1`), else None."""
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return node.value
+    if (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub) and isinstance(node.operand, ast.Constant)
+            and type(node.operand.value) is int):
+        return -node.operand.value
+    return None
+
+
+def _int_node(v: int):
+    return ast.Constant(value=v) if v >= 0 else ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=-v))
+
+
+def _short(v: str) -> str:
+    return repr(v if len(v) <= 20 else v[:17] + "...")
 
 
 def sites(source: str) -> list[tuple[str, int, str]]:
@@ -133,12 +236,21 @@ def changed_lines(old: str | None, new: str) -> set[int] | None:
     return out
 
 
+LOW_PRIORITY = ("const", "str")  # constants are used only when logic mutations do not fill the budget
+
+
 def choose(all_sites: list, limit: int, lines: set[int] | None = None) -> list[int]:
-    """Prefer operator/return mutations, spread evenly; restricted to `lines` when given; deterministic."""
+    """Prefer operator/return/call/slice mutations, spread evenly; restricted to `lines` when given; deterministic.
+
+    The result never exceeds `limit` (audit.mutation_max_mutants), whatever operators exist."""
+    if limit <= 0:
+        return []
     idx = [i for i, s in enumerate(all_sites) if lines is None or s[1] in lines]
-    ranked = [i for i in idx if all_sites[i][0] != "const"]
+    ranked = [i for i in idx if all_sites[i][0] not in LOW_PRIORITY]
     if len(ranked) < limit:
         ranked += [i for i in idx if all_sites[i][0] == "const"]
+    if len(ranked) < limit:
+        ranked += [i for i in idx if all_sites[i][0] == "str"]
     if len(ranked) <= limit:
         return ranked
     step = len(ranked) / limit

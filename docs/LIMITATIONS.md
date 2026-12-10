@@ -13,15 +13,15 @@ vacuous or weak tests), but it cannot invent requirements the user never stated.
 |---|---|
 | Weak but non-empty tests | Mutation testing blocks only below 50% killed. Between 50% and 80% it warns. A bug in a branch the tests never reach is caught only when the spec names an exception for it (`AUD-UNTESTED-ERROR-PATH`) or the contract has `code.examples`. Both bugs the benchmark still misses come from here. |
 | Error-path rule | Needs the exception **name** in the request or a requirement ("raises ValueError"). A test must assert it (`pytest.raises`, `assertRaises`, `except ValueError`) or a `code.examples` case must expect it; a bare mention does not count. Specs that describe errors without naming them ("fails on bad input") are not covered. |
-| Mutation operators | Comparison, arithmetic, boolean, `not`, `return`, and integer/boolean constants inside functions. Removed calls (`.lower()`), slices and string edits are not mutated. Python only. |
+| Mutation operators | Inside functions: comparison, arithmetic, boolean, `not`, `return`, integer/boolean constants, removal of argument-less normaliser calls (`.lower()`, `.upper()`, `.strip()`, `.lstrip()`, `.rstrip()`, `.casefold()`, `.title()`, `.capitalize()`), integer slice bounds ±1, and non-empty string constants (messages, docstrings, f-strings, format strings and dict keys are skipped). Mutation measures the tests on the code that **exists**: a call the agent forgot to write (the `h2-pal-case-bug` pattern) produces no mutant, so only `code.examples` catches it. Calls with arguments and other method calls are not removed. Python only. |
 | Edited existing tests | Blocked when a pre-existing test loses or changes an assertion (`REG-REWRITTEN-ASSERTIONS`), unless the frozen contract lists it in `allowed_test_edits`. Edits that keep every assertion but change the setup (e.g. the input data) are only `info`. Python test files only. |
 | Research | Offline by design. Remote URLs are never fetched, so they are `unverifiable`. Only local copies ground claims. Paraphrases are checked through numbers, quotes and keywords, not meaning. Ambiguous separators such as "1,150" are parsed the same way on both sides. Consistent, but "1,150" vs "1.15" cannot be told apart. |
 | Content / creativity | Tone, persuasiveness and style have no objective verifier. Declare them `none`; they stay UNVERIFIED. |
 | Automation side effects | Only local outputs and exit codes are observed. Effects on external systems (emails sent, APIs called) are not. |
 | Security | Static patterns (secrets, dangerous calls, unpinned dependencies, injection phrases). Finding nothing is not proof of security. |
 | Prompt-injection detection | Regex heuristics in English and Portuguese. Paraphrased or encoded injections can pass. Precision is tested on a small corpus. Forgery phrases inside quotes become warnings, so an attacker who wraps a directive in quotes gets a warning, not a block. |
-| Requirement Intelligence | Keyword heuristics. They surface vague terms and missing information, but do not *understand* the request. The agent writes the real contract. |
-| Non-Python projects | `code.command` works for any test runner via its exit code and output. Per-test regression tracking needs JUnit XML (built in for pytest). |
+| Requirement Intelligence | Keyword heuristics. They surface vague terms and missing information, but do not *understand* the request. The agent writes the real contract. Acceptance examples are drafted as `code.examples` only when written as a call with literal arguments (`fn("Aba") -> True`, `fn(10) == 20`, `fn("") raises ValueError`); examples described in prose ("an empty string should fail") are not extracted, and the file is only filled in when the request names exactly one `.py` file or the clause names it. |
+| Non-Python projects | `code.command` works for any test runner via its exit code and output. Per-test regression tracking works with any runner that writes JUnit XML (jest-junit, gotestsum, cargo-nextest, Maven Surefire, Gradle…), through `"{junit}"` in the command or `regression.env`, or `regression.junit_xml`. Plain `go test` and `cargo test` write no JUnit, so they need gotestsum or cargo-nextest; runners outside `allowed_executables` must be added there. Mutation testing and public-API tracking remain Python-only. |
 
 ## Security model
 - The runner is a **policy layer, not a sandbox.** It runs without a shell, uses an executable allowlist and a denylist
@@ -42,9 +42,10 @@ vacuous or weak tests), but it cannot invent requirements the user never stated.
 - The benchmark is small (66 cases), uses simulated agent outputs and shares its author with the code. See `docs/BENCHMARK.md`.
 
 ## Next steps
-1. Mutation operators for call removal, slice bounds and string constants. This targets the main blind spot.
-   Also: have the Requirement Intelligence module propose `code.examples` drafts from examples written in the request.
-2. A JUnit-based regression parser for jest, go test and cargo.
+1. The main blind spot remains a behaviour the agent never implemented and never tested: mutation testing cannot
+   mutate code that is missing. Ideas: extract more example shapes from requests (tables, prose), and mutation
+   operators for calls with arguments.
+2. Mutation testing and public-API tracking for JavaScript/TypeScript, Go and Rust.
 3. Optional network-enabled research verifier (opt-in), with domain allowlists.
 4. An LLM-judge plugin for subjective requirements, clearly labelled `inferred`, never `observed`.
 5. A larger benchmark written by independent authors, with live agent runs that also measure contract quality.
