@@ -1,5 +1,7 @@
 # OMNIPROOF
 
+[![CI](https://github.com/Nytrevy/omniproof/actions/workflows/ci.yml/badge.svg)](https://github.com/Nytrevy/omniproof/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **A trust and verification layer for AI agents. No task counts as done without evidence.**
 
 ## What it is
@@ -43,6 +45,11 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Installation
 
 Requires Python 3.9+. PyYAML is optional; JSON configs need nothing.
+
+```bash
+git clone https://github.com/Nytrevy/omniproof.git
+cd omniproof
+```
 
 **Windows (PowerShell):**
 ```powershell
