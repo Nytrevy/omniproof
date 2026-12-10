@@ -131,7 +131,7 @@ class Workspace:
                                                         "claimed file changes were not checked"}]}})
         run_recs = L.run_records(run_id)
         findings = auditor.audit(self.root, contract, read_json(self.lock_path), run_recs, L.verify_chain(), cmp,
-                                 self.config, self.runner, changed)
+                                 self.config, self.runner, changed, (base or {}).get("sources"))
         post_fp = regression.fingerprint(regression.file_hashes(self.root, self.config))
         if post_fp != pre_fp:
             findings.append({"severity": "warning", "rule": "AUD-WORKSPACE-MUTATED",

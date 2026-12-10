@@ -33,7 +33,8 @@ def _f(severity, rule, message, requirement=None):
 
 
 def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], ledger_problems: list[str],
-          regression: dict | None, config: dict, runner=None, changed_files: list[str] | None = None) -> list[dict]:
+          regression: dict | None, config: dict, runner=None, changed_files: list[str] | None = None,
+          baseline_sources: dict | None = None) -> list[dict]:
     root = Path(root)
     acfg = config.get("audit", {})
     F = []
@@ -160,19 +161,26 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
             for rel in src[: int(acfg.get("mutation_max_files", 2))]:
                 try:
                     res = mutation.probe(root, rel, cmd, runner, config["workspace"]["ignore"],
-                                         int(acfg.get("mutation_max_mutants", 6)))
+                                         int(acfg.get("mutation_max_mutants", 6)),
+                                         baseline_source=(baseline_sources or {}).get(rel))
                 except Exception as e:  # noqa: BLE001 - reported, never hidden
                     F.append(_f("warning", "AUD-MUTATION-ERROR", f"{rel}: mutation probe failed: {e}"))
                     continue
                 if res.get("status") != "ok":
                     F.append(_f("warning", "AUD-MUTATION-SKIPPED", f"{rel}: {res.get('reason')}"))
                     continue
-                need = float(acfg.get("mutation_min_kill_ratio", 0.5))
-                if res["ratio"] < need:
-                    surv = "; ".join(f"line {s['line']}: {s['mutation']}" for s in res["survivors"][:4])
-                    F.append(_f("blocking", "AUD-WEAK-TESTS",
-                                f"tests caught only {res['killed']}/{res['total']} faults injected into {rel} "
-                                f"(need ≥{need:.0%}); surviving: {surv}"))
+                block = float(acfg.get("mutation_min_kill_ratio", 0.5))
+                warn = float(acfg.get("mutation_warn_kill_ratio", 0.8))
+                surv = "; ".join(f"line {s['line']}: {s['mutation']}" for s in res["survivors"][:4])
+                msg = (f"tests caught {res['killed']}/{res['total']} faults injected into the changed code of {rel}; "
+                       f"surviving: {surv}")
+                if res["ratio"] < block:
+                    # the weak tests undermine every requirement they were used to prove
+                    for rid in sorted({t.get("requirement") for t in test_checks}):
+                        F.append(_f("blocking", "AUD-WEAK-TESTS", f"{msg} (below {block:.0%})", rid))
+                elif res["ratio"] < warn:
+                    F.append(_f("warning", "AUD-WEAK-TESTS",
+                                f"{msg} (below {warn:.0%}; some survivors may be equivalent mutants — add tests for the listed lines)"))
                 else:
                     F.append(_f("info", "AUD-MUTATION-OK", f"{rel}: tests caught {res['killed']}/{res['total']} injected faults"))
     return F

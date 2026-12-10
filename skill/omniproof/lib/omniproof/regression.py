@@ -106,8 +106,13 @@ def run_tests(root: Path, config: dict, runner) -> dict | None:
 
 def snapshot(root: Path, config: dict, runner, with_tests: bool = True) -> dict:
     hashes = file_hashes(root, config)
+    sources = {}
+    for rel in hashes:  # previous text of Python sources: lets the auditor mutate only changed lines
+        p = Path(root) / rel
+        if rel.endswith(".py") and p.stat().st_size <= 300_000:
+            sources[rel] = read_text(p)
     return {"files": hashes, "fingerprint": fingerprint(hashes), "api": python_api(root, hashes),
-            "test_bodies": test_bodies(root, hashes),
+            "test_bodies": test_bodies(root, hashes), "sources": sources,
             "tests": run_tests(root, config, runner) if with_tests else None}
 
 

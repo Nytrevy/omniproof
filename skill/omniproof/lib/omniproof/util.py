@@ -118,13 +118,20 @@ def parse_number(value, locale: str = "auto") -> Decimal | None:
     return d / 100 if percent else d
 
 
+PERCENT_WORD = re.compile(r"\s*(percent|per cent|por cento|pct\.?|pontos percentuais)\b", re.I)
+
+
 def extract_numbers(text: str, locale: str = "auto") -> list[tuple[str, Decimal]]:
+    """Numbers in text; '38%', '38 percent' and '38 por cento' all become 0.38."""
     out = []
     for m in NUMBER_RE.finditer(text):
         raw = m.group(0).rstrip(".,")
         val = parse_number(raw, locale)
-        if val is not None:
-            out.append((raw, val))
+        if val is None:
+            continue
+        if not raw.endswith("%") and PERCENT_WORD.match(text, m.end()):
+            val = val / 100
+        out.append((raw, val))
     return out
 
 

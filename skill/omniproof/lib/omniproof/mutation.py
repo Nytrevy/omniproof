@@ -5,6 +5,7 @@ Works on an isolated temporary copy of the workspace; the real files are never m
 from __future__ import annotations
 
 import ast
+import difflib
 import shutil
 import tempfile
 from pathlib import Path
@@ -23,6 +24,16 @@ class _Mutator(ast.NodeTransformer):
         self.target = target
         self.sites: list[tuple[str, int, str]] = []  # (kind, line, description)
         self.applied = None
+        self.func_depth = 0
+
+    def visit_If(self, node):
+        # `if __name__ == "__main__":` is entry-point glue that importing tests never execute: not mutated
+        t = node.test
+        if (isinstance(t, ast.Compare) and isinstance(t.left, ast.Name) and t.left.id == "__name__"
+                and len(t.comparators) == 1 and isinstance(t.comparators[0], ast.Constant) and t.comparators[0].value == "__main__"):
+            return node
+        self.generic_visit(node)
+        return node
 
     def _site(self, kind, node, desc) -> bool:
         idx = len(self.sites)
@@ -33,8 +44,9 @@ class _Mutator(ast.NodeTransformer):
         return False
 
     def visit_FunctionDef(self, node):
-        # skip docstring constants by visiting body normally (docstrings are str -> ignored anyway)
+        self.func_depth += 1
         self.generic_visit(node)
+        self.func_depth -= 1
         return node
 
     visit_AsyncFunctionDef = visit_FunctionDef
@@ -82,6 +94,8 @@ class _Mutator(ast.NodeTransformer):
         return node
 
     def visit_Constant(self, node):
+        if self.func_depth == 0:  # module/class-level constants are configuration, not tested logic
+            return node
         v = node.value
         if isinstance(v, bool):
             if self._site("const", node, f"{v} -> {not v}"):
@@ -106,11 +120,24 @@ def mutate(source: str, index: int) -> tuple[str, tuple]:
     return ast.unparse(tree), m.applied
 
 
-def choose(all_sites: list, limit: int) -> list[int]:
-    """Prefer operator/return mutations, spread evenly across the file; deterministic."""
-    ranked = [i for i, s in enumerate(all_sites) if s[0] != "const"] or list(range(len(all_sites)))
+def changed_lines(old: str | None, new: str) -> set[int] | None:
+    """1-based line numbers of `new` that differ from `old` (None = whole file is new)."""
+    if old is None:
+        return None
+    sm = difflib.SequenceMatcher(None, old.splitlines(), new.splitlines(), autojunk=False)
+    out = set()
+    for tag, _i1, _i2, j1, j2 in sm.get_opcodes():
+        if tag in ("replace", "insert"):
+            out.update(range(j1 + 1, j2 + 1))
+    return out
+
+
+def choose(all_sites: list, limit: int, lines: set[int] | None = None) -> list[int]:
+    """Prefer operator/return mutations, spread evenly; restricted to `lines` when given; deterministic."""
+    idx = [i for i, s in enumerate(all_sites) if lines is None or s[1] in lines]
+    ranked = [i for i in idx if all_sites[i][0] != "const"]
     if len(ranked) < limit:
-        ranked += [i for i, s in enumerate(all_sites) if s[0] == "const"]
+        ranked += [i for i in idx if all_sites[i][0] == "const"]
     if len(ranked) <= limit:
         return ranked
     step = len(ranked) / limit
@@ -118,14 +145,18 @@ def choose(all_sites: list, limit: int) -> list[int]:
 
 
 def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_mutants: int = 6,
-          timeout: float | None = None) -> dict:
+          timeout: float | None = None, baseline_source: str | None = None) -> dict:
+    """Mutate `source_rel` (only lines changed since `baseline_source`, when given) and re-run the tests."""
     root = Path(root).resolve()
     src_path = (root / source_rel).resolve()
     src_path.relative_to(root)  # raises if outside
     source = src_path.read_text(encoding="utf-8")
     all_sites = sites(source)
-    if not all_sites:
-        return {"status": "unverifiable", "reason": "no mutable sites in source", "file": source_rel}
+    lines = changed_lines(baseline_source, source)
+    chosen = choose(all_sites, max_mutants, lines)
+    if not chosen:
+        where = "changed lines of " if lines is not None else ""
+        return {"status": "unverifiable", "reason": f"no mutable logic in {where}source", "file": source_rel}
     tmp = Path(tempfile.mkdtemp(prefix="omniproof-mut-"))
     try:
         ws = tmp / "ws"
@@ -142,7 +173,7 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
         per_timeout = max(10.0, base.duration_s * 3 + 5)
         target = ws / source_rel
         results = []
-        for idx in choose(all_sites, max_mutants):
+        for idx in chosen:
             mutated, applied = mutate(source, idx)
             target.write_text(mutated, encoding="utf-8")
             r = runner.run(cmd, cwd=ws, timeout=per_timeout, env_extra=env)
@@ -151,7 +182,8 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
                             "killed": killed})
         target.write_text(source, encoding="utf-8")
         killed = sum(1 for r in results if r["killed"])
-        return {"status": "ok", "file": source_rel, "sites": len(all_sites), "total": len(results),
+        return {"status": "ok", "file": source_rel, "sites": len(all_sites), "scope": "changed lines" if lines is not None else "whole file",
+                "total": len(results),
                 "killed": killed, "ratio": round(killed / len(results), 3) if results else 0.0,
                 "survivors": [r for r in results if not r["killed"]], "mutants": results}
     finally:

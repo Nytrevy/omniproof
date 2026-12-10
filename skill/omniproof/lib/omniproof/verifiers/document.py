@@ -8,8 +8,10 @@ from ..util import norm_text, read_text, strip_accents
 from .base import ERROR, FAIL, PASS, CheckResult, Verifier, need
 
 HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$", re.M)
-PLACEHOLDERS = [r"\bTODO\b", r"\bTBD\b", r"\bFIXME\b", r"\bXXX\b", r"lorem ipsum", r"\[insert[^\]]*\]",
-                r"\[inserir[^\]]*\]", r"<placeholder>", r"\{\{[^}]*\}\}", r"\bPREENCHER\b", r"\bA DEFINIR\b",
+# Conventional markers are matched case-SENSITIVELY ("TODO:" is a marker, "a todo list app" is not).
+PLACEHOLDERS = [r"(?-i:\bTODO\b)", r"(?-i:\bTBD\b)", r"(?-i:\bFIXME\b)", r"(?-i:\bXXX\b)", r"lorem ipsum",
+                r"\[insert[^\]]*\]", r"\[inserir[^\]]*\]", r"<placeholder>", r"\{\{[^}]*\}\}",
+                r"(?-i:\bPREENCHER\b)", r"(?-i:\bA DEFINIR\b)",
                 r"\(em breve\)|\(coming soon\)"]
 
 

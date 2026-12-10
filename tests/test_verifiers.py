@@ -176,3 +176,29 @@ def test_plugin_loading_and_confinement(tmp_path):
     from omniproof.security import PolicyError
     with pytest.raises(PolicyError):
         registry(cfg, tmp_path)
+
+
+def test_mutation_scope_rules():
+    from omniproof import mutation
+    src = ("LIMIT = 10\n\n\ndef f(x):\n    return x + 1\n\n\ndef g(x):\n    return x * 2\n\n\n"
+           "if __name__ == \"__main__\":\n    print(f(3) > 2)\n")
+    s = mutation.sites(src)
+    assert all(line < 12 for _, line, _ in s)             # nothing inside the __main__ guard
+    assert not any(k == "const" and line == 1 for k, line, _ in s)  # module-level constant untouched
+    old = src.replace("return x * 2", "return x")
+    lines = mutation.changed_lines(old, src)
+    assert lines == {9}
+    chosen = mutation.choose(s, 6, lines)
+    assert chosen and all(s[i][1] == 9 for i in chosen)
+    assert mutation.changed_lines(None, src) is None
+    assert mutation.choose(s, 6, {1}) == []               # changed line with no logic -> nothing to mutate
+
+
+def test_placeholder_case_and_percent_words(ctx, tmp_path):
+    from omniproof.util import extract_numbers
+    assert [v for _, v in extract_numbers("38 percent and 12% and 7 por cento")] == [__import__("decimal").Decimal("0.38"),
+                                                                                    __import__("decimal").Decimal("0.12"),
+                                                                                    __import__("decimal").Decimal("0.07")]
+    write_files(tmp_path, {"a.md": "A small todo list app.\n", "b.md": "TODO: finish\n"})
+    assert doc.run("no_placeholders", {"path": "a.md"}, ctx).status == "pass"
+    assert doc.run("no_placeholders", {"path": "b.md"}, ctx).status == "fail"

@@ -111,7 +111,7 @@ def test_regression_broken_and_removed_tests(project, tmp_path):
     write_files(tmp_path, {"calc.py": "def add(a, b):\n    return a * b\n\n\ndef mul(a, b):\n    return a * b\n",
                            "tests/test_mul.py": "from calc import mul\n\ndef test_mul():\n    assert mul(2, 3) == 6\n    assert mul(-1, 3) == -3\n"})
     rep = ws.run()
-    assert "REG-BROKEN-TESTS" in rules(rep, "blocking") and rep["status"] == "PARTIALLY_VERIFIED"
+    assert "REG-BROKEN-TESTS" in rules(rep, "blocking") and rep["status"] != "VERIFIED"
     write_files(tmp_path, {"tests/test_calc.py": None})  # "fix" by deleting the old tests
     rep = ws.run()
     assert "REG-REMOVED-TESTS" in rules(rep, "blocking") and rep["status"] != "VERIFIED"

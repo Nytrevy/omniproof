@@ -33,7 +33,8 @@ DEFAULTS: dict = {
     "audit": {
         "mutation_probe": "auto",      # auto | off
         "mutation_max_mutants": 6,
-        "mutation_min_kill_ratio": 0.5,
+        "mutation_min_kill_ratio": 0.5,      # below: blocking (on CHANGED lines only, see docs/BENCHMARK.md)
+        "mutation_warn_kill_ratio": 0.8,     # below: warning (equivalent mutants make 100% unreachable)
         "mutation_max_files": 2,
         "injection_scan": True,
         "structural_only_is_blocking": True,
