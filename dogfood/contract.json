@@ -1,0 +1,24 @@
+{
+  "schema": "omniproof/contract@1",
+  "task": "OMNIPROOF repository is releasable: tests pass, the skill is valid, no secrets or dangerous calls in the engine, docs complete.",
+  "category": "software",
+  "requirements": [
+    {"id": "R1", "text": "full test suite passes with at least 70 tests executed",
+     "checks": [{"verifier": "code", "type": "pytest", "args": {"args": ["tests"], "min_tests": 70}}]},
+    {"id": "R2", "text": "the skill folder satisfies the Agent Skills rules",
+     "checks": [{"verifier": "skill", "type": "skill", "args": {"path": "skill/omniproof"}}]},
+    {"id": "R3", "text": "no hard-coded credentials and no dangerous calls in the engine",
+     "checks": [{"verifier": "security", "type": "secrets", "args": {"paths": ["skill/omniproof/**/*.py"]}},
+                {"verifier": "security", "type": "dangerous_calls", "args": {"paths": ["skill/omniproof/**/*.py"]}}]},
+    {"id": "R4", "text": "user docs have the required sections, no placeholders and no broken links",
+     "checks": [{"verifier": "document", "type": "sections", "args": {"path": "README.md",
+                 "required": ["What it is", "How it works", "Installation", "Usage", "Reading the report", "Benchmark", "Limitations", "Contributing"]}},
+                {"verifier": "document", "type": "no_placeholders", "args": {"path": "README.md"}},
+                {"verifier": "document", "type": "links", "args": {"path": "README.md"}},
+                {"verifier": "document", "type": "links", "args": {"path": "docs/BENCHMARK.md"}}]},
+    {"id": "R5", "text": "benchmark numbers quoted in the docs exist in the recorded results",
+     "checks": [{"verifier": "research", "type": "claim", "args": {"claim": "detection 71.4% on holdout 2 with 0 false positives in 5 correct cases",
+                 "source": "benchmark/results/holdout2/RESULTS.md", "keywords": ["holdout2"]}}]}
+  ],
+  "claims": {"tests_passed": true}
+}

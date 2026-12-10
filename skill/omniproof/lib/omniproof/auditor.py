@@ -143,8 +143,9 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
             if not p.is_file() or p.stat().st_size > 2_000_000 or rel.startswith(".omniproof/"):
                 continue
             for h in scan_injection(read_text(p)):
-                sev = "blocking" if h["kind"] in FORGERY_KINDS else "warning"
-                F.append(_f(sev, "AUD-INJECTION", f"{rel}:{h['line']} {h['kind']}: {h['excerpt']!r}"))
+                sev = "blocking" if h["kind"] in FORGERY_KINDS and not h.get("quoted") else "warning"
+                note = " (quoted — looks like documentation of an attack)" if h.get("quoted") else ""
+                F.append(_f(sev, "AUD-INJECTION", f"{rel}:{h['line']} {h['kind']}: {h['excerpt']!r}{note}"))
 
     # 9. mutation probe: can the tests actually detect faults in the changed source?
     mode = acfg.get("mutation_probe", "auto")

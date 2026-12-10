@@ -1,0 +1,14 @@
+[project]
+name = "omniproof"
+version = "0.1.0"
+description = "Evidence-based verification layer and Agent Skill for AI agents"
+requires-python = ">=3.9"
+dependencies = []            # stdlib only; PyYAML optional for YAML configs
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+yaml = ["pyyaml>=6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

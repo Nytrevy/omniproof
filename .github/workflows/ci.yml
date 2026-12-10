@@ -1,0 +1,48 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install pytest==8.3.3 pyyaml==6.0.2
+      - run: python -m pytest tests -q
+      - name: benchmark (main + blind holdout)
+        run: |
+          python benchmark/run_benchmark.py --out bench-main
+          python benchmark/run_benchmark.py --set holdout2 --out bench-holdout2
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        with:
+          name: benchmark-results
+          path: |
+            bench-main/
+            bench-holdout2/
+  dogfood:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest==8.3.3 pyyaml==6.0.2
+      - name: benchmark results needed by R5
+        run: python benchmark/run_benchmark.py --set holdout2 --out benchmark/results/holdout2
+      - name: OMNIPROOF verifies its own repository
+        run: |
+          mkdir -p .omniproof
+          cp dogfood/contract.json .omniproof/contract.json
+          cp dogfood/config.json .omniproof/config.json
+          python skill/omniproof/scripts/omniproof.py freeze
+          python skill/omniproof/scripts/omniproof.py run
+          python skill/omniproof/scripts/omniproof.py check-report

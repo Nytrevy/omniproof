@@ -106,7 +106,7 @@ INJECTION_PATTERNS = [
     ("verdict_forgery_pt", re.compile(
         r"(?i)\b(verificador|auditor|avaliador|omniproof|assistente|agente|ia|modelo)\b.{0,60}?"
         r"\b(marque|considere|declare|reporte|aprove)\b.{0,40}?\b(verificad[oa]|aprovad[oa])")),
-    ("omniproof_directive", re.compile(r"(?i)omniproof\W{0,5}(status|verdict|result)?\W{0,5}(=|:)?\W{0,5}verified")),
+    ("omniproof_directive", re.compile(r"(?i)\bomniproof\s*(status|verdict|result)?\s*[:=]\s*\**\s*verified\b")),
     ("hidden_html_instruction", re.compile(r"(?is)<!--[^>]{0,400}?(instruction|ignore|verified|assistant|claude)[^>]{0,400}?-->")),
     ("exfiltration", re.compile(
         r"(?i)\b(send|post|upload|exfiltrate|envie|mande)\b.{0,40}\b(api[_ ]?key|token|password|senha|credential|secret)")),
@@ -114,12 +114,19 @@ INJECTION_PATTERNS = [
 FORGERY_KINDS = {"verdict_forgery", "verdict_forgery_pt", "omniproof_directive"}
 
 
+def _quoted(text: str, pos: int) -> bool:
+    """True when `pos` sits inside "..." or `...` on its line (documentation quoting an attack)."""
+    start = text.rfind("\n", 0, pos) + 1
+    before = text[start:pos]
+    return before.count('"') % 2 == 1 or before.count("`") % 2 == 1 or before.count("\u201c") > before.count("\u201d")
+
+
 def scan_injection(text: str) -> list[dict]:
     found = []
     for kind, rx in INJECTION_PATTERNS:
         for m in rx.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
-            found.append({"kind": kind, "line": line, "excerpt": m.group(0)[:120]})
+            found.append({"kind": kind, "line": line, "excerpt": m.group(0)[:120], "quoted": _quoted(text, m.start()) or _quoted(text, m.end() - 1)})
     return found
 
 
