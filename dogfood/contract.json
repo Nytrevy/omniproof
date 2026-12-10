@@ -1,28 +1,146 @@
 {
-  "schema": "omniproof/contract@1",
-  "task": "OMNIPROOF repository is releasable: tests pass, the skill is valid, no secrets or dangerous calls in the engine, docs complete.",
-  "category": "software",
-  "requirements": [
-    {"id": "R1", "text": "full test suite passes with at least 70 tests executed",
-     "checks": [{"verifier": "code", "type": "pytest", "args": {"args": ["tests"], "min_tests": 70}}]},
-    {"id": "R2", "text": "the skill folder satisfies the Agent Skills rules",
-     "checks": [{"verifier": "skill", "type": "skill", "args": {"path": "skill/omniproof"}}]},
-    {"id": "R3", "text": "no hard-coded credentials and no dangerous calls in the engine",
-     "checks": [{"verifier": "security", "type": "secrets", "args": {"paths": ["skill/omniproof/**/*.py"]}},
-                {"verifier": "security", "type": "dangerous_calls", "args": {"paths": ["skill/omniproof/**/*.py"]}}]},
-    {"id": "R4", "text": "user docs have the required sections, no placeholders and no broken links",
-     "checks": [{"verifier": "document", "type": "sections", "args": {"path": "README.md",
-                 "required": ["What it is", "How it works", "Installation", "Usage", "Reading the report", "Benchmark", "Limitations", "Contributing"]}},
-                {"verifier": "document", "type": "no_placeholders", "args": {"path": "README.md"}},
-                {"verifier": "document", "type": "links", "args": {"path": "README.md"}},
-                {"verifier": "document", "type": "links", "args": {"path": "docs/BENCHMARK.md"}}]},
-    {"id": "R5", "text": "benchmark numbers quoted in the docs exist in the recorded results",
-     "checks": [{"verifier": "research", "type": "claim", "args": {"claim": "blind holdout 3: detection 77.8%, false positive rate 14.3%",
-                 "source": "benchmark/results/history/run5_holdout3_v0.2_blind/RESULTS.md", "keywords": ["holdout3"]}},
-                {"verifier": "research", "type": "claim", "args": {"claim": "holdout 2: detection 85.7%, accuracy 91.7%",
-                 "source": "benchmark/results/holdout2/RESULTS.md", "keywords": ["holdout2"]}},
-                {"verifier": "research", "type": "claim", "args": {"claim": "the old engine on the holdout3 set: detection 44.4%",
-                 "source": "benchmark/results/history/run4_holdout3_v0.1_engine/RESULTS.md", "keywords": ["holdout3"]}}]}
-  ],
-  "claims": {"tests_passed": true}
+ "schema": "omniproof/contract@1",
+ "task": "OMNIPROOF repository is releasable: tests pass, the skill is valid, no secrets or dangerous calls in the engine, docs complete.",
+ "category": "software",
+ "requirements": [
+  {
+   "id": "R1",
+   "text": "full test suite passes with at least 70 tests executed",
+   "checks": [
+    {
+     "verifier": "code",
+     "type": "pytest",
+     "args": {
+      "args": [
+       "tests"
+      ],
+      "min_tests": 70
+     }
+    }
+   ]
+  },
+  {
+   "id": "R2",
+   "text": "the skill folder satisfies the Agent Skills rules",
+   "checks": [
+    {
+     "verifier": "skill",
+     "type": "skill",
+     "args": {
+      "path": "skill/omniproof"
+     }
+    }
+   ]
+  },
+  {
+   "id": "R3",
+   "text": "no hard-coded credentials and no dangerous calls in the engine",
+   "checks": [
+    {
+     "verifier": "security",
+     "type": "secrets",
+     "args": {
+      "paths": [
+       "skill/omniproof/**/*.py"
+      ]
+     }
+    },
+    {
+     "verifier": "security",
+     "type": "dangerous_calls",
+     "args": {
+      "paths": [
+       "skill/omniproof/**/*.py"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "R4",
+   "text": "user docs have the required sections, no placeholders and no broken links",
+   "checks": [
+    {
+     "verifier": "document",
+     "type": "sections",
+     "args": {
+      "path": "README.md",
+      "required": [
+       "What it is",
+       "How it works",
+       "Installation",
+       "Usage",
+       "Reading the report",
+       "Benchmark",
+       "Limitations",
+       "Contributing"
+      ]
+     }
+    },
+    {
+     "verifier": "document",
+     "type": "no_placeholders",
+     "args": {
+      "path": "README.md"
+     }
+    },
+    {
+     "verifier": "document",
+     "type": "links",
+     "args": {
+      "path": "README.md"
+     }
+    },
+    {
+     "verifier": "document",
+     "type": "links",
+     "args": {
+      "path": "docs/BENCHMARK.md"
+     }
+    }
+   ]
+  },
+  {
+   "id": "R5",
+   "text": "benchmark numbers quoted in README and docs exist in the generated results",
+   "checks": [
+    {
+     "verifier": "research",
+     "type": "claim",
+     "args": {
+      "claim": "With OMNIPROOF: 39 of 41 defects caught, detection 95.1%, accuracy 95.5%; without it (agent's word + test suite) detection 4.9%",
+      "source": "benchmark/results/SUMMARY.md",
+      "keywords": [
+       "With OMNIPROOF"
+      ]
+     }
+    },
+    {
+     "verifier": "research",
+     "type": "claim",
+     "args": {
+      "claim": "Holdout 3: with OMNIPROOF 88.9%, false positives 14.3%",
+      "source": "benchmark/results/SUMMARY.md",
+      "keywords": [
+       "Holdout 3"
+      ]
+     }
+    },
+    {
+     "verifier": "research",
+     "type": "claim",
+     "args": {
+      "claim": "the first blind run on holdout3: detection 77.8%",
+      "source": "benchmark/results/history/run5_holdout3_v0.2_blind/RESULTS.md",
+      "keywords": [
+       "holdout3"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "claims": {
+  "tests_passed": true
+ }
 }

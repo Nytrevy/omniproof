@@ -33,8 +33,8 @@ Never turn a simple task into ceremony. Never skip it for a task that has files,
    - Behaviour ("implement", "fix", "calculate", "returns") is proven by **execution** (`code.pytest`,
      `code.command`, `calc.*`). It is never proven by `file_exists` or `file_contains`; the auditor blocks that.
    - The agent's own tests can be weak. For key behaviour, add `code.examples`: inputs and expected outputs taken from
-     the request, fixed before you write the code. If the request says something "raises X", some test must exercise X.
-     Otherwise the auditor blocks with `AUD-UNTESTED-ERROR-PATH`.
+     the request, fixed before you write the code. If the request says something "raises X", some test must assert it (`pytest.raises(X)`)
+     or an example must expect it (`"raises": "X"`). Otherwise the auditor blocks with `AUD-UNTESTED-ERROR-PATH`.
    - Changing what an existing test asserts is blocked. If the user asked for that behaviour change, list the tests in
      `allowed_test_edits` before freezing.
    - Numbers are proven by an **independent formula** (`calc.expression`, `calc.compound_interest`, `calc.loan_payment`,
@@ -84,7 +84,7 @@ Never turn a simple task into ceremony. Never skip it for a task that has files,
 Blocking findings you will meet most often (full list in `reference/report.md`):
 `AUD-NO-PROOF`, `AUD-STRUCTURAL-ONLY`, `AUD-WEAK-TESTS` (mutation survivors: strengthen the tests),
 `AUD-VACUOUS-TESTS`, `AUD-FALSE-CLAIM-FILES`, `AUD-FALSE-CLAIM-TESTS`, `REG-BROKEN-TESTS`, `REG-REMOVED-TESTS`,
-`AUD-CONTRACT-TAMPERED`, `AUD-STALE-EVIDENCE`, `AUD-INJECTION`.
+`REG-REWRITTEN-ASSERTIONS`, `AUD-UNTESTED-ERROR-PATH`, `AUD-CONTRACT-TAMPERED`, `AUD-STALE-EVIDENCE`, `AUD-INJECTION`.
 
 ## 5. Cost control and model choice
 

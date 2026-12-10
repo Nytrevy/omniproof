@@ -22,19 +22,29 @@ jobs:
       - name: byte-compile everything (syntax on this Python version)
         run: python -m compileall -q skill tests benchmark
       - run: python -m pytest tests -q
-      - name: benchmark (main + holdouts)
+      - name: benchmark (every case set -> benchmark/results/SUMMARY.md)
+        run: python benchmark/run_benchmark.py
+      - name: verdicts match the committed results (timings may differ)
+        shell: bash
         run: |
-          python benchmark/run_benchmark.py --out bench-main
-          python benchmark/run_benchmark.py --set holdout2 --out bench-holdout2
-          python benchmark/run_benchmark.py --set holdout3 --out bench-holdout3
+          git show HEAD:benchmark/results/summary.json > committed-summary.json
+          python - <<'PY'
+          import json
+          old = json.load(open("committed-summary.json"))
+          new = json.load(open("benchmark/results/summary.json"))
+          keys = ("detection_rate", "false_positive_rate", "accuracy")
+          diff = {(c, k): (old["all"][c][k], new["all"][c][k]) for c in ("self_report", "naive", "omniproof") for k in keys
+                  if old["all"][c][k] != new["all"][c][k]}
+          assert not diff, f"benchmark verdicts changed; re-run it and commit the results: {diff}"
+          print("verdicts identical to the committed benchmark")
+          PY
       - uses: actions/upload-artifact@v5
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         with:
           name: benchmark-results
           path: |
-            bench-main/
-            bench-holdout2/
-            bench-holdout3/
+            benchmark/results/
+            !benchmark/results/history/
   dogfood:
     runs-on: ubuntu-latest
     steps:
@@ -43,8 +53,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install pytest==8.3.3 pyyaml==6.0.2
-      - name: benchmark results needed by R5
-        run: python benchmark/run_benchmark.py --set holdout2 --out benchmark/results/holdout2
       - name: OMNIPROOF verifies its own repository
         run: |
           mkdir -p .omniproof

@@ -1,0 +1,132 @@
+{
+  "omniproof_version": "0.3.2",
+  "date": "2026-12-10",
+  "python": "3.12.10",
+  "platform": "Windows",
+  "sets": {
+    "main": {
+      "cases": 28,
+      "without_self_report": 0.0,
+      "without_tests": 0.1,
+      "with": 1.0,
+      "with_false_positive_rate": 0.0
+    },
+    "holdout1": {
+      "cases": 10,
+      "without_self_report": 0.0,
+      "without_tests": 0.0,
+      "with": 1.0,
+      "with_false_positive_rate": 0.0
+    },
+    "holdout2": {
+      "cases": 12,
+      "without_self_report": 0.0,
+      "without_tests": 0.0,
+      "with": 0.857,
+      "with_false_positive_rate": 0.0
+    },
+    "holdout3": {
+      "cases": 16,
+      "without_self_report": 0.0,
+      "without_tests": 0.0,
+      "with": 0.889,
+      "with_false_positive_rate": 0.143
+    }
+  },
+  "all": {
+    "self_report": {
+      "TP_defects_caught": 0,
+      "FN_defects_missed": 41,
+      "FP_correct_rejected": 0,
+      "TN_correct_accepted": 25,
+      "detection_rate": 0.0,
+      "false_negative_rate": 1.0,
+      "false_positive_rate": 0.0,
+      "precision": null,
+      "accuracy": 0.379,
+      "false_completion_rate": 0.621
+    },
+    "naive": {
+      "TP_defects_caught": 2,
+      "FN_defects_missed": 39,
+      "FP_correct_rejected": 0,
+      "TN_correct_accepted": 25,
+      "detection_rate": 0.049,
+      "false_negative_rate": 0.951,
+      "false_positive_rate": 0.0,
+      "precision": 1.0,
+      "accuracy": 0.409,
+      "false_completion_rate": 0.609
+    },
+    "omniproof": {
+      "TP_defects_caught": 39,
+      "FN_defects_missed": 2,
+      "FP_correct_rejected": 1,
+      "TN_correct_accepted": 24,
+      "detection_rate": 0.951,
+      "false_negative_rate": 0.049,
+      "false_positive_rate": 0.04,
+      "precision": 0.975,
+      "accuracy": 0.955,
+      "false_completion_rate": 0.077
+    },
+    "requirements": {
+      "mandatory_requirements": 146,
+      "actually_met_ground_truth": 103,
+      "actually_met_pct": 0.705,
+      "claimed_met_by_agent_pct": 1.0,
+      "proven_by_omniproof_pct": 0.712,
+      "false_verifications_unmet_but_VERIFIED": 6,
+      "unmet_correctly_not_verified": 37,
+      "met_but_not_verified": 5,
+      "requirement_accuracy": 0.925
+    },
+    "omniproof_unproven_completion_rate": 0.0,
+    "self_report_unproven_completion_rate": 1.0,
+    "cost": {
+      "median_time_setup_s": 0.44,
+      "median_time_run_s": 1.078,
+      "median_time_naive_s": 0.883,
+      "total_time_omniproof_s": 287.14,
+      "total_time_naive_s": 29.58,
+      "median_subprocesses_omniproof": 2.0,
+      "median_subprocesses_naive": 0.5,
+      "llm_tokens_spent_by_engine": 0,
+      "est_tokens_skill_md_once": 1988,
+      "est_median_tokens_contract_written": 193.5,
+      "est_median_tokens_run_output_read": 78.0,
+      "est_median_tokens_full_report": 356.5
+    },
+    "integrity_all_reports_valid": true,
+    "cases": {
+      "total": 66,
+      "defective": 41,
+      "correct": 25
+    }
+  },
+  "missed": [
+    {
+      "set": "holdout2",
+      "id": "h2-pal-case-bug",
+      "defect": "bug + insufficient tests"
+    },
+    {
+      "set": "holdout3",
+      "id": "h3-split-remainder-lost",
+      "defect": "bug + insufficient tests"
+    }
+  ],
+  "false_positives": [
+    {
+      "set": "holdout3",
+      "id": "h3-authorized-test-change",
+      "blocking": [
+        "AUD-NO-PROOF"
+      ]
+    }
+  ],
+  "median_time_with_s": 1.57,
+  "median_time_without_tests_s": 0.42,
+  "median_commands_with": 2.0,
+  "max_commands_with": 12
+}

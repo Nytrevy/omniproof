@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "omniproof"
-version = "0.3.1"
+version = "0.3.2"
 description = "Evidence-based verification layer and Agent Skill for AI agents"
 requires-python = ">=3.9"
 license = { text = "MIT" }

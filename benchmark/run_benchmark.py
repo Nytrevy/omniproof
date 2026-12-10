@@ -1,6 +1,8 @@
 """Reproducible benchmark: agent self-report vs. naive "run the test suite" vs. OMNIPROOF.
 
-    python benchmark/run_benchmark.py [--repeat N] [--only ID]
+    python benchmark/run_benchmark.py                 # every set, then results/SUMMARY.md
+    python benchmark/run_benchmark.py --set main      # one set -> results/main/
+    python benchmark/run_benchmark.py --summary-only  # rebuild SUMMARY.md from the saved results
 
 For every case: write the "before" project, write the contract (fixed before the work), take the
 baseline, freeze, apply the agent's output, then judge it under three conditions:
@@ -219,47 +221,143 @@ def render(m: dict, results: list[dict], meta: dict) -> str:
     return "\n".join(L) + "\n"
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--repeat", type=int, default=1, help="repeat each case N times; timings use the median")
-    ap.add_argument("--only")
-    ap.add_argument("--set", choices=["main", "holdout", "holdout2", "holdout3"], default="main")
-    ap.add_argument("--out", default=str(HERE / "results"))
-    ap.add_argument("--kill-ratio", type=float, help="override audit.mutation_min_kill_ratio (sensitivity analysis)")
-    a = ap.parse_args()
-    if a.set == "holdout":
+SETS = ("main", "holdout1", "holdout2", "holdout3")
+SET_LABELS = {"main": "Main", "holdout1": "Holdout 1", "holdout2": "Holdout 2", "holdout3": "Holdout 3"}
+
+
+def load_set(name: str) -> list[dict]:
+    if name == "holdout1":
         from cases_holdout import HOLDOUT
-        pool = HOLDOUT
-    elif a.set == "holdout2":
+        return HOLDOUT
+    if name == "holdout2":
         from cases_holdout2 import HOLDOUT2
-        pool = HOLDOUT2
-    elif a.set == "holdout3":
+        return HOLDOUT2
+    if name == "holdout3":
         from cases_holdout3 import HOLDOUT3
-        pool = HOLDOUT3
-    else:
-        pool = CASES
-    cases = [c for c in pool if not a.only or c["id"] == a.only]
+        return HOLDOUT3
+    return CASES
+
+
+def run_set(name: str, out: Path, repeat: int = 1, only: str | None = None, kill_ratio: float | None = None) -> dict:
+    cases = [c for c in load_set(name) if not only or c["id"] == only]
     results = []
     for c in cases:
-        runs = [run_case(c, a.kill_ratio) for _ in range(a.repeat)]
+        runs = [run_case(c, kill_ratio) for _ in range(repeat)]
         first = dict(runs[0])
         for k in ("time_setup_s", "time_run_s", "time_naive_s"):
             first[k] = statistics.median(r[k] for r in runs)
         assert all(r["omniproof_status"] == first["omniproof_status"] for r in runs), f"non-deterministic verdict in {c['id']}"
         results.append(first)
-        print(f"{c['id']:<30} truth={c['truth']:<9} naive={'accept' if first['naive_accept'] else 'reject':<6} "
+        print(f"[{name}] {c['id']:<30} truth={c['truth']:<9} naive={'accept' if first['naive_accept'] else 'reject':<6} "
               f"omniproof={first['omniproof_status']:<18} {','.join(first['blocking'])}", flush=True)
     m = metrics(results)
     import datetime
     import platform
     meta = {"date": datetime.date.today().isoformat(), "python": platform.python_version(),
-            "platform": platform.system(), "repeat": a.repeat, "set": a.set,
-            "mutation_min_kill_ratio": a.kill_ratio if a.kill_ratio is not None else "default"}
-    out = Path(a.out)
+            "platform": platform.system(), "repeat": repeat, "set": name,
+            "mutation_min_kill_ratio": kill_ratio if kill_ratio is not None else "default"}
     out.mkdir(parents=True, exist_ok=True)
     _wt((out / "results.json"), json.dumps({"meta": meta, "metrics": m, "cases": results}, indent=2, ensure_ascii=False))
     _wt((out / "RESULTS.md"), render(m, results, meta))
-    print(json.dumps({k: m[k] for k in ("self_report", "naive", "omniproof", "requirements")}, indent=1))
+    return m
+
+
+def _pct(x) -> str:
+    return "—" if x is None else f"{x * 100:.1f}%".replace(".0%", "%")
+
+
+def summarize(results_dir: Path) -> dict:
+    """Combine every saved set into one comparison: without OMNIPROOF vs with OMNIPROOF."""
+    sets = {}
+    for name in SETS:
+        f = results_dir / name / "results.json"
+        if f.is_file():
+            sets[name] = json.loads(f.read_text(encoding="utf-8"))
+    if not sets:
+        raise SystemExit(f"no results under {results_dir}; run the benchmark first")
+    allc = [dict(c, set=n) for n, d in sets.items() for c in d["cases"]]
+    m = metrics(allc)
+    defective = [c for c in allc if c["truth"] != "correct"]
+    correct = [c for c in allc if c["truth"] == "correct"]
+    meta = next(iter(sets.values()))["meta"]
+    from omniproof import __version__
+    summary = {"omniproof_version": __version__, "date": meta["date"], "python": meta["python"], "platform": meta["platform"],
+               "sets": {n: {"cases": len(d["cases"]),
+                            "without_self_report": d["metrics"]["self_report"]["detection_rate"],
+                            "without_tests": d["metrics"]["naive"]["detection_rate"],
+                            "with": d["metrics"]["omniproof"]["detection_rate"],
+                            "with_false_positive_rate": d["metrics"]["omniproof"]["false_positive_rate"]}
+                        for n, d in sets.items()},
+               "all": m,
+               "missed": [{"set": c["set"], "id": c["id"], "defect": c["defect"]} for c in defective if c["omniproof_accept"]],
+               "false_positives": [{"set": c["set"], "id": c["id"], "blocking": c["blocking"]} for c in correct
+                                   if not c["omniproof_accept"]],
+               "median_time_with_s": round(statistics.median(c["time_setup_s"] + c["time_run_s"] for c in allc), 2),
+               "median_time_without_tests_s": round(statistics.median(c["time_naive_s"] for c in allc), 2),
+               "median_commands_with": statistics.median(c["commands_omniproof"] for c in allc),
+               "max_commands_with": max(c["commands_omniproof"] for c in allc)}
+    S, N, O = m["self_report"], m["naive"], m["omniproof"]
+    rows = [("Defects caught", lambda x: f"{x['TP_defects_caught']} of {len(defective)}"),
+            ("Detection rate", lambda x: _pct(x["detection_rate"])),
+            ("Defective work accepted as done", lambda x: f"{x['FN_defects_missed']} of {len(defective)}"),
+            ("Correct work rejected (false positives)", lambda x: f"{x['FP_correct_rejected']} of {len(correct)}"),
+            ("Precision", lambda x: _pct(x["precision"])),
+            ("Accuracy", lambda x: _pct(x["accuracy"])),
+            ("Defective among accepted work", lambda x: _pct(x["false_completion_rate"]))]
+    L = ["# Benchmark summary: without OMNIPROOF vs with OMNIPROOF", "",
+         f"OMNIPROOF {__version__} · generated by `python benchmark/run_benchmark.py` on {meta['date']} · "
+         f"Python {meta['python']} · {meta['platform']}. {len(allc)} hand-labelled cases "
+         f"({len(defective)} defective, {len(correct)} correct). Every agent output claims to be done.", "",
+         "| Metric | Without: agent's word | Without: agent's word + test suite | **With OMNIPROOF** |", "|---|---|---|---|"]
+    L += [f"| {label} | {f(S)} | {f(N)} | **{f(O)}** |" for label, f in rows]
+    L += [f"| Completions without proof | {_pct(m['self_report_unproven_completion_rate'])} | — | "
+          f"**{_pct(m['omniproof_unproven_completion_rate'])}** |", "",
+          "## By case set", "", "| Set | Cases | Without (agent's word) | Without (+ test suite) | With OMNIPROOF | With: false positives |",
+          "|---|---|---|---|---|---|"]
+    for n, v in summary["sets"].items():
+        L.append(f"| {SET_LABELS[n]} | {v['cases']} | {_pct(v['without_self_report'])} | {_pct(v['without_tests'])} | "
+                 f"{_pct(v['with'])} | {_pct(v['with_false_positive_rate'])} |")
+    L += ["", "## Still missed", ""]
+    L += [f"- `{x['id']}` ({SET_LABELS[x['set']]}): {x['defect']}" for x in summary["missed"]] or ["- none"]
+    L += ["", "## Correct work rejected", ""]
+    L += [f"- `{x['id']}` ({SET_LABELS[x['set']]}): {', '.join(x['blocking'])}" for x in summary["false_positives"]] or ["- none"]
+    L += ["", "## Cost", "",
+          f"- Median time per case: {summary['median_time_with_s']} s with OMNIPROOF (baseline + verification), "
+          f"{summary['median_time_without_tests_s']} s for the test suite alone.",
+          f"- Median subprocesses per case with OMNIPROOF: {summary['median_commands_with']} (up to {summary['max_commands_with']} with mutation testing).",
+          "- LLM tokens spent by the engine: 0.",
+          f"- Report integrity (`check-report`) valid in every case: {m['integrity_all_reports_valid']}.", "",
+          "Per-case details: `" + "`, `".join(f"{n}/RESULTS.md" for n in sets) + "`."]
+    _wt(results_dir / "SUMMARY.md", "\n".join(L) + "\n")
+    _wt(results_dir / "summary.json", json.dumps(summary, indent=2, ensure_ascii=False))
+    return summary
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", choices=("all",) + SETS + ("holdout",), default="all",
+                    help="case set to run (default: all, then SUMMARY.md); 'holdout' = holdout1")
+    ap.add_argument("--repeat", type=int, default=1, help="repeat each case N times; timings use the median")
+    ap.add_argument("--only", help="run a single case id (debugging; results are not summarized)")
+    ap.add_argument("--out", help="output folder (single set only; default results/<set>)")
+    ap.add_argument("--kill-ratio", type=float, help="override audit.mutation_min_kill_ratio (sensitivity analysis)")
+    ap.add_argument("--summary-only", action="store_true", help="rebuild SUMMARY.md from the saved results")
+    a = ap.parse_args()
+    results_dir = HERE / "results"
+    if a.summary_only:
+        s = summarize(results_dir)
+        print(json.dumps({k: s["all"][k]["detection_rate"] for k in ("self_report", "naive", "omniproof")}))
+        return
+    name = "holdout1" if a.set == "holdout" else a.set
+    if name == "all" and a.out:
+        ap.error("--out needs a single --set")
+    for n in (SETS if name == "all" else (name,)):
+        m = run_set(n, Path(a.out) if a.out else results_dir / n, a.repeat, a.only, a.kill_ratio)
+        print(json.dumps({k: m[k]["detection_rate"] for k in ("self_report", "naive", "omniproof")}))
+    if not a.out and not a.only and a.kill_ratio is None:
+        s = summarize(results_dir)
+        print(f"summary: without {_pct(s['all']['naive']['detection_rate'])}, with {_pct(s['all']['omniproof']['detection_rate'])} "
+              f"-> {results_dir / 'SUMMARY.md'}")
 
 
 if __name__ == "__main__":

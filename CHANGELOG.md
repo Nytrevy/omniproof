@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2
+- README and `docs/BENCHMARK.md` rewritten: they compare **without OMNIPROOF vs with OMNIPROOF** for the current
+  version only. Past runs stay archived in `benchmark/results/history/`.
+- `python benchmark/run_benchmark.py` now runs every case set and writes `benchmark/results/SUMMARY.md` and
+  `summary.json`. Results live in one folder per set (`main`, `holdout1`, `holdout2`, `holdout3`). CI fails if the
+  verdicts differ from the committed results, and the self-verification checks the README numbers against SUMMARY.md.
+- `docs/LIMITATIONS.md` still described the error-path rule as satisfied by a bare mention of the exception, which
+  0.3.0 had fixed. SKILL.md now says the exception must be asserted.
+
 ## 0.3.1
 - **`./install.sh` failed on Linux and macOS** with "Permission denied": the script had been committed from Windows
   without the execute bit. Found by the new CI installer job. Fixed, and a test now checks the bit.
