@@ -351,3 +351,15 @@ def test_example_contracts_still_validate():
     for f in list((SKILL / "examples").glob("*.contract.json")) + [REPO / "dogfood" / "contract.json"]:
         v = validate(json.loads(f.read_text(encoding="utf-8")), set(reg), check_type_map(reg))
         assert not v["errors"], (f.name, v["errors"])
+
+
+def test_shell_scripts_are_executable_in_git():
+    """A script committed from Windows loses its +x bit, and `./install.sh` then fails on Linux/macOS."""
+    import shutil
+    import subprocess
+    if not shutil.which("git") or not (REPO / ".git").exists():
+        pytest.skip("not a git checkout")
+    out = subprocess.run(["git", "ls-files", "-s", "install.sh", "skill/omniproof/scripts/omniproof.py"],
+                         cwd=REPO, capture_output=True, text=True).stdout
+    modes = {line.split()[-1]: line.split()[0] for line in out.splitlines()}
+    assert modes and all(m == "100755" for m in modes.values()), modes

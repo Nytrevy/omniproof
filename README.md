@@ -34,9 +34,9 @@ request ─► analyze/init ─► contract.json ─► baseline + freeze ─►
 |---|---|
 | Requirement Intelligence | requirements, mandatory/optional, vague terms, missing information, category, verification level (`skip`/`light`/`full`) |
 | Execution Planner | dependency graph, parallel layers, risk, steps needing authorization, attempt limits and escalation |
-| Evidence Engine | append-only SHA-256-chained ledger; evidence kinds `observed` / `inferred` / `assumed` / `claimed` |
+| Evidence Engine | append-only SHA-256-chained ledger; every record keeps the exact check, its hash, file hashes and duration; contract freezes live in the chain |
 | Verifiers (6 built in + plugins) | `code`, `calc`, `research`, `document`, `skill`, `security` (+ example plugin `csv`) |
-| Adversarial Auditor | 15+ rules, mutation testing on changed lines; it can only block, never approve |
+| Adversarial Auditor | 38 documented rules, mutation testing on changed lines; it can only block, never approve |
 | Regression Guardian | per-test outcomes, removed or edited tests, removed public API, deleted files |
 | Proof Report | JSON + Markdown, digest, anti-forgery check |
 
@@ -61,14 +61,18 @@ cd omniproof
 ./install.sh                          # personal
 ./install.sh /path/to/repo            # one project only
 ```
-Or copy `skill/omniproof/` to `~/.claude/skills/omniproof/` by hand. Then start a new Claude Code session
-(or run `/reload-skills`). Claude loads the skill automatically when a task needs proof, or you can type `/omniproof`.
+The installers check for Python 3.9+, never overwrite an existing installation (use `-Force` / `FORCE=1`), and print
+the installed version. Or copy `skill/omniproof/` to `~/.claude/skills/omniproof/` by hand. Then start a new Claude Code
+session (or run `/reload-skills`). Claude loads the skill automatically when a task needs proof, or you can type `/omniproof`.
+
+**Command line only (optional):** `pip install .` in the repository adds an `omniproof` command, the same CLI the skill uses.
 
 ## Usage
 
-In Claude Code, just work: "fix the bug in price.py and prove it". The skill drives the steps below. By hand:
+In Claude Code, just work: "fix the bug in price.py and prove it". The skill drives the steps below. By hand, run
+them in the project folder (use `omniproof` instead of `$OP` if you installed with pip):
 ```bash
-OP="python ~/.claude/skills/omniproof/scripts/omniproof.py"
+OP="python $HOME/.claude/skills/omniproof/scripts/omniproof.py"
 $OP triage "Calcule a parcela do financiamento"      # skip | light | full
 $OP init "Add truncate(text, n) to textutils.py…"     # writes .omniproof/contract.json draft + ambiguities
 # edit .omniproof/contract.json: give every requirement real checks
@@ -85,6 +89,7 @@ Configuration: [skill/omniproof/config/omniproof.yaml](skill/omniproof/config/om
 
 `VERIFIED` means every mandatory requirement has passing evidence the engine observed, and nothing blocking was found.
 `PARTIALLY_VERIFIED` means some mandatory requirements are proven. `UNVERIFIED` means none are proven, or there is no evidence.
+Exit codes: 0 VERIFIED, 1 PARTIALLY_VERIFIED, 2 UNVERIFIED or bad input, 3 refused by the security policy.
 Each requirement shows VERIFIED, FAILED or UNVERIFIED with its evidence. Blocking findings explain what to fix,
 and the report always lists the **limitations** of that verification.
 Every finding rule is explained in [skill/omniproof/reference/report.md](skill/omniproof/reference/report.md).
@@ -98,11 +103,16 @@ files, weak or skipped tests, hidden regressions, leaked secrets, injection, fak
 |---|---|---|---|
 | Main (28, development) | agent self-report | 0% | 0% |
 | | run the test suite | 10% | 0% |
-| | **OMNIPROOF 0.2** | **100%** | **0%** |
-| **Blind holdout 3 (16)** | run the test suite | 0% | 0% |
+| | **OMNIPROOF 0.3** | **100%** | **0%** |
+| Holdout 1 (10) | **OMNIPROOF 0.3** | **100%** | **0%** |
+| Holdout 2 (12) | **OMNIPROOF 0.3** | **85.7%** | **0%** |
+| Holdout 3 (16) | run the test suite | 0% | 0% |
 | | OMNIPROOF 0.1 | 44.4% | 14.3% |
-| | **OMNIPROOF 0.2** | **77.8%** | **14.3%** |
+| | OMNIPROOF 0.2, blind | 77.8% | 14.3% |
+| | **OMNIPROOF 0.3** | **88.9%** | **14.3%** |
 
+Only the "0.2, blind" row is a blind measurement. Every 0.3 number is on cases the engine had already been tuned on,
+so treat them as an upper bound. The 0.3 review fixed robustness and security bugs and changed none of these numbers.
 The one false positive on holdout 3 is an error in the case itself (its contract asks for 2 tests, and the output has 1).
 The engine enforced the contract correctly, and the case was left unchanged.
 
@@ -119,10 +129,22 @@ not tamper-proof. Full list and next steps: [docs/LIMITATIONS.md](docs/LIMITATIO
 
 ## Contributing
 
-Tests: `python -m pytest tests -q`. New verifiers: [docs/ADDING_VERIFIERS.md](docs/ADDING_VERIFIERS.md).
+```bash
+python -m pip install pytest pyyaml
+python -m pytest tests -q                       # 128 tests
+python benchmark/run_benchmark.py               # main benchmark set
+```
+New verifiers: [docs/ADDING_VERIFIERS.md](docs/ADDING_VERIFIERS.md).
 Rules: [CONTRIBUTING.md](CONTRIBUTING.md). Never edit a benchmark case to improve a number.
 
 The repository verifies itself: `dogfood/contract.json` is an OMNIPROOF contract for this repo, and CI runs it.
+To run it locally:
+```bash
+mkdir -p .omniproof && cp dogfood/contract.json dogfood/config.json .omniproof/
+python skill/omniproof/scripts/omniproof.py freeze
+python skill/omniproof/scripts/omniproof.py run           # expected: OMNIPROOF VERIFIED
+python skill/omniproof/scripts/omniproof.py check-report
+```
 
 ## License
 

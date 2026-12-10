@@ -14,8 +14,8 @@ jobs:
             python: "3.9"
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install pytest==8.3.3 pyyaml==6.0.2
@@ -27,7 +27,7 @@ jobs:
           python benchmark/run_benchmark.py --out bench-main
           python benchmark/run_benchmark.py --set holdout2 --out bench-holdout2
           python benchmark/run_benchmark.py --set holdout3 --out bench-holdout3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         with:
           name: benchmark-results
@@ -38,8 +38,8 @@ jobs:
   dogfood:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m pip install pytest==8.3.3 pyyaml==6.0.2
@@ -60,8 +60,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: pip install . exposes the omniproof command

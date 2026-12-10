@@ -47,7 +47,9 @@ Full code review. Every fix below has a test in `tests/test_hardening.py`.
 - Argument helpers for plugins: `str_list`, `opt_int`, `opt_float`, `ctx.read`, `ctx.read_file`.
 - `pip install .` provides an `omniproof` command (`[project.scripts]`).
 - The installers check the Python version (3.9+) and that the target folder exists. On Windows they fall back to `py -3`.
-- CI: byte-compiles on every Python version, tests `pip install .`, and tests both installers.
+- CI: byte-compiles on every Python version, tests `pip install .`, and tests both installers. That test found that
+  `install.sh` had been committed without the execute bit, so `./install.sh` failed on Linux and macOS. Fixed, and
+  a test now checks the bit. GitHub Actions bumped to versions that run on Node 24.
 - Tests that every rule and check type is documented, that the shipped YAML matches the defaults, that the versions
   agree, and that every example contract validates.
 
