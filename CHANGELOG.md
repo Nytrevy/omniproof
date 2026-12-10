@@ -12,6 +12,7 @@
 - **Research multiplier words**: `claims_file` now checks words like doubled, tripled and halved (also in Portuguese)
   against the sources, not only numbers.
 - Generated files are written with LF line endings on every OS.
+- Path confinement now applies the same rules on every OS: backslashes are separators, and drive-relative paths (`c:x`) are refused everywhere, as are `C:/...` paths on Linux and macOS. Found by CI on Linux and macOS.
 - `tests/conftest.py` used `dict | None` annotations at runtime, which broke the test suite on Python 3.9 (found by a 3.9 grammar check).
 
 ### Added

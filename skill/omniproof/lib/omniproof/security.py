@@ -23,7 +23,12 @@ class PolicyError(Exception):
 def confine(root: Path, rel, extra_roots: tuple = ()) -> Path:
     """Resolve `rel` under `root` and refuse anything that escapes it (.., absolute, symlinks)."""
     root = Path(root).resolve()
-    p = Path(rel)
+    text = str(rel).replace("\\", "/")  # same rules on every OS: backslash is a separator
+    # drive-relative ("c:x") is ambiguous everywhere; "C:/..." cannot be real on POSIX. On Windows, absolute
+    # drive paths go through the containment check below.
+    if re.match(r"^[A-Za-z]:(?!/)", text) or (os.name != "nt" and re.match(r"^[A-Za-z]:", text)):
+        raise PolicyError(f"drive-letter path refused: {rel}")
+    p = Path(text)
     p = (p if p.is_absolute() else root / p).resolve()
     for allowed in (root, *[Path(r).resolve() for r in extra_roots]):
         try:

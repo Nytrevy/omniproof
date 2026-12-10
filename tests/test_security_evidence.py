@@ -47,7 +47,7 @@ def test_runner_redacts_output(runner):
 
 def test_confine(tmp_path):
     assert confine(tmp_path, "a/b.txt") == (tmp_path / "a/b.txt").resolve()
-    for bad in ("../x", "/etc/passwd", "C:/Windows/system.ini", "a/../../x"):
+    for bad in ("../x", "/etc/passwd", "C:/Windows/system.ini", "a/../../x", "..\\..\\x", "c:x", "//server/share/x", "\\\\server\\x"):
         with pytest.raises(PolicyError):
             confine(tmp_path, bad)
 
