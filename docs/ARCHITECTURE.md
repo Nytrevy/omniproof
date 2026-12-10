@@ -56,7 +56,9 @@ The engine spends 0 LLM tokens; the agent only reads a short report.
 * `"verifier": "none"` + `"reason"` declares honestly that no automatic verifier exists → the requirement stays UNVERIFIED and shows up under limitations.
 
 ### Ledger record (`.omniproof/ledger.jsonl`)
-`{seq, ts, run, type: run_start|check|regression|audit|run_end|note, kind, source, requirement, check_id, status, summary, data, files{path:sha256}, prev, hash}`
+`{seq, ts, run, type: freeze|run_start|check|regression|audit|run_end|note, kind, source, requirement, check_id, check{verifier,type,args}, check_hash, status, summary, data, files{path:sha256}, prev, hash}`
+`freeze` records keep every frozen contract inside the chain; `run_start` also stores the lock hash and the environment
+(OMNIPROOF version, Python, platform).
 `hash = sha256(canonical(record without hash))`, `prev` = hash of the previous record.
 
 ### Verifier interface (plugins)
@@ -65,6 +67,8 @@ class Verifier:
     name = "code"; categories = ("software",)
     def check_<type>(self, args: dict, ctx: VerifyContext) -> CheckResult: ...
 # CheckResult(status="pass|fail|error|unverifiable", summary, data, files)
+# Verifier.run(...) applies one error contract to every verifier and plugin:
+#   ArgError -> error, PolicyError -> error (data.policy), InputTooLarge -> unverifiable, crash -> error
 ```
 External plugins: a `.py` file listed in `plugins:` in the config, exporting `VERIFIERS = [...]`.
 

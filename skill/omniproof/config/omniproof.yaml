@@ -7,6 +7,7 @@ limits:
   command_timeout_s: 300      # per command executed by a verifier
   max_output_bytes: 200000    # stdout/stderr kept per command (tail)
   max_file_bytes_hashed: 20000000
+  max_read_bytes: 5000000     # larger files are reported `unverifiable`, never checked truncated
 
 runner:                       # commands run WITHOUT a shell, with a secret-free environment
   allowed_executables: [python, python3, py, pytest, node, npm, pnpm, yarn, deno, bun, go, cargo, java,

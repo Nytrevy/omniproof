@@ -151,8 +151,11 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
     root = Path(root).resolve()
     src_path = (root / source_rel).resolve()
     src_path.relative_to(root)  # raises if outside
-    source = src_path.read_text(encoding="utf-8")
-    all_sites = sites(source)
+    try:
+        source = src_path.read_text(encoding="utf-8")
+        all_sites = sites(source)
+    except (UnicodeDecodeError, SyntaxError, ValueError) as e:
+        return {"status": "unverifiable", "reason": f"cannot parse {source_rel}: {e}", "file": source_rel}
     lines = changed_lines(baseline_source, source)
     chosen = choose(all_sites, max_mutants, lines)
     if not chosen:
@@ -161,7 +164,7 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
     tmp = Path(tempfile.mkdtemp(prefix="omniproof-mut-"))
     try:
         ws = tmp / "ws"
-        shutil.copytree(root, ws, ignore=shutil.ignore_patterns(*ignore))
+        shutil.copytree(root, ws, ignore=shutil.ignore_patterns(*ignore), symlinks=True)  # never follow links out of the project
         runner.allow_root(tmp)
         env = {"PYTHONPATH": str(ws)}
         cmd = list(test_cmd)

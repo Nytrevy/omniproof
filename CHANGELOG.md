@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.3.0
+Full code review. Every fix below has a test in `tests/test_hardening.py`.
+
+### Security
+- **Unbounded timeouts:** a check's `timeout` could extend a command past `limits.command_timeout_s`. It is now capped,
+  and invalid values are refused.
+- **Pipe hangs and unbounded memory:** command output was buffered fully in memory, and a grandchild process could keep
+  the pipe open after a timeout. Output now goes to temp files, and only the tail (`max_output_bytes`) is kept.
+- **Truncated reads:** verifiers silently checked the first 5 MB of larger files, so a placeholder or secret past that
+  point was missed. Oversized files are now `unverifiable` (`limits.max_read_bytes`).
+- **`dangerous_calls` bypasses:** import aliases were not resolved (`import subprocess as sp`, `from os import system`).
+  A positional `yaml.load(f, SafeLoader)` was a false positive. Added `os.exec*`, `marshal.load`, `shelve.open`,
+  `yaml.unsafe_load`.
+- **`deps_pinned`:** editable installs, URL/VCS dependencies without a commit or hash, and `==1.*` wildcards were
+  treated as pinned. Invalid `package.json` crashed. Unsupported formats are now `unverifiable`.
+- **Contract lock:** deleting `contract.lock.json` downgraded a frozen contract to a warning, and a lock recreated after
+  weakening hid it. Freezes are now recorded in the hash-chained ledger: `AUD-CONTRACT-LOCK-REMOVED`,
+  `AUD-CONTRACT-LOCK-MISMATCH` and `AUD-CONTRACT-LOCK-CORRUPT` block, and weakening is measured against the first freeze.
+- Notes recorded with `omniproof note` are now redacted.
+- The mutation probe no longer follows symlinks when it copies the project.
+
+### Bugs
+- **Uniform error contract** in `Verifier.run` for every verifier and plugin. Bad arguments → `error`, policy → `error`
+  (`data.policy`), oversized input → `unverifiable`, crash or wrong return type → `error`. Before, several bad inputs
+  crashed (a regex with no capture group, division by zero, `periods: 12.5`, string `min_tests`, invalid `stdout_regex`).
+- **JUnit:** a duplicated test id could hide a failure, because the last result overwrote the earlier one. Malformed
+  XML crashed the regression guardian.
+- **YAML config:** `mutation_probe: off` is read by YAML as `false` and was rejected. It is now accepted. The whole
+  config is validated, so a wrong value stops with a message naming the key.
+- **Documents:** `#` lines inside code blocks counted as headings. Links in code blocks were reported broken. `%20`,
+  `?query` and reference-style links were not handled.
+- **Error-path rule:** a test file that only *mentioned* the exception (an import or a comment) satisfied it. The
+  exception must now be asserted (`pytest.raises`, `assertRaises`, `except X`) or appear in a `code.examples` case
+  with `raises`.
+- `csv_aggregate` did not report a wrong column name when the CSV had no rows.
+- Contract: `mandatory: "false"` (a string) silently counted as mandatory. Malformed `claims` were accepted.
+- Plan: steps without an `id`, or with a non-list `depends_on`, crashed the planner.
+- CLI: a corrupt JSON, a missing `--root` or a PermissionError printed a traceback; they now print a message and exit 2.
+
+### Added
+- `calc` function `round_half_up` (commercial rounding). `round` keeps Python's ties-to-even and is now documented.
+- `document.no_placeholders` option `ignore_code`. `document.json` type `null`.
+- Ledger traceability: every check record stores the exact check (`check`, `check_hash`) and its duration.
+  `run_start` stores the lock hash and the environment.
+- Argument helpers for plugins: `str_list`, `opt_int`, `opt_float`, `ctx.read`, `ctx.read_file`.
+- `pip install .` provides an `omniproof` command (`[project.scripts]`).
+- The installers check the Python version (3.9+) and that the target folder exists. On Windows they fall back to `py -3`.
+- CI: byte-compiles on every Python version, tests `pip install .`, and tests both installers.
+- Tests that every rule and check type is documented, that the shipped YAML matches the defaults, that the versions
+  agree, and that every example contract validates.
+
 ## 0.2.0
 ### Fixed (missed defects from the 0.1 benchmark)
 - **Rewritten assertions** (`REG-REWRITTEN-ASSERTIONS`, blocking): if a pre-existing test loses or changes an assertion,

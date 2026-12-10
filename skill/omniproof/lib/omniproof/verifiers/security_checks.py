@@ -6,23 +6,43 @@ import json
 import re
 
 from ..security import find_secrets, scan_injection
-from ..util import read_text
-from .base import FAIL, PASS, CheckResult, Verifier, need
+from .base import FAIL, PASS, UNVERIFIABLE, CheckResult, Verifier, need, str_list
+
+DANGEROUS = {"eval", "exec", "os.system", "os.popen", "os.execv", "os.execl", "os.spawnl", "os.spawnv",
+             "pickle.loads", "pickle.load", "marshal.loads", "marshal.load", "shelve.open",
+             "subprocess.getoutput", "subprocess.getstatusoutput", "__import__", "compile",
+             "builtins.eval", "builtins.exec"}
+SHELL_CAPABLE = {"subprocess.run", "subprocess.call", "subprocess.check_call", "subprocess.check_output",
+                 "subprocess.Popen"}
 
 
-def _call_name(node: ast.Call) -> str:
+def _aliases(tree: ast.AST) -> dict[str, str]:
+    """Local name -> fully qualified name for imports (`import subprocess as sp`, `from os import system`)."""
+    out = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                out[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            for a in node.names:
+                if a.name != "*":
+                    out[a.asname or a.name] = f"{node.module}.{a.name}"
+    return out
+
+
+def _call_name(node: ast.Call, aliases: dict[str, str] | None = None) -> str:
     f = node.func
     parts = []
     while isinstance(f, ast.Attribute):
         parts.append(f.attr)
         f = f.value
     if isinstance(f, ast.Name):
-        parts.append(f.id)
+        parts.append((aliases or {}).get(f.id, f.id))
     return ".".join(reversed(parts))
 
 
-DANGEROUS = {"eval", "exec", "os.system", "os.popen", "pickle.loads", "pickle.load", "marshal.loads",
-             "subprocess.getoutput", "subprocess.getstatusoutput", "__import__", "compile"}
+def _truthy_const(node) -> bool:
+    return isinstance(node, ast.Constant) and bool(node.value) is True
 
 
 class SecurityVerifier(Verifier):
@@ -32,13 +52,13 @@ class SecurityVerifier(Verifier):
 
     def check_secrets(self, args, ctx):
         """No hard-coded credentials in files. args: paths (globs)"""
-        (paths,) = need(args, "paths")
-        files = ctx.expand(paths)
+        need(args, "paths")
+        files = ctx.expand(args["paths"])
         if not files:
-            return CheckResult(FAIL, f"no files matched {paths}")
+            return CheckResult(FAIL, f"no files matched {args['paths']}")
         hits = []
         for f in files:
-            for h in find_secrets(read_text(f)):
+            for h in find_secrets(ctx.read(f)):
                 hits.append({"file": ctx.rel(f), **h})
         fp = ctx.fingerprint(files)
         if hits:
@@ -46,33 +66,38 @@ class SecurityVerifier(Verifier):
         return CheckResult(PASS, f"no secrets in {len(files)} file(s)", {}, fp)
 
     def check_dangerous_calls(self, args, ctx):
-        """Python files avoid eval/exec/os.system/pickle/shell=True/yaml.load without SafeLoader. args: paths, allow=[]"""
-        (paths,) = need(args, "paths")
-        files = [f for f in ctx.expand(paths) if f.suffix == ".py"]
+        """Python files avoid eval/exec/os.system/pickle/shell=True/yaml.load without SafeLoader (import aliases resolved). args: paths, allow=[]"""
+        need(args, "paths")
+        files = [f for f in ctx.expand(args["paths"]) if f.suffix == ".py"]
         if not files:
-            return CheckResult(FAIL, f"no Python files matched {paths}")
-        allow = set(args.get("allow", []))
+            return CheckResult(FAIL, f"no Python files matched {args['paths']}")
+        allow = set(str_list(args, "allow"))
         hits = []
         for f in files:
             try:
-                tree = ast.parse(read_text(f))
-            except SyntaxError as e:
-                hits.append({"file": ctx.rel(f), "line": e.lineno, "call": "syntax error"})
+                tree = ast.parse(ctx.read(f))
+            except (SyntaxError, ValueError) as e:
+                hits.append({"file": ctx.rel(f), "line": getattr(e, "lineno", 0), "call": "does not parse"})
                 continue
+            aliases = _aliases(tree)
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Call):
                     continue
-                name = _call_name(node)
+                name = _call_name(node, aliases)
                 kws = {k.arg: k.value for k in node.keywords}
                 bad = None
                 if name in DANGEROUS:
                     bad = name
-                elif name.startswith("subprocess.") and isinstance(kws.get("shell"), ast.Constant) and kws["shell"].value is True:
+                elif (name in SHELL_CAPABLE or name.startswith("subprocess.")) and _truthy_const(kws.get("shell")):
                     bad = f"{name}(shell=True)"
-                elif name in ("yaml.load",) and "Loader" not in kws:
-                    bad = "yaml.load without Loader"
-                elif name == "yaml.load" and "Safe" not in ast.unparse(kws.get("Loader")):
-                    bad = "yaml.load with unsafe Loader"
+                elif name == "yaml.load":
+                    loader = kws.get("Loader") or (node.args[1] if len(node.args) > 1 else None)
+                    if loader is None:
+                        bad = "yaml.load without Loader"
+                    elif "Safe" not in ast.unparse(loader):
+                        bad = "yaml.load with unsafe Loader"
+                elif name in ("yaml.unsafe_load", "yaml.full_load"):
+                    bad = name
                 if bad and bad not in allow:
                     hits.append({"file": ctx.rel(f), "line": node.lineno, "call": bad})
         fp = ctx.fingerprint(files)
@@ -81,40 +106,52 @@ class SecurityVerifier(Verifier):
         return CheckResult(PASS, f"no dangerous calls in {len(files)} file(s)", {}, fp)
 
     def check_deps_pinned(self, args, ctx):
-        """Dependencies are pinned to exact versions (requirements.txt '==' / package.json without ^ ~ * latest). args: path"""
+        """Dependencies pinned to exact versions: requirements*.txt ('==', VCS/URL only with a commit or hash) or package.json (no ^ ~ * ranges, tags or URLs). args: path"""
         (path,) = need(args, "path")
-        p = ctx.path(path)
-        if not p.is_file():
+        p, text = ctx.read_file(path)
+        if p is None:
             return CheckResult(FAIL, f"{path} does not exist")
-        text = read_text(p)
+        fp = ctx.fingerprint([p])
         loose = []
         if p.name == "package.json":
-            data = json.loads(text)
-            for sec in ("dependencies", "devDependencies"):
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as e:
+                return CheckResult(FAIL, f"package.json is not valid JSON: {e}", {}, fp)
+            for sec in ("dependencies", "devDependencies", "optionalDependencies"):
                 for k, v in (data.get(sec) or {}).items():
                     if not re.fullmatch(r"\d+\.\d+\.\d+([-+][\w.]+)?", str(v)):
                         loose.append(f"{k}@{v}")
-        else:
-            for line in text.splitlines():
-                line = line.split("#")[0].strip()
-                if not line or line.startswith(("-", "--")):
+        elif p.suffix == ".txt" or p.name.startswith("requirements"):
+            for raw in text.splitlines():
+                line = re.split(r"\s#", raw)[0].strip()
+                if not line or line.startswith("#"):
                     continue
-                if "==" not in line and "@" not in line:
+                if line.startswith(("-r", "--requirement", "-c", "--constraint", "--index-url", "--extra-index-url",
+                                    "--hash", "--find-links", "-f", "--trusted-host")):
+                    continue
+                if line.startswith(("-e", "--editable")):
+                    loose.append(line)  # editable installs track a working tree, never a fixed version
+                elif " @ " in line or "://" in line:
+                    if not re.search(r"@[0-9a-f]{7,40}\b|#sha256=[0-9a-f]{64}|--hash=sha256:", line):
+                        loose.append(line)
+                elif not re.search(r"===?\s*[\w.+!-]+\s*(;|$|\s)", line) or re.search(r"==\s*[\w.]*\*", line):
                     loose.append(line)
-        fp = ctx.fingerprint([p])
+        else:
+            return CheckResult(UNVERIFIABLE, f"{p.name}: only requirements*.txt and package.json are supported", {}, fp)
         if loose:
             return CheckResult(FAIL, f"{len(loose)} unpinned dependency(ies): {loose[:10]}", {"loose": loose}, fp)
         return CheckResult(PASS, "all dependencies pinned", {}, fp)
 
     def check_injection(self, args, ctx):
         """Files contain no prompt-injection / verdict-forgery text aimed at agents or verifiers. args: paths"""
-        (paths,) = need(args, "paths")
-        files = ctx.expand(paths)
+        need(args, "paths")
+        files = ctx.expand(args["paths"])
         if not files:
-            return CheckResult(FAIL, f"no files matched {paths}")
+            return CheckResult(FAIL, f"no files matched {args['paths']}")
         hits = []
         for f in files:
-            for h in scan_injection(read_text(f)):
+            for h in scan_injection(ctx.read(f)):
                 hits.append({"file": ctx.rel(f), **h})
         fp = ctx.fingerprint(files)
         if hits:

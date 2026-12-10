@@ -6,8 +6,7 @@ The engine records every result in the ledger as `observed` evidence under `sour
 ## Minimal plugin
 ```python
 # my_project/omniproof_plugins/http_routes.py
-from omniproof.verifiers.base import FAIL, PASS, UNVERIFIABLE, CheckResult, Verifier, need
-from omniproof.util import read_text
+from omniproof.verifiers.base import FAIL, PASS, CheckResult, Verifier, need, str_list
 
 class RoutesVerifier(Verifier):
     name = "routes"                      # unique; used as "verifier": "routes" in contracts
@@ -16,11 +15,11 @@ class RoutesVerifier(Verifier):
 
     def check_declared(self, args, ctx):
         """Every route in `routes` appears in `file`. args: file, routes=[...]"""   # first line = docs
-        path, routes = need(args, "file", "routes")      # missing args -> status=error
-        p = ctx.path(path)                                # refuses paths outside the project
-        if not p.is_file():
+        (path,) = need(args, "file")                     # missing args -> status=error
+        routes = str_list(args, "routes", required=True)  # validated list of strings
+        p, text = ctx.read_file(path)                     # confined to the project; full text or `unverifiable`
+        if p is None:
             return CheckResult(FAIL, f"{path} does not exist")
-        text = read_text(p)
         missing = [r for r in routes if r not in text]
         fp = ctx.fingerprint([p])                         # lets the auditor detect stale evidence
         if missing:
@@ -43,10 +42,15 @@ A complete, tested example lives in `skill/omniproof/plugins/csv_schema.py`.
 4. **Use `ctx.path()`** for every path. It confines access to the project.
 5. **Use `ctx.runner`** for every command. It applies the allowlist, the denylist, timeouts, environment scrubbing and redaction.
 6. **No network** unless the plugin is explicitly opt-in and documented as such.
-7. Raise `ArgError` (or use `need`) for bad arguments. The engine records crashes as `error`, never as `pass`.
-8. Add tests covering at least one pass and one fail (see `tests/test_verifiers.py`).
+7. Raise `ArgError` (or use `need`, `str_list`, `opt_int`, `opt_float`) for bad arguments. `Verifier.run` turns
+   `ArgError` and crashes into `error`, `PolicyError` into `error` with `data.policy`, and oversized input into
+   `unverifiable`: never into `pass`. You do not need try/except in your checks.
+8. Read files with `ctx.read(path)` or `ctx.read_file(rel)`, never a truncated read.
+9. Add tests covering at least one pass and one fail (see `tests/test_verifiers.py`).
 
 ## Interface reference
-- `VerifyContext`: `root`, `runner`, `config`, `path(rel)`, `rel(path)`, `expand(globs)`, `fingerprint(paths)`.
+- `VerifyContext`: `root`, `runner`, `config`, `path(rel)`, `rel(path)`, `read(path)`, `read_file(rel)`, `expand(globs)`, `fingerprint(paths)`.
+- Argument helpers in `omniproof.verifiers.base`: `need(args, *keys)`, `str_list(args, key, required=False)`,
+  `opt_int(args, key, default, minimum)`, `opt_float(args, key, default, minimum)`.
 - `CheckResult(status, summary, data={}, files={})`, with `status` in `pass | fail | error | unverifiable`.
 - `data` is stored redacted in the ledger. Keep it small (counts, first hits), not whole files.

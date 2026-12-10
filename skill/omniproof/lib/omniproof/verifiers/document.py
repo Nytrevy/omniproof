@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 import re
 
-from ..util import norm_text, read_text, strip_accents
-from .base import ERROR, FAIL, PASS, CheckResult, Verifier, need
+from ..util import local_link_path, markdown_links, norm_text, strip_accents, strip_code
+from .base import FAIL, PASS, ArgError, CheckResult, Verifier, need, opt_int, str_list
 
 HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$", re.M)
 # Conventional markers are matched case-SENSITIVELY ("TODO:" is a marker, "a todo list app" is not).
@@ -30,18 +30,16 @@ class DocumentVerifier(Verifier):
     description = "Structure, completeness and integrity of Markdown/text/JSON outputs."
 
     def _read(self, ctx, path):
-        p = ctx.path(path)
-        if not p.is_file():
-            return None, None
-        return p, read_text(p)
+        return ctx.read_file(path)
 
     def check_sections(self, args, ctx):
         """Required Markdown headings are present (optionally in order). args: path, required=[...], ordered=false"""
-        path, required = need(args, "path", "required")
+        path, _ = need(args, "path", "required")
+        required = str_list(args, "required", required=True)
         p, text = self._read(ctx, path)
         if p is None:
             return CheckResult(FAIL, f"{path} does not exist")
-        heads = [_n(h) for _, h in HEADING_RE.findall(text)]
+        heads = [_n(h) for _, h in HEADING_RE.findall(strip_code(text))]
         positions, missing = [], []
         for r in required:
             idx = next((i for i, h in enumerate(heads) if _n(r) in h), None)
@@ -64,11 +62,15 @@ class DocumentVerifier(Verifier):
         if p is None:
             return CheckResult(FAIL, f"{path} does not exist")
         n = _words(text)
-        lo, hi = args.get("min_words"), args.get("max_words")
+        lo, hi = opt_int(args, "min_words", minimum=0), opt_int(args, "max_words", minimum=0)
+        if lo is None and hi is None:
+            raise ArgError("give min_words and/or max_words")
+        if lo is not None and hi is not None and lo > hi:
+            raise ArgError("min_words is greater than max_words")
         fp = ctx.fingerprint([p])
-        if lo is not None and n < int(lo):
+        if lo is not None and n < lo:
             return CheckResult(FAIL, f"{n} words < min {lo}", {"words": n}, fp)
-        if hi is not None and n > int(hi):
+        if hi is not None and n > hi:
             return CheckResult(FAIL, f"{n} words > max {hi}", {"words": n}, fp)
         return CheckResult(PASS, f"{n} words within bounds", {"words": n}, fp)
 
@@ -78,10 +80,16 @@ class DocumentVerifier(Verifier):
         files = ctx.expand(path)
         if not files:
             return CheckResult(FAIL, f"{path} does not exist")
-        pats = [re.compile(p, re.I | re.M) for p in PLACEHOLDERS + list(args.get("extra", []))]
+        try:
+            pats = [re.compile(p, re.I | re.M) for p in PLACEHOLDERS + str_list(args, "extra")]
+        except re.error as e:
+            raise ArgError(f"invalid regex in extra: {e}") from None
+        skip_code = bool(args.get("ignore_code", False))
         hits = []
         for f in files:
-            text = read_text(f)
+            text = ctx.read(f)
+            if skip_code:
+                text = strip_code(text)
             for rx in pats:
                 for m in rx.finditer(text):
                     hits.append({"file": ctx.rel(f), "line": text.count("\n", 0, m.start()) + 1, "match": m.group(0)[:40]})
@@ -96,16 +104,17 @@ class DocumentVerifier(Verifier):
         p, text = self._read(ctx, path)
         if p is None:
             return CheckResult(FAIL, f"{path} does not exist")
-        broken = []
-        for m in re.finditer(r"!?\[[^\]]*\]\(([^)\s]+)", text):
-            t = m.group(1)
-            if re.match(r"^[a-z][a-z0-9+.-]*:", t, re.I) or t.startswith("#"):
+        broken, outside = [], []
+        for t in markdown_links(text):
+            local = local_link_path(t)
+            if local is None:
                 continue
             try:
-                if not ctx.path((p.parent / t.split("#")[0]).resolve()).exists():
+                if not ctx.path((p.parent / local).resolve()).exists():
                     broken.append(t)
-            except Exception:
-                broken.append(t)
+            except Exception:  # noqa: BLE001 - outside the project or unresolvable
+                outside.append(t)
+        broken += outside
         fp = ctx.fingerprint([p])
         if broken:
             return CheckResult(FAIL, f"broken link(s): {broken[:10]}", {"broken": broken}, fp)
@@ -122,9 +131,16 @@ class DocumentVerifier(Verifier):
             obj = json.loads(text)
         except json.JSONDecodeError as e:
             return CheckResult(FAIL, f"invalid JSON: {e}", {}, fp)
-        tmap = {"list": list, "dict": dict, "str": str, "number": (int, float), "bool": bool}
+        tmap = {"list": list, "dict": dict, "str": str, "number": (int, float), "bool": bool, "null": type(None)}
+        required_keys = str_list(args, "required_keys")
+        types = args.get("types") or {}
+        if not isinstance(types, dict):
+            raise ArgError("types must be an object {key: type}")
+        unknown = sorted({str(t) for t in types.values()} - set(tmap))
+        if unknown:
+            raise ArgError(f"unknown type(s) {unknown}; use {sorted(tmap)}")
         missing, wrong = [], []
-        for key in list(args.get("required_keys", [])) + [k for k in args.get("types", {}) if k not in args.get("required_keys", [])]:
+        for key in required_keys + [k for k in types if k not in required_keys]:
             cur, ok = obj, True
             for part in key.split("."):
                 if isinstance(cur, dict) and part in cur:
@@ -134,12 +150,10 @@ class DocumentVerifier(Verifier):
                     break
             if not ok:
                 missing.append(key)
-            elif key in args.get("types", {}):
-                want = tmap.get(args["types"][key])
-                if want is None:
-                    return CheckResult(ERROR, f"unknown type {args['types'][key]}")
-                if not isinstance(cur, want) or (args["types"][key] == "number" and isinstance(cur, bool)):
+            elif key in types:
+                want = tmap[types[key]]
+                if not isinstance(cur, want) or (types[key] == "number" and isinstance(cur, bool)):
                     wrong.append(key)
         if missing or wrong:
-            return CheckResult(FAIL, f"missing keys {missing}, wrong types {wrong}", {}, fp)
+            return CheckResult(FAIL, f"missing keys {missing}, wrong types {wrong}", {"missing": missing, "wrong_types": wrong}, fp)
         return CheckResult(PASS, "valid JSON with required keys", {}, fp)

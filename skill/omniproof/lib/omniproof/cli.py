@@ -13,7 +13,7 @@ from .evidence import ASSUMED, CLAIMED, INFERRED
 from .planner import record as plan_record
 from .planner import validate_plan
 from .requirements import analyze
-from .security import PolicyError
+from .security import PolicyError, redact
 from .util import read_json
 
 EXIT = {"VERIFIED": 0, "PARTIALLY_VERIFIED": 1, "UNVERIFIED": 2}
@@ -84,6 +84,8 @@ def main(argv=None) -> int:
         _out(triage(args.request), True)
         return 0
     try:
+        if not Path(args.root).is_dir():
+            raise FileNotFoundError(f"project root is not a directory: {args.root}")
         ws = Workspace(Path(args.root), Path(args.config) if args.config else None)
         if args.cmd == "init":
             res = ws.init(args.request, args.force)
@@ -109,7 +111,7 @@ def main(argv=None) -> int:
             return EXIT[rep["status"]]
         if args.cmd == "report":
             rep = read_json(ws.report_json)
-            if not rep:
+            if not rep or rep.get("status") not in EXIT:
                 print("no report yet: run `omniproof run`")
                 return 2
             _out(rep if args.json else ws.report_md.read_text(encoding="utf-8"), args.json)
@@ -137,14 +139,14 @@ def main(argv=None) -> int:
             return 3 if res.get("action") == "escalate" else 0
         if args.cmd == "note":
             rec = ws.ledger.append({"type": "note", "kind": args.kind, "source": "agent", "run": None,
-                                    "requirement": args.requirement, "summary": args.text})
+                                    "requirement": args.requirement, "summary": redact(args.text)[:2000]})
             _out({"recorded": rec["seq"], "kind": args.kind, "counts_as_proof": False}, True)
             return 0
         if args.cmd == "verifiers":
             _out({n: {"description": v.description, "categories": list(v.categories), "checks": v.check_types()}
                   for n, v in ws.registry.items()}, True)
             return 0
-    except (ContractError, FileNotFoundError, ValueError) as e:
+    except (ContractError, ValueError, OSError, RuntimeError) as e:  # OSError includes FileNotFoundError
         print(f"error: {e}", file=sys.stderr)
         return 2
     except (PolicyError, BudgetExceeded) as e:

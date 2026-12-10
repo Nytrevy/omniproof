@@ -1,9 +1,12 @@
 """Orchestration: baseline -> freeze -> run (verify + regression + audit) -> report -> check-report."""
 from __future__ import annotations
 
+import platform
+import sys
 import time
 from pathlib import Path
 
+from . import __version__
 from . import auditor, contract as C, regression, report
 from .config import load_config
 from .evidence import OBSERVED, Ledger
@@ -48,6 +51,7 @@ class Workspace:
         self.ledger = Ledger(self.dir / "ledger.jsonl")
         self.runner = SafeRunner(self.root, self.config)
         self.registry = registry(self.config, self.root)
+        self._lock_unreadable = False
 
     # ------------------------------------------------------------------ setup
     def init(self, task: str, force: bool = False) -> dict:
@@ -76,6 +80,10 @@ class Workspace:
         if v["errors"]:
             raise ContractError("contract invalid: " + "; ".join(v["errors"]))
         e = C.freeze(self.contract_path, self.lock_path, reason)
+        # the freeze is also written to the hash-chained ledger: deleting or rewriting contract.lock.json
+        # can no longer erase the original criteria
+        self.ledger.append({"type": "freeze", "kind": OBSERVED, "source": "engine", "run": None,
+                            "data": {"hash": e["hash"], "reason": e["reason"], "contract": e["contract"]}})
         return {"hash": e["hash"], "reason": e["reason"], "warnings": v["warnings"]}
 
     # ------------------------------------------------------------------ run
@@ -94,10 +102,14 @@ class Workspace:
         pre = regression.file_hashes(self.root, self.config)
         pre_fp = regression.fingerprint(pre)
         L = self.ledger
+        lock = self._read_lock()
         L.append({"type": "run_start", "kind": OBSERVED, "source": "engine", "run": run_id,
                   "data": {"contract_hash": C.contract_hash(contract), "fingerprint": pre_fp, "contract": contract,
                            "plan_state": read_json(self.plan_state_path), "warnings": v["warnings"],
-                           "config_source": self.config.get("_source", "defaults")}})
+                           "config_source": self.config.get("_source", "defaults"),
+                           "lock_current": (lock or {}).get("current"),
+                           "environment": {"omniproof": __version__, "python": platform.python_version(),
+                                           "platform": sys.platform}}})
         ctx = VerifyContext(self.root, self.runner, self.config)
         for req in contract["requirements"]:
             for j, chk in enumerate(req.get("checks", []), 1):
@@ -105,6 +117,7 @@ class Workspace:
                     continue
                 cid = f"{req['id']}.c{j}"
                 ver = self.registry[chk["verifier"]]
+                spec = _redact_data({"verifier": chk.get("verifier"), "type": chk.get("type"), "args": chk.get("args", {})})
                 try:
                     res = ver.run(chk.get("type", ""), chk.get("args", {}), ctx)
                     status, summary, data, files = res.status, res.summary, res.data, res.files
@@ -116,8 +129,8 @@ class Workspace:
                     status, summary, data, files = ERROR, f"verifier crashed: {type(e).__name__}: {e}", {}, {}
                 L.append({"type": "check", "kind": OBSERVED, "source": f"verifier:{ver.name}", "run": run_id,
                           "requirement": req["id"], "check_id": cid, "verifier": ver.name,
-                          "check_type": chk.get("type"), "status": status, "summary": redact(summary),
-                          "data": _redact_data(data), "files": files})
+                          "check_type": chk.get("type"), "check": spec, "check_hash": sha256_text(canonical(spec)),
+                          "status": status, "summary": redact(summary), "data": _redact_data(data), "files": files})
         base = read_json(self.baseline_path)
         cmp, changed = None, []
         if base:
@@ -131,8 +144,10 @@ class Workspace:
                                              "message": "no baseline snapshot was taken before the work: regressions and "
                                                         "claimed file changes were not checked"}]}})
         run_recs = L.run_records(run_id)
-        findings = auditor.audit(self.root, contract, read_json(self.lock_path), run_recs, L.verify_chain(), cmp,
-                                 self.config, self.runner, changed, (base or {}).get("sources"))
+        freezes = [r for r in L.records() if r.get("type") == "freeze"]
+        findings = auditor.audit(self.root, contract, lock, run_recs, L.verify_chain(), cmp,
+                                 self.config, self.runner, changed, (base or {}).get("sources"), freezes,
+                                 lock_unreadable=self._lock_unreadable)
         post_fp = regression.fingerprint(regression.file_hashes(self.root, self.config))
         if post_fp != pre_fp:
             findings.append({"severity": "warning", "rule": "AUD-WORKSPACE-MUTATED",
@@ -148,6 +163,15 @@ class Workspace:
         _wt(self.report_md, report.to_markdown(rep))
         return rep
 
+    def _read_lock(self):
+        """The lock file, or None. A corrupt lock is reported by the auditor, never a crash."""
+        self._lock_unreadable = False
+        try:
+            return read_json(self.lock_path)
+        except ValueError:
+            self._lock_unreadable = True
+            return None
+
     def build_report(self, run_id: str) -> dict:
         recs = self.ledger.records()
         end_seq = max(r["seq"] for r in recs if r.get("run") == run_id and r.get("type") == "run_end")
@@ -158,8 +182,11 @@ class Workspace:
 
     # ------------------------------------------------------------------ anti-forgery
     def check_report(self) -> dict:
-        rep = read_json(self.report_json)
-        if not rep:
+        try:
+            rep = read_json(self.report_json)
+        except ValueError as e:
+            return {"valid": False, "stale": None, "problems": [str(e)]}
+        if not rep or not isinstance(rep, dict):
             return {"valid": False, "stale": None, "problems": ["no report.json"]}
         problems = []
         body = {k: v for k, v in rep.items() if k != "digest"}
@@ -171,7 +198,7 @@ class Workspace:
             again = self.build_report(rep.get("run"))
             if again["digest"] != rep.get("digest"):
                 problems.append(f"report.json does not match the evidence ledger (recomputed status: {again['status']})")
-        except (StopIteration, ValueError, KeyError):
+        except (StopIteration, ValueError, KeyError, TypeError):
             problems.append(f"run {rep.get('run')} not found in the ledger")
         if self.report_md.exists():
             if self.report_md.read_text(encoding="utf-8") != report.to_markdown(rep):

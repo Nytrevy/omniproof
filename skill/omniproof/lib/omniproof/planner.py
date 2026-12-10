@@ -18,6 +18,20 @@ RISK_ORDER = {"low": 0, "medium": 1, "high": 2}
 def validate_plan(plan: dict, contract: dict | None = None) -> dict:
     steps = plan.get("steps", []) if isinstance(plan, dict) else []
     errors, warnings = [], []
+    if not isinstance(steps, list):
+        return {"ok": False, "errors": ["'steps' must be a list"], "warnings": [], "order": [], "parallel_layers": [],
+                "needs_authorization": [], "high_risk": [], "uncovered_requirements": [], "model_hint": {}}
+    bad = [i for i, s in enumerate(steps) if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not s.get("id")]
+    if bad:
+        errors.append(f"steps {bad} must be objects with a string 'id'")
+    steps = [s for i, s in enumerate(steps) if i not in bad]
+    for s in steps:
+        for key in ("depends_on", "requirements", "tools"):
+            if key in s and not isinstance(s[key], list):
+                errors.append(f"{s['id']}: '{key}' must be a list")
+    steps = [dict(s, depends_on=s.get("depends_on", []) if isinstance(s.get("depends_on", []), list) else [],
+                  requirements=s.get("requirements", []) if isinstance(s.get("requirements", []), list) else [])
+             for s in steps]
     ids = [s.get("id") for s in steps]
     if not steps:
         errors.append("plan has no steps")
@@ -61,7 +75,8 @@ def validate_plan(plan: dict, contract: dict | None = None) -> dict:
     uncovered = []
     if contract:
         covered = {r for s in steps for r in s.get("requirements", [])}
-        uncovered = [r["id"] for r in contract.get("requirements", []) if r.get("mandatory", True) and r["id"] not in covered]
+        uncovered = [r.get("id") for r in contract.get("requirements", [])
+                     if isinstance(r, dict) and r.get("mandatory", True) and r.get("id") not in covered]
         if uncovered:
             warnings.append(f"mandatory requirements not covered by any step: {uncovered}")
     return {"ok": not errors, "errors": errors, "warnings": warnings, "order": [i for layer in layers for i in layer],
@@ -86,7 +101,9 @@ def descendants(plan: dict, step_id: str) -> list[str]:
 
 def record(state_path: Path, plan: dict, step_id: str, outcome: str, note: str, max_attempts: int) -> dict:
     """Record a step outcome (done|failed). Returns the replanning decision."""
-    if step_id not in {s.get("id") for s in plan.get("steps", [])}:
+    if outcome not in ("done", "failed"):
+        raise ValueError("outcome must be 'done' or 'failed'")
+    if step_id not in {s.get("id") for s in plan.get("steps", []) if isinstance(s, dict)}:
         raise ValueError(f"unknown step {step_id}")
     state = read_json(state_path, {"steps": {}})
     st = state["steps"].setdefault(step_id, {"attempts": 0, "history": []})

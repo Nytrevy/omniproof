@@ -10,6 +10,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -219,25 +220,50 @@ class SafeRunner:
         argv = self.normalize(cmd)
         self.check_policy(argv)
         cwd = confine(self.root, cwd or self.root, tuple(self.extra_roots))
+        if not Path(cwd).is_dir():
+            raise PolicyError(f"working directory does not exist: {cwd}")
         limits = self.cfg.get("limits", {})
-        timeout = timeout or limits.get("command_timeout_s", 300)
+        ceiling = float(limits.get("command_timeout_s", 300))
+        if timeout is not None:
+            if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+                raise PolicyError(f"timeout must be a positive number of seconds, got {timeout!r}")
+        # a contract may shorten the timeout, never extend it past the configured ceiling
+        timeout = min(float(timeout), ceiling) if timeout else ceiling
         cap = int(limits.get("max_output_bytes", 200_000))
         real = self.resolve(argv)
         self.invocations += 1
         start = time.perf_counter()
-        try:
-            proc = subprocess.run(real, cwd=str(cwd), env=scrub_env(env_extra), stdin=subprocess.DEVNULL,
-                                  capture_output=True, timeout=timeout, shell=False)
-            code, out, err, timed_out = proc.returncode, proc.stdout, proc.stderr, False
-        except subprocess.TimeoutExpired as exc:
-            code, out, err, timed_out = None, exc.stdout or b"", exc.stderr or b"", True
-        except FileNotFoundError:
-            return RunResult(argv, 127, "", f"executable not found: {argv[0]}", time.perf_counter() - start)
-        dur = time.perf_counter() - start
-        truncated = len(out) > cap or len(err) > cap
-        out_s = redact(out[-cap:].decode("utf-8", errors="replace"))
-        err_s = redact(err[-cap:].decode("utf-8", errors="replace"))
-        return RunResult(argv, code, out_s, err_s, dur, timed_out, truncated)
+        # output goes to temp files, not pipes: memory stays bounded, and a grandchild process that keeps a
+        # pipe open after the timeout cannot hang the verifier
+        with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
+            try:
+                proc = subprocess.Popen(real, cwd=str(cwd), env=scrub_env(env_extra), stdin=subprocess.DEVNULL,
+                                        stdout=fo, stderr=fe, shell=False)
+            except (FileNotFoundError, PermissionError, OSError) as e:
+                return RunResult(argv, 127, "", f"cannot execute {argv[0]}: {e}", time.perf_counter() - start)
+            timed_out = False
+            try:
+                code = proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                timed_out, code = True, None
+                proc.kill()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:  # pragma: no cover - process refuses to die
+                    pass
+            dur = time.perf_counter() - start
+            out, o_trunc = _tail_bytes(fo, cap)
+            err, e_trunc = _tail_bytes(fe, cap)
+        out_s = redact(out.decode("utf-8", errors="replace"))
+        err_s = redact(err.decode("utf-8", errors="replace"))
+        return RunResult(argv, code, out_s, err_s, dur, timed_out, o_trunc or e_trunc)
+
+
+def _tail_bytes(fh, cap: int) -> tuple[bytes, bool]:
+    """Last `cap` bytes of a temp file and whether it was longer."""
+    size = fh.seek(0, os.SEEK_END)
+    fh.seek(max(0, size - cap))
+    return fh.read(), size > cap
 
 
 def is_trivial_command(argv) -> bool:

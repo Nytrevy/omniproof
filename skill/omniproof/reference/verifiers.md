@@ -33,9 +33,9 @@ The claim is either a literal `claimed` or extracted from the produced file with
 
 | type | args |
 |---|---|
-| `expression` | `expr` (+ - * / ** % // abs round min max sqrt sum), `vars` |
-| `compound_interest` | `principal`, `rate` (per period), `periods`, `contribution`=0 |
-| `loan_payment` | `principal`, `rate`, `periods` (Price/PMT installment) |
+| `expression` | `expr` (+ - * / ** % // abs round min max sqrt sum `round_half_up`), `vars`. `round` ties to even like Python (2.665 → 2.66); use `round_half_up` for commercial rounding. Division by zero or overflow → `error` |
+| `compound_interest` | `principal`, `rate` (per period, > -100%), `periods` (whole number ≥ 0), `contribution`=0 |
+| `loan_payment` | `principal`, `rate`, `periods` (whole number ≥ 1; Price/PMT installment) |
 | `csv_aggregate` | `path`, `column`, `op` sum/mean/min/max/count, `where`, `delimiter`, `locale` |
 
 ```json
@@ -49,17 +49,17 @@ The claim is either a literal `claimed` or extracted from the produced file with
 |---|---|---|
 | `quote` | `quote`, `source` | the quoted passage exists in the local source |
 | `claim` | `claim`, `source`, `keywords` | every number and keyword in the claim appears in the source |
-| `claims_file` | `document`, `sources` (list) | every sentence of the document that has a number is backed by the sources |
+| `claims_file` | `document`, `sources` (list) | every sentence of the document with a number or a multiplier word (doubled, tripled, halved…) is backed by the sources; code blocks ignored |
 | `citations` | `document`, `min_citations`=1, `allow_remote_unverified`=false | no placeholder or malformed URLs; local targets exist; remote URLs → `unverifiable` |
 
 ## document
 | type | args |
 |---|---|
-| `sections` | `path`, `required` (headings), `ordered`=false |
+| `sections` | `path`, `required` (headings), `ordered`=false. Lines starting with `#` inside code blocks are not headings |
 | `length` | `path`, `min_words`, `max_words` |
-| `no_placeholders` | `path` (globs), `extra` (regexes): TODO, TBD, FIXME, lorem ipsum, [insert…], {{var}} |
-| `links` | `path`: relative Markdown links resolve |
-| `json` | `path`, `required_keys` (dot paths), `types` {key: list/dict/str/number/bool} |
+| `no_placeholders` | `path` (globs), `extra` (regexes), `ignore_code`=false: TODO, TBD, FIXME, lorem ipsum, [insert…], {{var}} |
+| `links` | `path`: relative Markdown links, images and reference definitions resolve (`%20` decoded, `?query`/`#anchor` ignored, code blocks skipped) |
+| `json` | `path`, `required_keys` (dot paths), `types` {key: list/dict/str/number/bool/null} |
 
 ## skill
 | type | args |
@@ -70,9 +70,14 @@ The claim is either a literal `claimed` or extracted from the produced file with
 | type | args |
 |---|---|
 | `secrets` | `paths`: AWS/GitHub/Slack/OpenAI-style keys, private keys, JWTs, `password = "..."` |
-| `dangerous_calls` | `paths`, `allow`: eval/exec/os.system/pickle/`shell=True`/unsafe `yaml.load` |
-| `deps_pinned` | `path`: requirements.txt `==` / package.json exact versions |
+| `dangerous_calls` | `paths`, `allow`: eval/exec/os.system/os.exec*/pickle/marshal/`shell=True`/unsafe `yaml.load`; import aliases resolved (`import subprocess as sp`, `from os import system`) |
+| `deps_pinned` | `path`: requirements*.txt (`==`; no wildcards; `-e` and VCS/URL lines need a commit or hash) or package.json (exact versions). Other formats → `unverifiable` |
 | `injection` | `paths`: prompt-injection or verdict-forgery text |
+
+## Errors and limits (all verifiers)
+- Bad or missing arguments → `error` ("bad arguments: …"). Paths outside the project → `error` (security policy).
+- A file larger than `limits.max_read_bytes` (5 MB) → `unverifiable`: files are never checked truncated.
+- `timeout` in a check can shorten the command timeout, never extend it past `limits.command_timeout_s`.
 
 ## none
 `{"verifier": "none", "reason": "tone of voice has no objective check"}`: an honest declaration.

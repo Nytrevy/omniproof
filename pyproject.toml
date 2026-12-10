@@ -1,16 +1,36 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "omniproof"
-version = "0.2.0"
+version = "0.3.0"
 description = "Evidence-based verification layer and Agent Skill for AI agents"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 readme = "README.md"
 keywords = ["ai-agents", "verification", "claude", "agent-skills", "testing", "evidence"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = []            # stdlib only; PyYAML optional for YAML configs
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 yaml = ["pyyaml>=6"]
+
+[project.scripts]
+omniproof = "omniproof.cli:main"   # same CLI as `python skill/omniproof/scripts/omniproof.py`
+
+[project.urls]
+Homepage = "https://github.com/Nytrevy/omniproof"
+Issues = "https://github.com/Nytrevy/omniproof/issues"
+
+[tool.setuptools.packages.find]
+where = ["skill/omniproof/lib"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

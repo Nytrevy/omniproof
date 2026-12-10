@@ -27,7 +27,10 @@
   (`security.secrets`).
 
 ## Freeze rules
-- `omniproof freeze` stores the hash and a copy of everything except `claims`.
+- `omniproof freeze` stores the hash and a copy of everything except `claims`, in `contract.lock.json` **and** in the
+  hash-chained ledger. Deleting or hand-editing the lock file is detected (`AUD-CONTRACT-LOCK-REMOVED`,
+  `AUD-CONTRACT-LOCK-MISMATCH`), and weakening is measured against the first freeze in the ledger.
+- `mandatory` must be `true` or `false`; `claims.files_modified` a list of paths; `claims.tests_passed` a boolean.
 - Editing requirements or checks afterwards without re-freezing → `AUD-CONTRACT-TAMPERED` (blocking).
 - Re-freezing after removing or weakening requirements or checks → `AUD-CONTRACT-WEAKENED` (blocking), unless the
   reason starts with `user-approved:`. That reason is shown in the report, so only use it when the user said so.

@@ -140,8 +140,11 @@ def run_tests(root: Path, config: dict, runner) -> dict | None:
         r = runner.run(argv, cwd=root)
         res = {"argv": argv[: len(runner.normalize(cmd))], "exit_code": r.exit_code, "duration_s": round(r.duration_s, 3)}
         if is_pytest and xml.exists():
-            parsed = junit.parse(xml)
-            res.update(counts=parsed["counts"], cases=parsed["cases"])
+            try:
+                parsed = junit.parse(xml)
+                res.update(counts=parsed["counts"], cases=parsed["cases"])
+            except ValueError as e:  # unreadable report: fall back to the exit code, say so
+                res["junit_error"] = str(e)
         return res
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

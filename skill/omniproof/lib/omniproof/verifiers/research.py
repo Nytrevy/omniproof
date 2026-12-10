@@ -9,8 +9,8 @@ import difflib
 import re
 from urllib.parse import urlparse
 
-from ..util import extract_numbers, norm_text, read_text, strip_accents
-from .base import FAIL, PASS, UNVERIFIABLE, CheckResult, Verifier, need
+from ..util import extract_numbers, local_link_path, norm_text, strip_accents, strip_code
+from .base import FAIL, PASS, UNVERIFIABLE, CheckResult, Verifier, need, opt_int, str_list
 
 LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 URL_RE = re.compile(r"(?<![(\[])\bhttps?://[^\s)>\]]+")
@@ -42,10 +42,7 @@ class ResearchVerifier(Verifier):
     description = "Quotes, numbers and citations checked against local sources; no network."
 
     def _source(self, ctx, src):
-        p = ctx.path(src)
-        if not p.is_file():
-            return None, None
-        return p, read_text(p)
+        return ctx.read_file(src)
 
     def check_quote(self, args, ctx):
         """A quoted passage appears in the source (whitespace/case/accents tolerant). args: quote, source"""
@@ -70,7 +67,7 @@ class ResearchVerifier(Verifier):
         src_nums = {v for _, v in extract_numbers(text)}
         missing = [raw for raw, v in extract_numbers(claim) if v not in src_nums]
         nt = _norm(text)
-        missing_kw = [k for k in args.get("keywords", []) if _norm(k) not in nt]
+        missing_kw = [k for k in str_list(args, "keywords") if _norm(k) not in nt]
         data = {"claim": claim[:300], "numbers_missing": missing, "keywords_missing": missing_kw}
         fp = ctx.fingerprint([p])
         if not extract_numbers(claim) and not args.get("keywords"):
@@ -90,12 +87,13 @@ class ResearchVerifier(Verifier):
 
     def check_claims_file(self, args, ctx):
         """Every sentence with a number or a multiplier word (doubled, tripled, halved...) in `document` is backed by one of `sources`. args: document, sources=[...]"""
-        doc, sources = need(args, "document", "sources")
-        dp = ctx.path(doc)
-        if not dp.is_file():
+        doc, _ = need(args, "document", "sources")
+        sources = str_list(args, "sources", required=True)
+        dp, doc_text = ctx.read_file(doc)
+        if dp is None:
             return CheckResult(FAIL, f"{doc} does not exist")
         texts, files = [], [dp]
-        for s in sources if isinstance(sources, list) else [sources]:
+        for s in sources:
             p, t = self._source(ctx, s)
             if p is None:
                 return CheckResult(FAIL, f"source {s} does not exist")
@@ -103,7 +101,7 @@ class ResearchVerifier(Verifier):
             files.append(p)
         src_nums = {v for t in texts for _, v in extract_numbers(t)}
         src_mults = {f for t in texts for _, f in self._mults(t)}
-        body = re.sub(r"\[[^\]]*\]\([^)]*\)|https?://\S+|^#.*$", " ", read_text(dp), flags=re.M)
+        body = re.sub(r"\[[^\]]*\]\([^)]*\)|https?://\S+|^#.*$", " ", strip_code(doc_text), flags=re.M)
         unsupported = []
         checked = 0
         for sent in re.split(r"(?<=[.!?])\s+|\n+", body):
@@ -126,10 +124,11 @@ class ResearchVerifier(Verifier):
     def check_citations(self, args, ctx):
         """Links/citations in a document: local targets exist, no placeholder or malformed URLs; remote URLs are unverifiable offline unless allow_remote_unverified. args: document, min_citations=1"""
         (doc,) = need(args, "document")
-        dp = ctx.path(doc)
-        if not dp.is_file():
+        min_citations = opt_int(args, "min_citations", 1, minimum=0)
+        dp, text = ctx.read_file(doc)
+        if dp is None:
             return CheckResult(FAIL, f"{doc} does not exist")
-        text = read_text(dp)
+        text = strip_code(text)
         targets = [m.group(2) for m in LINK_RE.finditer(text)] + URL_RE.findall(text)
         dois = DOI_RE.findall(text)
         local_missing, bad, remote = [], [], []
@@ -148,18 +147,20 @@ class ResearchVerifier(Verifier):
             elif u.scheme:
                 bad.append(t)
             else:
+                local = local_link_path(t)
+                if local is None:
+                    continue
                 try:
-                    p = ctx.path((dp.parent / t.split("#")[0]).resolve())
-                    if not p.exists():
+                    if not ctx.path((dp.parent / local).resolve()).exists():
                         local_missing.append(t)
-                except Exception:
+                except Exception:  # noqa: BLE001 - outside the project
                     local_missing.append(t)
         n = len(targets) + len(dois)
         data = {"citations": n, "remote": sorted(set(remote)), "placeholder_or_malformed": bad,
                 "local_missing": local_missing, "dois": dois}
         fp = ctx.fingerprint([dp])
-        if n < int(args.get("min_citations", 1)):
-            return CheckResult(FAIL, f"only {n} citation(s) (min {args.get('min_citations', 1)})", data, fp)
+        if n < min_citations:
+            return CheckResult(FAIL, f"only {n} citation(s) (min {min_citations})", data, fp)
         if bad or local_missing:
             return CheckResult(FAIL, f"invalid citations: placeholder/malformed {bad}, missing local {local_missing}", data, fp)
         if remote and not args.get("allow_remote_unverified", False):

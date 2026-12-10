@@ -10,14 +10,24 @@ from pathlib import Path
 
 from .. import junit, mutation
 from ..security import is_trivial_command
-from ..util import read_text, sha256_file, tail
-from .base import ERROR, FAIL, PASS, UNVERIFIABLE, ArgError, CheckResult, Verifier, need
+from ..util import sha256_file, tail
+from .base import ERROR, FAIL, PASS, UNVERIFIABLE, ArgError, CheckResult, Verifier, need, opt_float, opt_int
 
 
 def _as_list(v):
     if v is None:
         return []
     return v if isinstance(v, list) else [v]
+
+
+def _regex(pattern, flags=0):
+    try:
+        return re.compile(pattern, flags)
+    except (re.error, TypeError) as e:
+        raise ArgError(f"invalid regex {pattern!r}: {e}") from None
+
+
+_DOTTED = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$")
 
 
 _EXAMPLES_HARNESS = r"""
@@ -60,10 +70,11 @@ class CodeVerifier(Verifier):
     def check_command(self, args, ctx):
         """Run a command (no shell) and check exit code / output. args: cmd, expect_exit=0, stdout_contains, stdout_not_contains, stdout_regex, cwd, timeout"""
         (cmd,) = need(args, "cmd")
-        r = ctx.runner.run(cmd, cwd=ctx.path(args.get("cwd", ".")), timeout=args.get("timeout"))
+        expect = opt_int(args, "expect_exit", 0)
+        rx = _regex(args["stdout_regex"], re.M) if args.get("stdout_regex") else None
+        r = ctx.runner.run(cmd, cwd=ctx.path(args.get("cwd", ".")), timeout=opt_float(args, "timeout", minimum=0.001))
         out = r.stdout + "\n" + r.stderr
         problems = []
-        expect = args.get("expect_exit", 0)
         if r.timed_out:
             problems.append("timed out")
         elif r.exit_code != expect:
@@ -74,7 +85,7 @@ class CodeVerifier(Verifier):
         for s in _as_list(args.get("stdout_not_contains")):
             if s in out:
                 problems.append(f"output contains forbidden {s!r}")
-        if args.get("stdout_regex") and not re.search(args["stdout_regex"], out, re.M):
+        if rx is not None and not rx.search(out):
             problems.append(f"output does not match /{args['stdout_regex']}/")
         data = {"argv": r.argv, "exit_code": r.exit_code, "duration_s": round(r.duration_s, 3),
                 "stdout_tail": tail(r.stdout, 1500), "stderr_tail": tail(r.stderr, 800),
@@ -85,18 +96,27 @@ class CodeVerifier(Verifier):
 
     def check_pytest(self, args, ctx):
         """Run pytest with JUnit capture; fail on failures/errors, too few tests or (by default) skipped tests. args: args=[], min_tests=1, allow_skipped=false, cwd"""
+        pargs = [str(a) for a in _as_list(args.get("args")) if not isinstance(a, (dict, list))]
+        if any(a.startswith("--junit") for a in pargs):
+            raise ArgError("--junitxml is managed by the verifier; remove it from args")
+        min_tests = opt_int(args, "min_tests", 1, minimum=0)
+        timeout = opt_float(args, "timeout", minimum=0.001)
         tmp = Path(tempfile.mkdtemp(prefix="omniproof-junit-"))
         try:
             xml = tmp / "junit.xml"
             ctx.runner.allow_root(tmp)
-            cmd = ["python", "-m", "pytest", *[str(a) for a in _as_list(args.get("args"))],
-                   "-q", "-p", "no:cacheprovider", f"--junitxml={xml}"]
-            r = ctx.runner.run(cmd, cwd=ctx.path(args.get("cwd", ".")), timeout=args.get("timeout"))
+            cmd = ["python", "-m", "pytest", *pargs, "-q", "-p", "no:cacheprovider", f"--junitxml={xml}"]
+            r = ctx.runner.run(cmd, cwd=ctx.path(args.get("cwd", ".")), timeout=timeout)
             data = {"argv": r.argv, "exit_code": r.exit_code, "duration_s": round(r.duration_s, 3),
-                    "stdout_tail": tail(r.stdout, 1500), "test_runner": "pytest"}
+                    "stdout_tail": tail(r.stdout, 1500), "test_runner": "pytest", "timed_out": r.timed_out}
+            if r.timed_out:
+                return CheckResult(FAIL, f"pytest timed out after {r.duration_s:.0f}s", data)
             if not xml.exists():
                 return CheckResult(ERROR, f"pytest produced no JUnit report (exit {r.exit_code})", data)
-            parsed = junit.parse(xml)
+            try:
+                parsed = junit.parse(xml)
+            except ValueError as e:
+                return CheckResult(ERROR, str(e), data)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         c = parsed["counts"]
@@ -106,8 +126,8 @@ class CodeVerifier(Verifier):
         if c["failed"] or c["error"]:
             bad = [k for k, v in parsed["cases"].items() if v in ("failed", "error")][:10]
             problems.append(f"{c['failed']} failed, {c['error']} errors: {bad}")
-        if executed < int(args.get("min_tests", 1)):
-            problems.append(f"only {executed} test(s) actually executed (min {args.get('min_tests', 1)})")
+        if executed < min_tests:
+            problems.append(f"only {executed} test(s) actually executed (min {min_tests})")
         if c["skipped"] and not args.get("allow_skipped", False):
             problems.append(f"{c['skipped']} test(s) skipped")
         if r.exit_code not in (0,) and not problems:
@@ -121,20 +141,24 @@ class CodeVerifier(Verifier):
         path, func, cases = need(args, "path", "function", "cases")
         if not isinstance(cases, list) or not cases:
             raise ArgError("'cases' must be a non-empty list")
+        if len(cases) > 500:
+            raise ArgError("at most 500 examples per check")
+        if not isinstance(func, str) or not _DOTTED.match(func):
+            raise ArgError(f"'function' must be a dotted Python name, got {func!r}")
         for c in cases:
             if not isinstance(c, dict) or ("expect" not in c and "raises" not in c):
                 raise ArgError("each case needs 'expect' or 'raises'")
         target = ctx.path(path)
         if not target.is_file():
             return CheckResult(FAIL, f"{path} does not exist")
-        tol = float(args.get("tolerance", 0))
+        tol = opt_float(args, "tolerance", 0, minimum=0)
         tmp = Path(tempfile.mkdtemp(prefix="omniproof-ex-"))
         try:
             ctx.runner.allow_root(tmp)
             (tmp / "harness.py").write_text(_EXAMPLES_HARNESS, encoding="utf-8")
             (tmp / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
             r = ctx.runner.run(["python", "-I", str(tmp / "harness.py"), str(target), str(func), str(tmp / "cases.json")],
-                               cwd=ctx.root, timeout=args.get("timeout"))
+                               cwd=ctx.root, timeout=opt_float(args, "timeout", minimum=0.001))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         files = {ctx.rel(target): sha256_file(target)}
@@ -177,9 +201,9 @@ class CodeVerifier(Verifier):
         p = ctx.path(path)
         if not p.is_file():
             return CheckResult(FAIL, f"{path} does not exist")
-        content = read_text(p)
+        content = ctx.read(p)
         if "regex" in args:
-            found = re.search(args["regex"], content, re.M) is not None
+            found = _regex(args["regex"], re.M).search(content) is not None
             what = f"/{args['regex']}/"
         elif "text" in args:
             found = args["text"] in content
@@ -201,9 +225,11 @@ class CodeVerifier(Verifier):
         errors = []
         for f in files:
             try:
-                ast.parse(read_text(f), filename=str(f))
+                ast.parse(ctx.read(f), filename=str(f))
             except SyntaxError as e:
                 errors.append(f"{ctx.rel(f)}:{e.lineno}: {e.msg}")
+            except ValueError as e:  # e.g. null bytes
+                errors.append(f"{ctx.rel(f)}: {e}")
         fp = ctx.fingerprint(files)
         if errors:
             return CheckResult(FAIL, "; ".join(errors[:10]), {"structural": True}, fp)
@@ -215,11 +241,13 @@ class CodeVerifier(Verifier):
         p = ctx.path(path)
         if not p.is_file():
             return CheckResult(FAIL, f"{path} does not exist")
-        try:
-            tree = ast.parse(read_text(p))
-        except SyntaxError as e:
-            return CheckResult(FAIL, f"{path} has a syntax error: {e}", files=ctx.fingerprint([p]))
         kind = args.get("kind", "any")
+        if kind not in ("any", "function", "class"):
+            raise ArgError("kind must be any, function or class")
+        try:
+            tree = ast.parse(ctx.read(p))
+        except (SyntaxError, ValueError) as e:
+            return CheckResult(FAIL, f"{path} does not parse: {e}", files=ctx.fingerprint([p]))
         kinds = {"function": (ast.FunctionDef, ast.AsyncFunctionDef), "class": (ast.ClassDef,)}
         types = kinds.get(kind, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
         found = any(isinstance(n, types) and n.name == name for n in tree.body)
@@ -229,17 +257,22 @@ class CodeVerifier(Verifier):
     def check_mutation(self, args, ctx):
         """Mutation testing: injected faults in `source` must be caught by `cmd`. args: source, cmd, max_mutants=6, min_kill_ratio=0.5"""
         source, cmd = need(args, "source", "cmd")
-        ctx.path(source)
+        if not ctx.path(source).is_file():
+            return CheckResult(FAIL, f"{source} does not exist")
         audit = ctx.config.get("audit", {})
-        res = mutation.probe(ctx.root, source, ctx.runner.normalize(cmd), ctx.runner,
-                             ctx.config["workspace"]["ignore"], int(args.get("max_mutants", audit.get("mutation_max_mutants", 6))),
-                             args.get("timeout"))
+        max_mutants = opt_int(args, "max_mutants", audit.get("mutation_max_mutants", 6), minimum=1)
+        need_ratio = opt_float(args, "min_kill_ratio", audit.get("mutation_min_kill_ratio", 0.5), minimum=0)
+        if need_ratio > 1:
+            raise ArgError("min_kill_ratio must be between 0 and 1")
+        argv = ctx.runner.normalize(cmd)
+        ctx.runner.check_policy(argv)
+        res = mutation.probe(ctx.root, source, argv, ctx.runner, ctx.config["workspace"]["ignore"], max_mutants,
+                             opt_float(args, "timeout", minimum=0.001))
         fp = ctx.fingerprint([ctx.path(source)])
         if res["status"] == "unverifiable":
             return CheckResult(UNVERIFIABLE, res["reason"], res, fp)
         if res["status"] == "error":
             return CheckResult(ERROR, res["reason"], res, fp)
-        need_ratio = float(args.get("min_kill_ratio", audit.get("mutation_min_kill_ratio", 0.5)))
         ok = res["ratio"] >= need_ratio
         summary = f"tests caught {res['killed']}/{res['total']} injected faults (min ratio {need_ratio})"
         return CheckResult(PASS if ok else FAIL, summary, res, fp)

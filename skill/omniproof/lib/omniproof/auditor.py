@@ -6,6 +6,7 @@ list of findings: blocking (prevents VERIFIED), warning, info.
 """
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -54,6 +55,42 @@ def required_exceptions(text: str) -> list[str]:
     return list(dict.fromkeys(names))
 
 
+def _exceptions_exercised(root: Path, config: dict) -> set[str]:
+    """Exception names that some test actually asserts: pytest.raises(X), assertRaises(X), `except X`, raises=X.
+
+    A bare mention (import, comment, docstring) does not count."""
+    found: set[str] = set()
+
+    def names(node):
+        for n in ast.walk(node):
+            if isinstance(n, ast.Name):
+                found.add(n.id)
+            elif isinstance(n, ast.Attribute):
+                found.add(n.attr)
+
+    for rel in _reg.file_hashes(root, config):
+        name = Path(rel).name
+        if not (rel.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py")):
+            continue
+        try:
+            tree = ast.parse(read_text(root / rel))
+        except (SyntaxError, ValueError, OSError):
+            continue
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call):
+                f = n.func
+                fname = f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else ""
+                if fname in ("raises", "assertRaises", "assertRaisesRegex", "assertRaisesRegexp", "raises_regex"):
+                    for a in n.args[:1]:
+                        names(a)
+                for k in n.keywords:
+                    if k.arg in ("raises", "expected_exception", "exception"):
+                        names(k.value)
+            elif isinstance(n, ast.ExceptHandler) and n.type is not None:
+                names(n.type)
+    return found
+
+
 def _f(severity, rule, message, requirement=None):
     d = {"severity": severity, "rule": rule, "message": message}
     if requirement:
@@ -63,7 +100,8 @@ def _f(severity, rule, message, requirement=None):
 
 def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], ledger_problems: list[str],
           regression: dict | None, config: dict, runner=None, changed_files: list[str] | None = None,
-          baseline_sources: dict | None = None) -> list[dict]:
+          baseline_sources: dict | None = None, ledger_freezes: list[dict] | None = None,
+          lock_unreadable: bool = False) -> list[dict]:
     root = Path(root)
     acfg = config.get("audit", {})
     F = []
@@ -72,19 +110,36 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
     if ledger_problems:
         F.append(_f("blocking", "AUD-LEDGER-INTEGRITY", "evidence ledger was altered: " + "; ".join(ledger_problems[:5])))
 
-    # 2. contract frozen before work and not weakened afterwards
-    if not lock or not lock.get("history"):
-        F.append(_f("warning", "AUD-CONTRACT-NOT-FROZEN",
-                    "contract was never frozen: success criteria could have been written after seeing the result"))
+    # 2. contract frozen before work and not weakened afterwards.
+    # The hash-chained ledger's freeze records are authoritative; the lock file is a convenience copy.
+    freezes = [r.get("data") or {} for r in (ledger_freezes or [])]
+    if lock_unreadable:
+        F.append(_f("blocking", "AUD-CONTRACT-LOCK-CORRUPT", "contract.lock.json is not valid JSON (edited by hand?)"))
+    if freezes and not lock and not lock_unreadable:
+        F.append(_f("blocking", "AUD-CONTRACT-LOCK-REMOVED",
+                    "the ledger records a freeze but contract.lock.json is missing: the frozen criteria were removed"))
+    if not freezes and (not lock or not lock.get("history")):
+        if not lock_unreadable:
+            F.append(_f("warning", "AUD-CONTRACT-NOT-FROZEN",
+                        "contract was never frozen: success criteria could have been written after seeing the result"))
     else:
-        if lock.get("current") != contract_hash(contract):
+        history = freezes or [{"hash": h.get("hash"), "reason": h.get("reason", ""), "contract": h.get("contract")}
+                              for h in (lock or {}).get("history", [])]
+        current = history[-1].get("hash")
+        if current != contract_hash(contract):
             F.append(_f("blocking", "AUD-CONTRACT-TAMPERED",
                         "contract.json differs from the frozen version (criteria edited without re-freezing)"))
-        first = lock["history"][0].get("contract")
-        if first and len(lock["history"]) > 1:
-            weak = weakening(first, contract)
-            reasons = [h.get("reason", "") for h in lock["history"][1:]]
-            approved = any(r.lower().startswith("user-approved:") for r in reasons)
+        if freezes and lock and lock.get("current") and lock.get("current") != current:
+            F.append(_f("blocking", "AUD-CONTRACT-LOCK-MISMATCH",
+                        "contract.lock.json disagrees with the freezes recorded in the evidence ledger"))
+        # compare with the earliest known criteria from BOTH sources (a project frozen by an older version
+        # has its first freeze only in the lock file)
+        firsts = [h[0].get("contract") for h in (history, (lock or {}).get("history") or []) if h and h[0].get("contract")]
+        weak = sorted({w for first in firsts for w in weakening(first, contract)})
+        refrozen = len(history) > 1 or len((lock or {}).get("history") or []) > 1
+        if firsts and refrozen:
+            reasons = [h.get("reason", "") for h in history[1:]] or [h.get("reason", "") for h in (lock or {}).get("history", [])[1:]]
+            approved = any(str(r).lower().startswith("user-approved:") for r in reasons)
             if weak:
                 F.append(_f("warning" if approved else "blocking", "AUD-CONTRACT-WEAKENED",
                             f"criteria weakened after the initial freeze: {weak}; re-freeze reasons: {reasons}"
@@ -185,21 +240,21 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
             spec[q.get("id")] = required_exceptions(q.get("text", ""))
         wanted = list(dict.fromkeys(n for v in spec.values() for n in v))
         if wanted:
-            texts = []
-            for rel in _reg.file_hashes(root, config):
-                name = Path(rel).name
-                if rel.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"):
-                    texts.append(read_text(root / rel))
-            blob = "\n".join(texts)
+            exercised = _exceptions_exercised(root, config)
+            for req in contract.get("requirements", []):  # acceptance examples in the contract count too
+                for c in req.get("checks", []) or []:
+                    if isinstance(c, dict) and c.get("type") == "examples":
+                        exercised |= {str(x.get("raises")).split(".")[-1] for x in (c.get("args") or {}).get("cases", [])
+                                      if isinstance(x, dict) and x.get("raises")}
             tested_reqs = sorted({r.get("requirement") for r in test_checks_all})
             for exc in wanted:
-                if re.search(rf"\b{re.escape(exc)}\b", blob):
+                if exc in exercised:
                     continue
                 owners = [rid for rid, v in spec.items() if rid != "task" and exc in v] or tested_reqs
                 for rid in owners:
                     F.append(_f("blocking", "AUD-UNTESTED-ERROR-PATH",
-                                f"the specification requires raising {exc}, but no test file mentions {exc}: "
-                                f"the error path is untested (or not implemented)", rid))
+                                f"the specification requires raising {exc}, but no test asserts it (pytest.raises, "
+                                f"assertRaises, except {exc}) and no contract example expects it", rid))
 
     # 10. mutation probe: can the tests actually detect faults in the changed source?
     mode = acfg.get("mutation_probe", "auto")

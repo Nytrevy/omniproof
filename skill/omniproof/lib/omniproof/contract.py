@@ -56,14 +56,15 @@ def validate(contract: dict, verifier_names: set[str], check_types: dict[str, se
         if not str(r.get("text", "")).strip():
             errors.append(f"{rid}: 'text' is required")
         is_mand = r.get("mandatory", True)
+        if not isinstance(is_mand, bool):
+            errors.append(f"{rid}: 'mandatory' must be true or false, got {is_mand!r}")
         mandatory += bool(is_mand)
         checks = r.get("checks", [])
         if not isinstance(checks, list):
             errors.append(f"{rid}: 'checks' must be a list")
             continue
         if not checks:
-            (warnings if not is_mand else warnings).append(
-                f"{rid}: no checks -> it can never be VERIFIED" + (" (mandatory!)" if is_mand else ""))
+            warnings.append(f"{rid}: no checks -> it can never be VERIFIED" + (" (mandatory!)" if is_mand else ""))
         for j, c in enumerate(checks):
             cw = f"{rid}.checks[{j}]"
             if not isinstance(c, dict):
@@ -88,6 +89,19 @@ def validate(contract: dict, verifier_names: set[str], check_types: dict[str, se
     claims = contract.get("claims", {})
     if claims and not isinstance(claims, dict):
         errors.append("'claims' must be an object")
+    elif claims:
+        fm = claims.get("files_modified")
+        if fm is not None and (not isinstance(fm, list) or not all(isinstance(x, str) for x in fm)):
+            errors.append("claims.files_modified must be a list of paths")
+        if "tests_passed" in claims and not isinstance(claims["tests_passed"], bool):
+            errors.append("claims.tests_passed must be true or false")
+        st = claims.get("statements")
+        if st is not None and (not isinstance(st, list) or not all(isinstance(x, dict) and x.get("text") for x in st)):
+            errors.append("claims.statements must be a list of {text, requirement?}")
+        elif st:
+            unknown = sorted({x["requirement"] for x in st if x.get("requirement") and x["requirement"] not in seen})
+            if unknown:
+                warnings.append(f"claims.statements reference unknown requirement(s): {unknown}")
     return {"errors": errors, "warnings": warnings}
 
 

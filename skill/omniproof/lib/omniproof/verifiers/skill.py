@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-from ..util import read_text
 from .base import FAIL, PASS, CheckResult, Verifier, need
 
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -58,7 +57,7 @@ class SkillVerifier(Verifier):
         skill_md = d / "SKILL.md"
         if not skill_md.is_file():
             return CheckResult(FAIL, f"{path}/SKILL.md does not exist")
-        text = read_text(skill_md)
+        text = ctx.read(skill_md)
         fm, body, err = parse_frontmatter(text)
         errors, warnings = [], []
         if err:
@@ -71,6 +70,8 @@ class SkillVerifier(Verifier):
             name = d.name
         if len(name) > 64:
             errors.append(f"name has {len(name)} chars (max 64)")
+        if fm.get("name") and name != d.name:
+            warnings.append(f"name {name!r} differs from the folder name {d.name!r}")
         if not NAME_RE.match(name):
             errors.append(f"name {name!r} must be lowercase letters, digits and hyphens")
         if re.search(r"anthropic|claude", name, re.I):
