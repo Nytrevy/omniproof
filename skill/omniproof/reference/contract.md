@@ -33,6 +33,16 @@
   reason starts with `user-approved:`. That reason is shown in the report, so only use it when the user said so.
 - Adding requirements or checks is always allowed (re-freeze with a reason).
 
+## Changing existing tests (`allowed_test_edits`)
+If a pre-existing test loses or changes an assertion, `REG-REWRITTEN-ASSERTIONS` blocks the result. Rewriting the
+expectation is the classic way to hide a regression. If the user **asked** for a behaviour change, list the tests
+before freezing:
+```json
+"allowed_test_edits": ["tests/test_money.py::test_cents"]
+```
+Patterns use shell-style wildcards. The list is frozen with the contract, and widening it later counts as weakening.
+Adding assertions to an existing test never needs permission.
+
 ## Claims (cross-examined, never trusted)
 - `files_modified`: compared with the real diff from the baseline. A claimed file whose content did not change →
   `AUD-FALSE-CLAIM-FILES` (blocking). Changes that were not declared → warning.

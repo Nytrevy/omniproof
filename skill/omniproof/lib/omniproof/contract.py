@@ -33,6 +33,9 @@ def validate(contract: dict, verifier_names: set[str], check_types: dict[str, se
         warnings.append(f"schema should be '{SCHEMA}'")
     if not str(contract.get("task", "")).strip():
         errors.append("'task' (the original request) is required")
+    ate = contract.get("allowed_test_edits")
+    if ate is not None and (not isinstance(ate, list) or not all(isinstance(x, str) and x.strip() for x in ate)):
+        errors.append("'allowed_test_edits' must be a list of test ids or patterns like 'tests/test_x.py::test_y'")
     reqs = contract.get("requirements")
     if not isinstance(reqs, list) or not reqs:
         errors.append("'requirements' must be a non-empty list")
@@ -116,4 +119,7 @@ def weakening(old: dict, new: dict) -> list[str]:
         new_checks = {canonical(c) for c in n.get("checks", [])}
         if old_checks - new_checks:
             out.append(f"{rid}: {len(old_checks - new_checks)} check(s) removed or altered")
+    added = sorted(set(new.get("allowed_test_edits") or []) - set(old.get("allowed_test_edits") or []))
+    if added:
+        out.append(f"allowed_test_edits extended with {added}")
     return out

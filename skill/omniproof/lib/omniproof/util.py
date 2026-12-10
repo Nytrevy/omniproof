@@ -49,7 +49,7 @@ def write_json(path: Path, obj) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(obj, fh, indent=2, ensure_ascii=False, sort_keys=False, default=str)
             fh.write("\n")
         os.replace(tmp, path)
@@ -146,3 +146,9 @@ def decimals_of(raw) -> int:
 
 def tail(text: str, n: int = 2000) -> str:
     return text if len(text) <= n else "…" + text[-n:]
+
+
+def write_text(path, text: str) -> None:
+    """Write UTF-8 text with LF line endings on every OS (Python 3.9 compatible)."""
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
 import shutil
 import tempfile
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from .. import junit, mutation
 from ..security import is_trivial_command
-from ..util import read_text, tail
+from ..util import read_text, sha256_file, tail
 from .base import ERROR, FAIL, PASS, UNVERIFIABLE, ArgError, CheckResult, Verifier, need
 
 
@@ -17,6 +18,38 @@ def _as_list(v):
     if v is None:
         return []
     return v if isinstance(v, list) else [v]
+
+
+_EXAMPLES_HARNESS = r"""
+import importlib.util, json, math, sys
+mod_path, func_name, cases_path = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.path.insert(0, str(__import__("pathlib").Path(mod_path).resolve().parent))
+spec = importlib.util.spec_from_file_location("_omniproof_target", mod_path)
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+fn = m
+for part in func_name.split("."):
+    fn = getattr(fn, part)
+cases = json.load(open(cases_path, encoding="utf-8"))
+out = []
+for c in cases:
+    try:
+        got = fn(*c.get("args", []), **c.get("kwargs", {}))
+        out.append({"ok": True, "value": json.loads(json.dumps(got, default=repr))})
+    except BaseException as e:
+        out.append({"ok": False, "exc": type(e).__name__, "msg": str(e)[:200]})
+print("@@OMNIPROOF@@" + json.dumps(out))
+"""
+
+
+def _same(got, want, tol):
+    if isinstance(got, (int, float)) and isinstance(want, (int, float)) and not isinstance(got, bool) and not isinstance(want, bool):
+        return abs(got - want) <= tol
+    if isinstance(got, list) and isinstance(want, list):
+        return len(got) == len(want) and all(_same(a, b, tol) for a, b in zip(got, want))
+    if isinstance(got, dict) and isinstance(want, dict):
+        return got.keys() == want.keys() and all(_same(got[k], want[k], tol) for k in got)
+    return got == want
 
 
 class CodeVerifier(Verifier):
@@ -82,6 +115,49 @@ class CodeVerifier(Verifier):
         if problems:
             return CheckResult(FAIL, "; ".join(problems), data)
         return CheckResult(PASS, f"{executed} tests executed, all passed", data)
+
+    def check_examples(self, args, ctx):
+        """Call a Python function with acceptance examples fixed in the contract (independent of the agent's tests). args: path, function, cases=[{args, kwargs, expect | raises}], tolerance=0"""
+        path, func, cases = need(args, "path", "function", "cases")
+        if not isinstance(cases, list) or not cases:
+            raise ArgError("'cases' must be a non-empty list")
+        for c in cases:
+            if not isinstance(c, dict) or ("expect" not in c and "raises" not in c):
+                raise ArgError("each case needs 'expect' or 'raises'")
+        target = ctx.path(path)
+        if not target.is_file():
+            return CheckResult(FAIL, f"{path} does not exist")
+        tol = float(args.get("tolerance", 0))
+        tmp = Path(tempfile.mkdtemp(prefix="omniproof-ex-"))
+        try:
+            ctx.runner.allow_root(tmp)
+            (tmp / "harness.py").write_text(_EXAMPLES_HARNESS, encoding="utf-8")
+            (tmp / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
+            r = ctx.runner.run(["python", "-I", str(tmp / "harness.py"), str(target), str(func), str(tmp / "cases.json")],
+                               cwd=ctx.root, timeout=args.get("timeout"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        files = {ctx.rel(target): sha256_file(target)}
+        data = {"argv": r.argv[:2] + ["<harness>", ctx.rel(target), str(func)], "exit_code": r.exit_code,
+                "stderr_tail": tail(r.stderr, 800)}
+        marker = [ln for ln in r.stdout.splitlines() if ln.startswith("@@OMNIPROOF@@")]
+        if r.timed_out or not marker:
+            return CheckResult(ERROR, f"could not call {func} from {path} (exit {r.exit_code}): {tail(r.stderr, 200)}", data, files)
+        results = json.loads(marker[-1][len("@@OMNIPROOF@@"):])
+        bad = []
+        for i, (c, res) in enumerate(zip(cases, results)):
+            call = f"{func}(*{c.get('args', [])!r})"
+            if "raises" in c:
+                if res["ok"] or res["exc"] != c["raises"]:
+                    bad.append(f"{call}: expected {c['raises']}, got " + (repr(res["value"]) if res["ok"] else res["exc"]))
+            elif not res["ok"]:
+                bad.append(f"{call}: raised {res['exc']}: {res['msg'][:80]}")
+            elif not _same(res["value"], c["expect"], tol):
+                bad.append(f"{call}: expected {c['expect']!r}, got {res['value']!r}")
+        data.update(examples=len(cases), failures=bad[:20])
+        if bad:
+            return CheckResult(FAIL, f"{len(bad)}/{len(cases)} acceptance example(s) failed: " + "; ".join(bad[:3]), data, files)
+        return CheckResult(PASS, f"all {len(cases)} acceptance example(s) of {func} hold", data, files)
 
     def check_file_exists(self, args, ctx):
         """File exists and is not empty. args: path, min_bytes=1"""

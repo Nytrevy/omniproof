@@ -11,9 +11,10 @@ vacuous or weak tests), but it cannot invent requirements the user never stated.
 ## Verification gaps
 | Area | Limitation |
 |---|---|
-| Weak but non-empty tests | Mutation testing blocks only below 50% killed. Between 50% and 80% it warns. Missed bugs in the benchmark come from here. |
+| Weak but non-empty tests | Mutation testing blocks only below 50% killed. Between 50% and 80% it warns. A bug in a branch the tests never reach is caught only when the spec names an exception for it (`AUD-UNTESTED-ERROR-PATH`) or the contract has `code.examples`. Both bugs the 0.2 benchmark still misses come from here. |
+| Error-path rule | Matches the exception **name**: a test that merely mentions `ValueError` without asserting it still passes the rule. Specs that describe errors without naming them ("fails on bad input") are not covered. |
 | Mutation operators | Comparison, arithmetic, boolean, `not`, `return`, and integer/boolean constants inside functions. Removed calls (`.lower()`), slices and string edits are not mutated. Python only. |
-| Edited existing tests | `REG-MODIFIED-TESTS` is a warning: edits can be legitimate. A regression hidden by rewriting an assertion is not blocked. |
+| Edited existing tests | Blocked when a pre-existing test loses or changes an assertion (`REG-REWRITTEN-ASSERTIONS`), unless the frozen contract lists it in `allowed_test_edits`. Edits that keep every assertion but change the setup (e.g. the input data) are only `info`. Python test files only. |
 | Research | Offline by design. Remote URLs are never fetched, so they are `unverifiable`. Only local copies ground claims. Paraphrases are checked through numbers, quotes and keywords, not meaning. Ambiguous separators such as "1,150" are parsed the same way on both sides. Consistent, but "1,150" vs "1.15" cannot be told apart. |
 | Content / creativity | Tone, persuasiveness and style have no objective verifier. Declare them `none`; they stay UNVERIFIED. |
 | Automation side effects | Only local outputs and exit codes are observed. Effects on external systems (emails sent, APIs called) are not. |
@@ -38,10 +39,11 @@ vacuous or weak tests), but it cannot invent requirements the user never stated.
   `audit.mutation_max_mutants`, or set `mutation_probe: off` and add explicit `code.mutation` checks.
 - Hashing walks the whole project except `workspace.ignore`. Add large data folders to that list.
 - The run budget (`max_verify_runs`, default 8) counts runs in the ledger. Raise it in the config when needed.
-- The benchmark is small (50 cases), uses simulated agent outputs and shares its author with the code. See `docs/BENCHMARK.md`.
+- The benchmark is small (66 cases), uses simulated agent outputs and shares its author with the code. See `docs/BENCHMARK.md`.
 
 ## Next steps
 1. Mutation operators for call removal, slice bounds and string constants. This targets the main blind spot.
+   Also: have the Requirement Intelligence module propose `code.examples` drafts from examples written in the request.
 2. A JUnit-based regression parser for jest, go test and cargo.
 3. Optional network-enabled research verifier (opt-in), with domain allowlists.
 4. An LLM-judge plugin for subjective requirements, clearly labelled `inferred`, never `observed`.

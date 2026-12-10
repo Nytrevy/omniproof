@@ -6,6 +6,7 @@ command is configured). Comparison flags broken/removed tests, removed public sy
 from __future__ import annotations
 
 import ast
+import fnmatch
 import os
 import shutil
 import tempfile
@@ -82,6 +83,48 @@ def test_bodies(root: Path, hashes: dict) -> dict:
     return out
 
 
+def _is_assertion(node) -> bool:
+    """An expectation the test enforces: assert, pytest.raises/warns/approx, self.assert*, assert_* helpers."""
+    if isinstance(node, ast.Assert):
+        return True
+    if isinstance(node, ast.Call):
+        f = node.func
+        name = f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else ""
+        return name in ("raises", "warns", "fail") or name.startswith("assert")
+    return False
+
+
+def test_assertions(root: Path, hashes: dict) -> dict:
+    """Per test function, the multiset of its assertions (AST text, positions removed).
+
+    An existing test that keeps all of its assertions and only adds new ones got stronger; one that lost or
+    changed an assertion had its expectations rewritten, which is how regressions are hidden."""
+    out = {}
+    for rel in hashes:
+        name = Path(rel).name
+        if not rel.endswith(".py") or not (name.startswith("test_") or name.endswith("_test.py")):
+            continue
+        try:
+            tree = ast.parse(read_text(Path(root) / rel))
+        except (SyntaxError, ValueError, OSError):
+            continue
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test"):
+                out[f"{rel}::{n.name}"] = sorted(ast.dump(a, include_attributes=False) for a in ast.walk(n) if _is_assertion(a))
+    return out
+
+
+def _lost(before: list, after: list) -> int:
+    rest = list(after)
+    lost = 0
+    for a in before:
+        if a in rest:
+            rest.remove(a)
+        else:
+            lost += 1
+    return lost
+
+
 def run_tests(root: Path, config: dict, runner) -> dict | None:
     cmd = config.get("regression", {}).get("command")
     if not cmd:
@@ -112,11 +155,11 @@ def snapshot(root: Path, config: dict, runner, with_tests: bool = True) -> dict:
         if rel.endswith(".py") and p.stat().st_size <= 300_000:
             sources[rel] = read_text(p)
     return {"files": hashes, "fingerprint": fingerprint(hashes), "api": python_api(root, hashes),
-            "test_bodies": test_bodies(root, hashes), "sources": sources,
+            "test_bodies": test_bodies(root, hashes), "test_assertions": test_assertions(root, hashes), "sources": sources,
             "tests": run_tests(root, config, runner) if with_tests else None}
 
 
-def compare(base: dict, cur: dict, config: dict) -> dict:
+def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None) -> dict:
     bf, cf = base.get("files", {}), cur.get("files", {})
     changed = sorted(k for k in cf if k in bf and bf[k] != cf[k])
     added = sorted(k for k in cf if k not in bf)
@@ -147,9 +190,28 @@ def compare(base: dict, cur: dict, config: dict) -> dict:
                          "message": f"regression command passed before, now exits {ct.get('exit_code')}"})
     bb, cb = base.get("test_bodies") or {}, cur.get("test_bodies") or {}
     edited = sorted(k for k in bb if k in cb and bb[k] != cb[k])
-    if edited:
-        findings.append({"severity": "warning", "rule": "REG-MODIFIED-TESTS",
-                         "message": f"{len(edited)} pre-existing test(s) were edited (were expectations loosened?): {edited[:10]}"})
+    ba, ca = base.get("test_assertions"), cur.get("test_assertions") or {}
+    allowed = [str(p) for p in (allowed_test_edits or [])]
+    rewritten, authorized, other = [], [], []
+    for k in edited:
+        if ba is None or k not in ba:  # baseline from an older version: no assertion data
+            other.append(k)
+        elif _lost(ba[k], ca.get(k, [])):
+            (authorized if any(fnmatch.fnmatchcase(k, p) for p in allowed) else rewritten).append(k)
+        else:
+            other.append(k)
+    if rewritten:
+        findings.append({"severity": "blocking", "rule": "REG-REWRITTEN-ASSERTIONS",
+                         "message": f"{len(rewritten)} pre-existing test(s) lost or changed assertions — expectations were "
+                                    f"rewritten, which can hide a regression. If the behaviour change was requested, list the "
+                                    f"tests in the contract's allowed_test_edits before freezing: {rewritten[:10]}"})
+    if authorized:
+        findings.append({"severity": "warning", "rule": "REG-AUTHORIZED-TEST-EDITS",
+                         "message": f"assertions changed in tests the frozen contract allows to change: {authorized[:10]}"})
+    if other:
+        findings.append({"severity": "info" if ba is not None else "warning", "rule": "REG-MODIFIED-TESTS",
+                         "message": f"{len(other)} pre-existing test(s) edited, all previous assertions kept: {other[:10]}"
+                         if ba is not None else f"{len(other)} pre-existing test(s) were edited (were expectations loosened?): {other[:10]}"})
     removed_api = {}
     for mod, names in base.get("api", {}).items():
         now = cur.get("api", {}).get(mod)

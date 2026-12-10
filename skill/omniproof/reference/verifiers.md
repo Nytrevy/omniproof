@@ -11,6 +11,7 @@ Contents: code · calc · research · document · skill · security · none · p
 |---|---|---|
 | `pytest` | `args` (list), `min_tests`=1, `allow_skipped`=false, `cwd` | tests **executed** and passed (JUnit parsed; 0 tests or skipped tests = fail) |
 | `command` | `cmd` (list), `expect_exit`=0, `stdout_contains`, `stdout_not_contains`, `stdout_regex`, `cwd`, `timeout` | a command behaves as expected (e.g. CLI output) |
+| `examples` | `path`, `function`, `cases` = [{`args`, `kwargs`, `expect` or `raises`}], `tolerance`=0 | the function meets acceptance examples fixed in the contract, **independent of the agent's tests** |
 | `mutation` | `source`, `cmd`, `max_mutants`=6, `min_kill_ratio`=0.5 | the tests catch faults injected into `source` |
 | `file_exists` | `path`, `min_bytes`=1 | *structural only* |
 | `file_contains` | `path`, `text` or `regex`, `absent`=false | *structural only* |
@@ -20,6 +21,8 @@ Contents: code · calc · research · document · skill · security · none · p
 ```json
 {"verifier": "code", "type": "pytest", "args": {"args": ["tests/test_slug.py"], "min_tests": 3}}
 {"verifier": "code", "type": "command", "args": {"cmd": ["python", "cli.py", "--json"], "stdout_regex": "^\\{"}}
+{"verifier": "code", "type": "examples", "args": {"path": "strs.py", "function": "is_palindrome",
+  "cases": [{"args": ["Aba"], "expect": true}, {"args": ["abc"], "expect": false}]}}
 ```
 
 ## calc (calculation, finance)

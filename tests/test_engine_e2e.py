@@ -187,3 +187,59 @@ def test_cli_end_to_end(tmp_path):
     assert run("check-report").returncode == 0
     assert json.loads(run("note", "claimed", "I think it works").stdout)["counts_as_proof"] is False
     assert "code" in json.loads(run("verifiers").stdout)
+
+
+def test_rewritten_assertion_blocks_added_assertion_does_not(project, tmp_path):
+    ws = start(project, [{"id": "R1", "text": "suite passes", "checks": [PYTEST]}])
+    # only adding an assertion to an existing test: stronger, must not block
+    write_files(tmp_path, {"tests/test_calc.py": STRONG_TESTS + "    assert is_adult(100) is True\n"})
+    rep = ws.run()
+    assert "REG-REWRITTEN-ASSERTIONS" not in rules(rep) and "REG-MODIFIED-TESTS" in rules(rep, "info")
+    assert rep["status"] == "VERIFIED"
+    # break add() and edit the expectation to match: must block
+    write_files(tmp_path, {"calc.py": ADD_PY.replace("a + b", "a + b + 1"),
+                           "tests/test_calc.py": STRONG_TESTS.replace("add(2, 3) == 5", "add(2, 3) == 6").replace("add(-1, 1) == 0", "add(-1, 1) == 1")})
+    rep = ws.run()
+    assert "REG-REWRITTEN-ASSERTIONS" in rules(rep, "blocking") and rep["status"] != "VERIFIED"
+
+
+def test_allowed_test_edits_frozen_in_contract(project, tmp_path):
+    c = contract([{"id": "R1", "text": "suite passes", "checks": [PYTEST]}])
+    c["allowed_test_edits"] = ["tests/test_calc.py::test_add"]
+    ws = project({"calc.py": ADD_PY, "tests/test_calc.py": STRONG_TESTS}, c, REG)
+    ws.baseline()
+    ws.freeze()
+    write_files(tmp_path, {"calc.py": ADD_PY.replace("a + b", "a + b + 1"),
+                           "tests/test_calc.py": STRONG_TESTS.replace("add(2, 3) == 5", "add(2, 3) == 6").replace("add(-1, 1) == 0", "add(-1, 1) == 1")})
+    rep = ws.run()
+    assert "REG-AUTHORIZED-TEST-EDITS" in rules(rep, "warning") and rep["status"] == "VERIFIED"
+    # widening the allowlist after the freeze counts as weakening the contract
+    c2 = json.loads(ws.contract_path.read_text())
+    c2["allowed_test_edits"].append("tests/*")
+    ws.contract_path.write_text(json.dumps(c2))
+    ws.freeze("more freedom")
+    assert "AUD-CONTRACT-WEAKENED" in rules(ws.run(), "blocking")
+
+
+def test_untested_error_path(project, tmp_path):
+    reqs = [{"id": "R1", "text": "div(a, b) divides; b == 0 raises ZeroDivisionError (tested)", "checks": [PYTEST]}]
+    files = {"calc.py": "def div(a, b):\n    return a / b\n",
+             "tests/test_calc.py": "from calc import div\n\ndef test_div():\n    assert div(6, 3) == 2\n    assert div(1, 4) == 0.25\n"}
+    ws = start(project, reqs, files=files, config={"audit": {"mutation_probe": "off"}})
+    rep = ws.run()
+    assert "AUD-UNTESTED-ERROR-PATH" in rules(rep, "blocking") and rep["status"] != "VERIFIED"
+    write_files(tmp_path, {"tests/test_calc.py": files["tests/test_calc.py"] +
+                           "\n\ndef test_zero():\n    import pytest\n    with pytest.raises(ZeroDivisionError):\n        div(1, 0)\n"})
+    rep = ws.run()
+    assert "AUD-UNTESTED-ERROR-PATH" not in rules(rep) and rep["status"] == "VERIFIED"
+
+
+def test_required_exceptions_parsing():
+    from omniproof.auditor import required_exceptions as r
+    assert r("n < 1 raises ValueError (tested)") == ["ValueError"]
+    assert r("must never raise ValueError or TypeError") == []
+    assert r("returns None instead of raising KeyError") == []
+    assert r("deve lançar KeyError se faltar") == ["KeyError"]
+    assert r("raise a ValueError, TypeError or errors.ParseError") == ["ValueError", "TypeError", "ParseError"]
+    assert r("ValueError is raised on bad input") == ["ValueError"]
+    assert r("raises an error") == []

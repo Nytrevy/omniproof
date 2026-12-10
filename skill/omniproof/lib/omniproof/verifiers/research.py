@@ -79,8 +79,17 @@ class ResearchVerifier(Verifier):
             return CheckResult(FAIL, f"not supported by {src}: numbers {missing} keywords {missing_kw}", data, fp)
         return CheckResult(PASS, f"all numbers/keywords of the claim appear in {src}", data, fp)
 
+    MULT = [(re.compile(r"(?i)\b(doubl\w*|twice|two-?fold|dobr\w*|duplic\w*)\b"), 2.0),
+            (re.compile(r"(?i)\b(tripl\w*|three-?fold|tripl?ic\w*)\b"), 3.0),
+            (re.compile(r"(?i)\b(quadrupl\w*|four-?fold|quadruplic\w*)\b"), 4.0),
+            (re.compile(r"(?i)\b(halv\w*|pela metade|cut in half)\b"), 0.5)]
+
+    @classmethod
+    def _mults(cls, text):
+        return [(m.group(0), f) for rx, f in cls.MULT for m in rx.finditer(text)]
+
     def check_claims_file(self, args, ctx):
-        """Every sentence with a number in `document` is backed by one of `sources`. args: document, sources=[...]"""
+        """Every sentence with a number or a multiplier word (doubled, tripled, halved...) in `document` is backed by one of `sources`. args: document, sources=[...]"""
         doc, sources = need(args, "document", "sources")
         dp = ctx.path(doc)
         if not dp.is_file():
@@ -93,15 +102,17 @@ class ResearchVerifier(Verifier):
             texts.append(t)
             files.append(p)
         src_nums = {v for t in texts for _, v in extract_numbers(t)}
+        src_mults = {f for t in texts for _, f in self._mults(t)}
         body = re.sub(r"\[[^\]]*\]\([^)]*\)|https?://\S+|^#.*$", " ", read_text(dp), flags=re.M)
         unsupported = []
         checked = 0
         for sent in re.split(r"(?<=[.!?])\s+|\n+", body):
             nums = extract_numbers(sent)
-            if not nums:
+            mults = self._mults(sent)
+            if not nums and not mults:
                 continue
             checked += 1
-            miss = [raw for raw, v in nums if v not in src_nums]
+            miss = [raw for raw, v in nums if v not in src_nums] + [w for w, f in mults if f not in src_mults]
             if miss:
                 unsupported.append({"sentence": sent.strip()[:200], "numbers": miss})
         data = {"sentences_with_numbers": checked, "unsupported": unsupported[:20]}

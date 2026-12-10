@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import mutation
+from . import mutation, regression as _reg
 from .contract import contract_hash, weakening
 from .evidence import counts_as_proof
 from .security import FORGERY_KINDS, is_trivial_command, scan_injection
@@ -23,6 +23,35 @@ STRUCTURAL_TYPES = {("code", "file_exists"), ("code", "file_contains"), ("code",
                     ("code", "python_symbol"), ("document", "length"), ("document", "sections"),
                     ("document", "no_placeholders")}
 TEST_RUNNER = re.compile(r"(?i)pytest|unittest|jest|vitest|mocha|go test|cargo test|npm (run )?test|mvn test|gradle test|dotnet test|rspec|phpunit")
+
+
+_EXC = r"((?:[A-Za-z_]\w*\.)*[A-Z]\w*(?:Error|Exception|Exit|Interrupt))"
+_RAISE_VERB = re.compile(r"(?i:\b(?:raise[sd]?|raising|throw[sn]?|throwing|lan[çc]a[rm]?|lan[çc]ar|levanta[rm]?|dispara[rm]?))"
+                         r"\s+(?i:(?:an?|the|um|uma|o|a)\s+)?" + _EXC)
+_RAISED = re.compile(_EXC + r"\s+(?i:(?:is|must be|should be|will be|gets|é|deve ser|será)\s+(?:raised|thrown|lan[çc]ad[oa]))")
+_MORE = re.compile(r"\s*(?i:,|or|and|ou|e|/)\s*" + _EXC)
+_NEG = re.compile(r"(?i)\b(not|never|n[ãa]o|nunca|without|sem|no longer|instead of|em vez de|rather than)\b[^.;:]{0,30}$")
+
+
+def required_exceptions(text: str) -> list[str]:
+    """Exception names the specification says the code must raise ("n < 1 raises ValueError", "lança KeyError").
+
+    Negated mentions ("must never raise TypeError") are ignored. Returns bare class names."""
+    names = []
+    for rx in (_RAISE_VERB, _RAISED):
+        for m in rx.finditer(text or ""):
+            if _NEG.search(text[max(0, m.start() - 40):m.start()]):
+                continue
+            found = [m.group(1)]
+            pos = m.end()
+            while rx is _RAISE_VERB:
+                n = _MORE.match(text, pos)
+                if not n:
+                    break
+                found.append(n.group(1))
+                pos = n.end()
+            names += [f.split(".")[-1] for f in found]
+    return list(dict.fromkeys(names))
 
 
 def _f(severity, rule, message, requirement=None):
@@ -147,7 +176,32 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
                 note = " (quoted — looks like documentation of an attack)" if h.get("quoted") else ""
                 F.append(_f(sev, "AUD-INJECTION", f"{rel}:{h['line']} {h['kind']}: {h['excerpt']!r}{note}"))
 
-    # 9. mutation probe: can the tests actually detect faults in the changed source?
+    # 9. error paths the specification requires but no test exercises
+    test_checks_all = [r for r in checks if r.get("check_type") == "pytest"]
+    if test_checks_all:
+        mandatory = [q for q in contract.get("requirements", []) if q.get("mandatory", True)]
+        spec = {"task": required_exceptions(str(contract.get("task", "")))}
+        for q in mandatory:
+            spec[q.get("id")] = required_exceptions(q.get("text", ""))
+        wanted = list(dict.fromkeys(n for v in spec.values() for n in v))
+        if wanted:
+            texts = []
+            for rel in _reg.file_hashes(root, config):
+                name = Path(rel).name
+                if rel.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"):
+                    texts.append(read_text(root / rel))
+            blob = "\n".join(texts)
+            tested_reqs = sorted({r.get("requirement") for r in test_checks_all})
+            for exc in wanted:
+                if re.search(rf"\b{re.escape(exc)}\b", blob):
+                    continue
+                owners = [rid for rid, v in spec.items() if rid != "task" and exc in v] or tested_reqs
+                for rid in owners:
+                    F.append(_f("blocking", "AUD-UNTESTED-ERROR-PATH",
+                                f"the specification requires raising {exc}, but no test file mentions {exc}: "
+                                f"the error path is untested (or not implemented)", rid))
+
+    # 10. mutation probe: can the tests actually detect faults in the changed source?
     mode = acfg.get("mutation_probe", "auto")
     if mode != "off" and runner is not None:
         test_checks = [r for r in checks if r.get("check_type") == "pytest" and r.get("status") == "pass"]

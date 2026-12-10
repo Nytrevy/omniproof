@@ -84,25 +84,29 @@ Every finding rule is explained in [skill/omniproof/reference/report.md](skill/o
 
 ## Benchmark
 
-Fifty hand-labelled cases: bugs, ignored requirements, wrong numbers, false facts, fabricated citations, incomplete
+Sixty-six hand-labelled cases: bugs, ignored requirements, wrong numbers, false facts, fabricated citations, incomplete
 files, weak or skipped tests, hidden regressions, leaked secrets, injection, fake claims and weakened criteria.
 
 | Set | Condition | Detection | False positives |
 |---|---|---|---|
-| Main (28) | agent self-report | 0% | 0% |
+| Main (28, development) | agent self-report | 0% | 0% |
 | | run the test suite | 10% | 0% |
-| | **OMNIPROOF** | **90%** | **0%** |
-| **Blind holdout (12)** | run the test suite | 0% | 0% |
-| | **OMNIPROOF** | **71.4%** | **0%** |
+| | **OMNIPROOF 0.2** | **100%** | **0%** |
+| **Blind holdout 3 (16)** | run the test suite | 0% | 0% |
+| | OMNIPROOF 0.1 | 44.4% | 14.3% |
+| | **OMNIPROOF 0.2** | **77.8%** | **14.3%** |
 
-Cost: about 1.4 s per case (median), 0 LLM tokens in the engine. The full method, every intermediate run (including an
+The one false positive on holdout 3 is an error in the case itself (its contract asks for 2 tests, and the output has 1).
+The engine enforced the contract correctly, and the case was left unchanged.
+
+Cost: about 1.5 s per case (median), 0 LLM tokens in the engine. The full method, every intermediate run (including an
 overfitted threshold that a holdout exposed, with 80% false positives) and the threats to validity are in
 [docs/BENCHMARK.md](docs/BENCHMARK.md). Reproduce with `python benchmark/run_benchmark.py`.
 
 ## Limitations
 
-The main blind spot is a bug in code whose tests the agent wrote itself and that are weak but not empty.
-Mutation testing only warns between 50% and 80% killed. Research checks are offline (remote URLs are `unverifiable`).
+The main blind spot is a bug in a branch that weak, agent-written tests never reach, when the spec names no exception
+for it. Mutation testing only warns between 50% and 80% killed. Add `code.examples` acceptance examples to close that gap. Research checks are offline (remote URLs are `unverifiable`).
 Subjective quality has no verifier. The runner is a policy layer, not a sandbox, and the ledger is tamper-evident,
 not tamper-proof. Full list and next steps: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
@@ -112,3 +116,7 @@ Tests: `python -m pytest tests -q`. New verifiers: [docs/ADDING_VERIFIERS.md](do
 Rules: [CONTRIBUTING.md](CONTRIBUTING.md). Never edit a benchmark case to improve a number.
 
 The repository verifies itself: `dogfood/contract.json` is an OMNIPROOF contract for this repo, and CI runs it.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Security policy: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md).

@@ -202,3 +202,25 @@ def test_placeholder_case_and_percent_words(ctx, tmp_path):
     write_files(tmp_path, {"a.md": "A small todo list app.\n", "b.md": "TODO: finish\n"})
     assert doc.run("no_placeholders", {"path": "a.md"}, ctx).status == "pass"
     assert doc.run("no_placeholders", {"path": "b.md"}, ctx).status == "fail"
+
+
+
+def test_code_examples(ctx, tmp_path):
+    write_files(tmp_path, {"strs.py": "def is_pal(s):\n    t = [c for c in s if c.isalnum()]\n    return t == t[::-1]\n\n\n"
+                                     "def split(n):\n    if n < 1:\n        raise ValueError('n')\n    return [1] * n\n"})
+    cases = [{"args": ["arara"], "expect": True}, {"args": ["Aba"], "expect": True}]
+    r = code.run("examples", {"path": "strs.py", "function": "is_pal", "cases": cases}, ctx)
+    assert r.status == "fail" and "Aba" in r.summary and "strs.py" in r.files
+    ok = [{"args": [2], "expect": [1, 1]}, {"args": [0], "raises": "ValueError"}]
+    assert code.run("examples", {"path": "strs.py", "function": "split", "cases": ok}, ctx).status == "pass"
+    wrong_exc = [{"args": [0], "raises": "TypeError"}]
+    assert code.run("examples", {"path": "strs.py", "function": "split", "cases": wrong_exc}, ctx).status == "fail"
+    assert code.run("examples", {"path": "strs.py", "function": "nope", "cases": ok}, ctx).status == "error"
+
+
+def test_claims_file_multiplier_words(ctx, tmp_path):
+    write_files(tmp_path, {"src.txt": "Adoption doubled between 2022 and 2024.\n",
+                           "ok.md": "Adoption doubled from 2022 to 2024.\n", "bad.md": "Adoption tripled from 2022 to 2024.\n"})
+    assert res.run("claims_file", {"document": "ok.md", "sources": ["src.txt"]}, ctx).status == "pass"
+    r = res.run("claims_file", {"document": "bad.md", "sources": ["src.txt"]}, ctx)
+    assert r.status == "fail" and "tripled" in str(r.data["unsupported"])

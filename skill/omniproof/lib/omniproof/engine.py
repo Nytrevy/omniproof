@@ -12,6 +12,7 @@ from .security import PolicyError, SafeRunner, redact
 from .util import canonical, read_json, sha256_text, write_json
 from .verifiers import check_type_map, registry
 from .verifiers.base import ERROR, ArgError, VerifyContext
+from .util import write_text as _wt
 
 
 class ContractError(Exception):
@@ -57,7 +58,7 @@ class Workspace:
         write_json(self.dir / "analysis.json", a)
         gi = self.dir / ".gitignore"
         if not gi.exists():
-            gi.write_text("# OMNIPROOF working files; commit report.md if you want to keep the proof\n*\n!report.md\n", encoding="utf-8")
+            _wt(gi, "# OMNIPROOF working files; commit report.md if you want to keep the proof\n*\n!report.md\n")
         return a
 
     def validate(self) -> dict:
@@ -121,7 +122,7 @@ class Workspace:
         cmp, changed = None, []
         if base:
             cur = regression.snapshot(self.root, self.config, self.runner, with_tests=base.get("tests") is not None)
-            cmp = regression.compare(base, cur, self.config)
+            cmp = regression.compare(base, cur, self.config, contract.get("allowed_test_edits"))
             changed = cmp["changed"] + cmp["added"]
             L.append({"type": "regression", "kind": OBSERVED, "source": "regression", "run": run_id, "data": cmp})
         else:
@@ -144,7 +145,7 @@ class Workspace:
                   "data": {"duration_s": round(time.perf_counter() - t0, 3), "commands": self.runner.invocations}})
         rep = self.build_report(run_id)
         write_json(self.report_json, rep)
-        self.report_md.write_text(report.to_markdown(rep), encoding="utf-8")
+        _wt(self.report_md, report.to_markdown(rep))
         return rep
 
     def build_report(self, run_id: str) -> dict:

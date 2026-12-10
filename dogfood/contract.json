@@ -17,8 +17,12 @@
                 {"verifier": "document", "type": "links", "args": {"path": "README.md"}},
                 {"verifier": "document", "type": "links", "args": {"path": "docs/BENCHMARK.md"}}]},
     {"id": "R5", "text": "benchmark numbers quoted in the docs exist in the recorded results",
-     "checks": [{"verifier": "research", "type": "claim", "args": {"claim": "detection 71.4% on holdout 2 with 0 false positives in 5 correct cases",
-                 "source": "benchmark/results/holdout2/RESULTS.md", "keywords": ["holdout2"]}}]}
+     "checks": [{"verifier": "research", "type": "claim", "args": {"claim": "blind holdout 3: detection 77.8%, false positive rate 14.3%",
+                 "source": "benchmark/results/history/run5_holdout3_v0.2_blind/RESULTS.md", "keywords": ["holdout3"]}},
+                {"verifier": "research", "type": "claim", "args": {"claim": "holdout 2: detection 85.7%, accuracy 91.7%",
+                 "source": "benchmark/results/holdout2/RESULTS.md", "keywords": ["holdout2"]}},
+                {"verifier": "research", "type": "claim", "args": {"claim": "the old engine on the holdout3 set: detection 44.4%",
+                 "source": "benchmark/results/history/run4_holdout3_v0.1_engine/RESULTS.md", "keywords": ["holdout3"]}}]}
   ],
   "claims": {"tests_passed": true}
 }

@@ -1,8 +1,11 @@
 [project]
 name = "omniproof"
-version = "0.1.0"
+version = "0.2.0"
 description = "Evidence-based verification layer and Agent Skill for AI agents"
 requires-python = ">=3.9"
+license = { text = "MIT" }
+readme = "README.md"
+keywords = ["ai-agents", "verification", "claude", "agent-skills", "testing", "evidence"]
 dependencies = []            # stdlib only; PyYAML optional for YAML configs
 
 [project.optional-dependencies]

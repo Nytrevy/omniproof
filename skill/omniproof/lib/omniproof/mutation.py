@@ -9,6 +9,7 @@ import difflib
 import shutil
 import tempfile
 from pathlib import Path
+from .util import write_text as _wt
 
 CMP_SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq,
             ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In, ast.Is: ast.IsNot, ast.IsNot: ast.Is}
@@ -175,12 +176,12 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
         results = []
         for idx in chosen:
             mutated, applied = mutate(source, idx)
-            target.write_text(mutated, encoding="utf-8")
+            _wt(target, mutated)
             r = runner.run(cmd, cwd=ws, timeout=per_timeout, env_extra=env)
             killed = r.timed_out or r.exit_code != 0
             results.append({"mutation": applied[0] if applied else "?", "line": applied[1] if applied else 0,
                             "killed": killed})
-        target.write_text(source, encoding="utf-8")
+        _wt(target, source)
         killed = sum(1 for r in results if r["killed"])
         return {"status": "ok", "file": source_rel, "sites": len(all_sites), "scope": "changed lines" if lines is not None else "whole file",
                 "total": len(results),

@@ -32,6 +32,11 @@ Never turn a simple task into ceremony. Never skip it for a task that has files,
    (see `reference/verifiers.md` for all check types and arguments). Rules:
    - Behaviour ("implement", "fix", "calculate", "returns") is proven by **execution** (`code.pytest`,
      `code.command`, `calc.*`). It is never proven by `file_exists` or `file_contains`; the auditor blocks that.
+   - The agent's own tests can be weak. For key behaviour, add `code.examples`: inputs and expected outputs taken from
+     the request, fixed before you write the code. If the request says something "raises X", some test must exercise X.
+     Otherwise the auditor blocks with `AUD-UNTESTED-ERROR-PATH`.
+   - Changing what an existing test asserts is blocked. If the user asked for that behaviour change, list the tests in
+     `allowed_test_edits` before freezing.
    - Numbers are proven by an **independent formula** (`calc.expression`, `calc.compound_interest`, `calc.loan_payment`,
      `calc.csv_aggregate`) and compared with the value written in the output (`claim_file` + `claim_regex`).
    - Research claims are proven against **local copies** of the sources (`research.claims_file`, `research.quote`).
