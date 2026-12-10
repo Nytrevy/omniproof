@@ -95,7 +95,7 @@ class CodeVerifier(Verifier):
         return CheckResult(PASS, f"exit {r.exit_code} as expected", data)
 
     def check_pytest(self, args, ctx):
-        """Run pytest with JUnit capture; fail on failures/errors, too few tests or (by default) skipped tests. args: args=[], min_tests=1, allow_skipped=false, cwd"""
+        """Run pytest with JUnit capture; fail on failures/errors, too few tests or (by default) skipped tests. args: args=[], min_tests=1, allow_skipped=false, cwd, timeout"""
         pargs = [str(a) for a in _as_list(args.get("args")) if not isinstance(a, (dict, list))]
         if any(a.startswith("--junit") for a in pargs):
             raise ArgError("--junitxml is managed by the verifier; remove it from args")
@@ -112,6 +112,10 @@ class CodeVerifier(Verifier):
             if r.timed_out:
                 return CheckResult(FAIL, f"pytest timed out after {r.duration_s:.0f}s", data)
             if not xml.exists():
+                if "No module named pytest" in (r.stdout + r.stderr):
+                    return CheckResult(ERROR, "pytest is not installed for this Python; install it "
+                                              "(python -m pip install pytest) or use code.command", data)
+                data["stderr_tail"] = tail(r.stderr, 800)
                 return CheckResult(ERROR, f"pytest produced no JUnit report (exit {r.exit_code})", data)
             try:
                 parsed = junit.parse(xml)
@@ -137,7 +141,7 @@ class CodeVerifier(Verifier):
         return CheckResult(PASS, f"{executed} tests executed, all passed", data)
 
     def check_examples(self, args, ctx):
-        """Call a Python function with acceptance examples fixed in the contract (independent of the agent's tests). args: path, function, cases=[{args, kwargs, expect | raises}], tolerance=0"""
+        """Call a Python function with acceptance examples fixed in the contract (independent of the agent's tests). args: path, function, cases=[{args, kwargs, expect | raises}], tolerance=0, timeout"""
         path, func, cases = need(args, "path", "function", "cases")
         if not isinstance(cases, list) or not cases:
             raise ArgError("'cases' must be a non-empty list")
@@ -255,7 +259,7 @@ class CodeVerifier(Verifier):
                            {"structural": True}, ctx.fingerprint([p]))
 
     def check_mutation(self, args, ctx):
-        """Mutation testing: injected faults in `source` must be caught by `cmd`. args: source, cmd, max_mutants=6, min_kill_ratio=0.5"""
+        """Mutation testing: injected faults in `source` must be caught by `cmd`. args: source, cmd, max_mutants=6, min_kill_ratio=0.5, timeout"""
         source, cmd = need(args, "source", "cmd")
         if not ctx.path(source).is_file():
             return CheckResult(FAIL, f"{source} does not exist")

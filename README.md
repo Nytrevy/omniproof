@@ -119,7 +119,7 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 | Correct work rejected | 0 of 25 | **1 of 25** |
 | Accuracy | 40.9% | **95.5%** |
 | Defective among accepted work | 60.9% | **7.7%** |
-| Median time per case | 0.42 s | **1.57 s** |
+| Median time per case | 0.41 s | **1.45 s** |
 | LLM tokens spent by the engine | 0 | **0** |
 
 "Without" means the agent's word plus the project's test suite. With the agent's word alone, detection is 0%.

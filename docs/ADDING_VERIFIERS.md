@@ -33,7 +33,8 @@ Enable it in `.omniproof/config.json`:
 {"plugins": ["omniproof_plugins/http_routes.py"]}
 ```
 Then `omniproof verifiers` lists it, and contracts can use `{"verifier": "routes", "type": "declared", "args": {...}}`.
-A complete, tested example lives in `skill/omniproof/plugins/csv_schema.py`.
+A complete, tested example lives in `skill/omniproof/plugins/csv_schema.py`. Plugins shipped in that folder are
+enabled by name: `{"plugins": ["csv_schema"]}`.
 
 ## Rules every verifier must follow
 1. **Observe, don't trust.** Read files, run commands through `ctx.runner.run(...)`, and recompute values. Never read the agent's claims.

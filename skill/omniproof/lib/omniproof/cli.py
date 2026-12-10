@@ -76,6 +76,9 @@ def main(argv=None) -> int:
     ev.add_argument("--requirement")
     sub.add_parser("verifiers", help="list verifiers and check types")
     args = p.parse_args(argv)
+    if getattr(args, "request", None) is not None and not args.request.strip():
+        print("error: the request is empty", file=sys.stderr)
+        return 2
 
     if args.cmd == "analyze":
         _out(analyze(args.request), True)

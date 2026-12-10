@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.3
+Full check of the installed skill (run from outside the repository on finance, research and code tasks).
+- **`calc` crashed on results of 10^18 or more** (`InvalidOperation` while formatting). Differences and tolerances are
+  now shown with at most 10 decimals instead of 28.
+- **Shipped plugins could only be enabled by absolute path**, because relative paths were resolved in the project.
+  Now `{"plugins": ["csv_schema"]}` works. An unknown plugin name lists the shipped ones.
+- `analyze`, `triage` and `init` reject an empty request (they returned success).
+- `code.pytest` says clearly when pytest is not installed, instead of "no JUnit report".
+- CI: Python 3.9 now runs on Windows only. The macOS 3.9 job kept failing because GitHub had no macOS runner
+  available. Tag pushes no longer start a second full run, and a newer commit cancels the older run.
+- Documented arguments that existed in the code only: `timeout` (pytest, examples, mutation), `rel_tolerance` (calc),
+  the `csv` plugin's `schema` check, and `locale` / `ignore_code` in the built-in help.
+
 ## 0.3.2
 - README and `docs/BENCHMARK.md` rewritten: they compare **without OMNIPROOF vs with OMNIPROOF** for the current
   version only. Past runs stay archived in `benchmark/results/history/`.

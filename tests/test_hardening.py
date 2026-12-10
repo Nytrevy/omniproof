@@ -363,3 +363,27 @@ def test_shell_scripts_are_executable_in_git():
                          cwd=REPO, capture_output=True, text=True).stdout
     modes = {line.split()[-1]: line.split()[0] for line in out.splitlines()}
     assert modes and all(m == "100755" for m in modes.values()), modes
+
+
+def test_calc_handles_huge_values_and_short_decimals(ctx):
+    r = calc.run("expression", {"expr": "10**40", "claimed": "5"}, ctx)
+    assert r.status == "fail" and "E+40" in r.summary          # used to crash with InvalidOperation
+    assert calc.run("expression", {"expr": "10**30", "claimed": "1e30"}, ctx).status == "pass"
+    r = calc.run("expression", {"expr": "50000*0.0149/(1-(1+0.0149)**-48)", "claimed": "1399.99"}, ctx)
+    assert r.status == "fail" and len(r.data["difference"]) < 20
+
+
+def test_bundled_plugin_enabled_by_name(tmp_path):
+    from omniproof.verifiers import registry
+    assert "csv" in registry({"plugins": ["csv_schema"]}, tmp_path)
+    with pytest.raises(FileNotFoundError, match="csv_schema"):
+        registry({"plugins": ["nope"]}, tmp_path)
+    with pytest.raises(PolicyError):
+        registry({"plugins": ["../evil.py"]}, tmp_path)
+
+
+def test_empty_request_is_rejected(tmp_path, capsys):
+    from omniproof.cli import main
+    assert main(["--root", str(tmp_path), "triage", "   "]) == 2
+    assert main(["--root", str(tmp_path), "init", ""]) == 2
+    assert "empty" in capsys.readouterr().err

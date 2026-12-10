@@ -113,6 +113,14 @@ def safe_eval(expr: str, variables: dict | None = None) -> Decimal:
             raise ArgError(f"arithmetic error in expression: {e}") from None
 
 
+def _fmt(x: Decimal, places: int = 10) -> str:
+    """Readable Decimal: at most `places` decimals, any magnitude (quantize alone overflows the context above ~1e18)."""
+    try:
+        return str(x.quantize(Decimal(1).scaleb(-places)).normalize())
+    except DecimalException:
+        return f"{x:.{places}g}" if x.adjusted() < 28 else f"{x:.6E}"
+
+
 def _compare(computed: Decimal, claimed_raw, args, data) -> CheckResult:
     claimed = _d(claimed_raw, "claimed")
     if "tolerance" in args:
@@ -123,11 +131,10 @@ def _compare(computed: Decimal, claimed_raw, args, data) -> CheckResult:
         places = decimals_of(claimed_raw) + (2 if str(claimed_raw).strip().endswith("%") else 0)
         tol = Decimal(5) * Decimal(10) ** (-(places + 1))
     diff = abs(computed - claimed)
-    data.update(computed=str(computed.quantize(Decimal("1e-10")).normalize()), claimed=str(claimed),
-                difference=str(diff.normalize()), tolerance=str(tol))
+    data.update(computed=_fmt(computed), claimed=str(claimed), difference=_fmt(diff), tolerance=_fmt(tol))
     if diff <= tol:
-        return CheckResult(PASS, f"claimed {claimed_raw} matches recomputed {data['computed']} (±{tol})", data)
-    return CheckResult(FAIL, f"claimed {claimed_raw} but recomputed {data['computed']} (diff {data['difference']} > {tol})", data)
+        return CheckResult(PASS, f"claimed {claimed_raw} matches recomputed {data['computed']} (±{data['tolerance']})", data)
+    return CheckResult(FAIL, f"claimed {claimed_raw} but recomputed {data['computed']} (diff {data['difference']} > {data['tolerance']})", data)
 
 
 def _rate(v) -> Decimal:
@@ -208,7 +215,7 @@ class CalcVerifier(Verifier):
         return self._finish(pmt, args, ctx, {"formula": "P*i/(1-(1+i)^-n)", "periods": n})
 
     def check_csv_aggregate(self, args, ctx):
-        """Aggregate a CSV column (sum|mean|min|max|count) and compare. args: path, column, op, where={col: value}, delimiter, claimed|claim_file"""
+        """Aggregate a CSV column (sum|mean|min|max|count) and compare. args: path, column, op, where={col: value}, delimiter, locale, claimed|claim_file"""
         path, column, op = need(args, "path", "column", "op")
         p = ctx.path(path)
         if not p.is_file():

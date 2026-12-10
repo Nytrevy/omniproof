@@ -75,7 +75,7 @@ class DocumentVerifier(Verifier):
         return CheckResult(PASS, f"{n} words within bounds", {"words": n}, fp)
 
     def check_no_placeholders(self, args, ctx):
-        """No TODO/TBD/lorem ipsum/[insert…]/{{var}} or other unfinished markers. args: path (globs ok), extra=[regex]"""
+        """No TODO/TBD/lorem ipsum/[insert…]/{{var}} or other unfinished markers. args: path (globs ok), extra=[regex], ignore_code=false"""
         (path,) = need(args, "path")
         files = ctx.expand(path)
         if not files:

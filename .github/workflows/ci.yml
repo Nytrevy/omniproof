@@ -1,5 +1,11 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]   # tags reuse the commit's run instead of running everything again
+  pull_request:
+concurrency:           # a newer commit cancels the older run of the same branch
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -9,8 +15,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.9", "3.12"]
-        exclude:  # GitHub's current Ubuntu image no longer ships Python 3.9; 3.9 is covered on macOS and Windows
+        exclude:  # Python 3.9 runs on Windows only: Ubuntu no longer ships it, and macOS runners are often unavailable
           - os: ubuntu-latest
+            python: "3.9"
+          - os: macos-latest
             python: "3.9"
     runs-on: ${{ matrix.os }}
     steps:

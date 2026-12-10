@@ -9,10 +9,10 @@ Contents: code · calc · research · document · skill · security · none · p
 ## code (software, automation)
 | type | args | proves |
 |---|---|---|
-| `pytest` | `args` (list), `min_tests`=1, `allow_skipped`=false, `cwd` | tests **executed** and passed (JUnit parsed; 0 tests or skipped tests = fail) |
+| `pytest` | `args` (list), `min_tests`=1, `allow_skipped`=false, `cwd`, `timeout` | tests **executed** and passed (JUnit parsed; 0 tests or skipped tests = fail) |
 | `command` | `cmd` (list), `expect_exit`=0, `stdout_contains`, `stdout_not_contains`, `stdout_regex`, `cwd`, `timeout` | a command behaves as expected (e.g. CLI output) |
-| `examples` | `path`, `function`, `cases` = [{`args`, `kwargs`, `expect` or `raises`}], `tolerance`=0 | the function meets acceptance examples fixed in the contract, **independent of the agent's tests** |
-| `mutation` | `source`, `cmd`, `max_mutants`=6, `min_kill_ratio`=0.5 | the tests catch faults injected into `source` |
+| `examples` | `path`, `function`, `cases` = [{`args`, `kwargs`, `expect` or `raises`}], `tolerance`=0, `timeout` | the function meets acceptance examples fixed in the contract, **independent of the agent's tests** |
+| `mutation` | `source`, `cmd`, `max_mutants`=6, `min_kill_ratio`=0.5, `timeout` (per test run) | the tests catch faults injected into `source` |
 | `file_exists` | `path`, `min_bytes`=1 | *structural only* |
 | `file_contains` | `path`, `text` or `regex`, `absent`=false | *structural only* |
 | `python_syntax` | `paths` (globs) | files parse (*structural*) |
@@ -28,7 +28,8 @@ Contents: code · calc · research · document · skill · security · none · p
 ## calc (calculation, finance)
 Decimal arithmetic, never float. Rates are fractions (`0.015`) or strings with `%` (`"1.5%"`).
 The claim is either a literal `claimed` or extracted from the produced file with `claim_file` + `claim_regex`
-(exactly one capture group). If no `tolerance` is given, it comes from the precision of the claim
+(exactly one capture group). `tolerance` is absolute (`"0.05"`); `rel_tolerance` is relative to the computed value
+(`"0.001"` = 0.1%). If neither is given, the tolerance comes from the precision of the claim
 (`"1.234,56"` → ±0.005).
 
 | type | args |
@@ -84,5 +85,12 @@ The claim is either a literal `claimed` or extracted from the produced file with
 The requirement stays UNVERIFIED and is listed under limitations.
 
 ## Plugins
-See `docs/ADDING_VERIFIERS.md` in the repository. A plugin is a `.py` file that defines
-`VERIFIERS = [MyVerifier()]` and is listed under `plugins:` in the config.
+A plugin is a `.py` file that defines `VERIFIERS = [MyVerifier()]`. List it under `plugins` in
+`.omniproof/config.json`: a project file by its path (`"tools/my_plugin.py"`), or a plugin shipped in this skill's
+`plugins/` folder by its name. Plugins from anywhere else are refused. How to write one: `docs/ADDING_VERIFIERS.md`
+in the repository.
+
+### csv (shipped plugin: enable with `{"plugins": ["csv_schema"]}`)
+| type | args |
+|---|---|
+| `schema` | `path`, `columns` (required headers), `numeric` (columns that must parse as numbers), `min_rows`=1, `delimiter` (auto `,` or `;`) |
