@@ -236,13 +236,29 @@ class Workspace:
                 "data": _redact_data(data), "files": files}
 
     # ------------------------------------------------------------------ red first (TDD)
-    def red(self) -> dict:
+    def red(self, _pending: list | None = None) -> dict:
         """Run the frozen checks BEFORE the work. A check that already passes cannot show the work was done."""
         contract = C.load(self.contract_path)
         lock = self._read_lock()
         h = C.contract_hash(contract)
         if not lock or lock.get("current") != h:
             raise ContractError("freeze the contract first (`omniproof freeze`): red-first runs the frozen checks")
+        if _pending is None:
+            self._check_untouched()
+            _pending = self._red_results(contract)
+        out: dict[str, list] = {}
+        for req, cid, rec in _pending:
+            self.ledger.append({"type": "red", "kind": OBSERVED, "source": "red-first", "run": None,
+                                "contract_hash": h, "requirement": req["id"], "check_id": cid, **rec})
+            out.setdefault(req["id"], []).append({"check_id": cid, "status": rec["status"], "summary": rec["summary"][:160]})
+        already = [rid for rid, cs in out.items() if all(c["status"] == "pass" for c in cs)
+                   and not next(r for r in contract["requirements"] if r["id"] == rid).get("preserve")]
+        return {"requirements": out, "already_passing": already,
+                "note": ("these checks pass before any work, so they cannot show the work was done: make them stricter, "
+                         "or mark the requirement \"preserve\": true if it is about keeping existing behaviour, then "
+                         "re-freeze") if already else "every requirement's checks fail before the work: good"}
+
+    def _check_untouched(self):
         base = read_json(self.baseline_path)
         if base:
             now, before = regression.file_hashes(self.root, self.config), base.get("files") or {}
@@ -254,21 +270,32 @@ class Workspace:
                 raise ContractError("files changed since the baseline: the work has started, so a red run would prove "
                                     f"nothing ({', '.join(work[:5])}). Run it after `freeze` and before changing any "
                                     "file except tests")
+
+    def _red_results(self, contract) -> list:
         ctx = VerifyContext(self.root, self.runner, self.config)
-        out: dict[str, list] = {}
+        res = []
         for req, cid, chk in self._checks(contract):
             rec = self._execute(chk, ctx)
             rec.pop("verifier_name")
             rec.pop("files")
-            self.ledger.append({"type": "red", "kind": OBSERVED, "source": "red-first", "run": None,
-                                "contract_hash": h, "requirement": req["id"], "check_id": cid, **rec})
-            out.setdefault(req["id"], []).append({"check_id": cid, "status": rec["status"], "summary": rec["summary"][:160]})
-        already = [rid for rid, cs in out.items() if all(c["status"] == "pass" for c in cs)
-                   and not next(r for r in contract["requirements"] if r["id"] == rid).get("preserve")]
-        return {"requirements": out, "already_passing": already,
-                "note": ("these checks pass before any work, so they cannot show the work was done: make them stricter, "
-                         "or mark the requirement \"preserve\": true if it is about keeping existing behaviour, then "
-                         "re-freeze") if already else "every requirement's checks fail before the work: good"}
+            res.append((req, cid, rec))
+        return res
+
+    def start(self, accept_weak: str = "") -> dict:
+        """review + baseline + red + freeze in one call. The checks run BEFORE the freeze, so a check that cannot run
+        (bad arguments, refused command) is fixed for free instead of needing the user's approval to change later."""
+        rv = self.review()
+        if not rv["ok"] and not accept_weak:
+            return {"started": False, "review": rv, "broken": []}
+        b = self.baseline()
+        contract = C.load(self.contract_path)
+        pending = self._red_results(contract)
+        broken = [{"requirement": req["id"], "check_id": cid, "summary": rec["summary"][:200]} for req, cid, rec in pending
+                  if rec["status"] == ERROR and (rec["summary"].startswith(("bad arguments", "refused by security policy")))]
+        if broken:
+            return {"started": False, "review": rv, "baseline": b, "broken": broken}
+        fr = self.freeze("initial freeze", accept_weak)
+        return {"started": True, "review": rv, "baseline": b, "freeze": fr, "red": self.red(_pending=pending)}
 
     def _read_lock(self):
         """The lock file, or None. A corrupt lock is reported by the auditor, never a crash."""

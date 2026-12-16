@@ -17,10 +17,31 @@ def contract_hash(contract: dict) -> str:
     return sha256_text(canonical(body))
 
 
+def expand_check(chk):
+    """Short form {"code.pytest": {args}} -> {"verifier": "code", "type": "pytest", "args": {args}}.
+    Writing a contract costs the agent tokens; the long form stays valid and both hash the same."""
+    if not isinstance(chk, dict) or "verifier" in chk:
+        return chk
+    dotted = [k for k in chk if isinstance(k, str) and "." in k and not k.startswith("_")]
+    if len(dotted) != 1:
+        return chk
+    key = dotted[0]
+    verifier, _, ctype = key.partition(".")
+    args = chk[key]
+    out = {"verifier": verifier, "type": ctype, "args": args if isinstance(args, dict) else {}}
+    if not isinstance(args, dict):
+        out["args"] = {"_invalid_short_form": args}
+    out.update({k: v for k, v in chk.items() if k != key})
+    return out
+
+
 def load(path: Path) -> dict:
     data = read_json(path)
     if data is None:
         raise FileNotFoundError(f"contract not found: {path}")
+    for req in (data.get("requirements") or []) if isinstance(data, dict) else []:
+        if isinstance(req, dict) and isinstance(req.get("checks"), list):
+            req["checks"] = [expand_check(c) for c in req["checks"]]
     return data
 
 
@@ -79,6 +100,11 @@ def validate(contract: dict, verifier_names: set[str], check_types: dict[str, se
             cw = f"{rid}.checks[{j}]"
             if not isinstance(c, dict):
                 errors.append(f"{cw} must be an object")
+                continue
+            c = expand_check(c)  # validate may get a contract that was not read through load()
+            if "_invalid_short_form" in (c.get("args") or {}):
+                errors.append(f"{cw}: in the short form the value must be the args object, e.g. "
+                              f'{{"code.pytest": {{"args": ["tests"]}}}}')
                 continue
             v = c.get("verifier")
             if v == "none":

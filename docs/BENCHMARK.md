@@ -72,7 +72,7 @@ because editing cases to improve a number is forbidden.
 | Median time per case | 0.40 s | 1.8 s (baseline + verification) |
 | Subprocesses per case (median) | 1 or none | 2.5, up to 12 with mutation testing |
 | LLM tokens spent by the engine | 0 | 0 |
-| Text the agent reads or writes (estimate, chars/4) | — | SKILL.md ≈1,180 tokens once; a contract ≈190; the `run` output ≈85; the full report ≈400 |
+| Text the agent reads or writes (estimate, chars/4) | — | SKILL.md ≈1,000 tokens once; a contract ≈190; the `run` output ≈85; the full report ≈400 |
 
 The token figures are character-count estimates. They were not measured with a tokenizer or a live model.
 Report integrity (`check-report`) was valid in every case.

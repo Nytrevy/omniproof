@@ -21,6 +21,10 @@
 }
 ```
 
+A check can be written short: `{"code.pytest": {"args": ["tests"]}}` is the same as
+`{"verifier": "code", "type": "pytest", "args": {"args": ["tests"]}}`, and both hash the same. Other keys of the check
+(`"id"`, a note) stay as they are.
+
 ## Writing good requirements
 - One requirement = one verifiable fact. Split "X and Y" into R1/R2.
 - Replace vague terms with numbers: "fast" → "under 200 ms for 10k rows"; "complete" → list the sections.
@@ -39,13 +43,14 @@ it are reported as `AUD-OUT-OF-SCOPE`. Anything the agent discovers along the wa
 user, not part of this task.
 
 ## Red first (`preserve`)
-`omniproof red`, run after `freeze` and before changing any file, runs every check once. For new behaviour they
+`omniproof red` (also run by `omniproof start`), after `freeze` and before changing any file except tests, runs
+every check once. For new behaviour they
 should **fail**: a check that already passes cannot show the work was done (`AUD-NOT-RED-FIRST`). Requirements
 about keeping existing behaviour ("existing exports still work") pass before the work on purpose: mark them
 `"preserve": true`.
 
 ## Freeze rules
-- `omniproof review` (also run by `freeze`) checks the criteria themselves. A blocking finding (`Q-NO-CHECK`,
+- `omniproof start` = `review` + `baseline` + `freeze` + `red` in one call. `omniproof review` (also run by `freeze`) checks the criteria themselves. A blocking finding (`Q-NO-CHECK`,
   `Q-STRUCTURAL-ONLY`, `Q-TRIVIAL-CHECK`) stops the freeze; `--accept-weak "<reason>"` overrides it only when the user
   agreed, and the reason appears in the report's limitations.
 - `omniproof freeze` stores the hash and a copy of everything except `claims`, in `contract.lock.json` **and** in the

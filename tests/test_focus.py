@@ -375,3 +375,79 @@ def test_python_checks_read_utf8_and_lf_even_in_isolated_mode(ctx, tmp_path):
     r = CodeVerifier().run("command", {"cmd": ["python", "-I", "-c", code],
                                        "stdout_contains": ["Total líquido: R$ 1,00\nIgnorados: 1"]}, ctx)
     assert r.status == "pass", r.summary
+
+
+# ------------------------------------------------------------------ fewer tokens: short checks, one `start` call
+def test_short_form_checks_expand_and_hash_like_the_long_form(tmp_path):
+    from omniproof import contract as C
+    long = contract([{"id": "R1", "text": "t", "checks": [SUB]}])
+    short = contract([{"id": "R1", "text": "t", "checks": [{"code.examples": SUB["args"]}]}])
+    (tmp_path / "a.json").write_text(json.dumps(long), encoding="utf-8")
+    (tmp_path / "b.json").write_text(json.dumps(short), encoding="utf-8")
+    a, b = C.load(tmp_path / "a.json"), C.load(tmp_path / "b.json")
+    assert a == b and C.contract_hash(a) == C.contract_hash(b)
+    bad = contract([{"id": "R1", "text": "t", "checks": [{"code.pytest": "tests"}]}])
+    assert any("short form" in e for e in C.validate(bad, {"code"})["errors"])
+
+
+def test_start_does_review_baseline_freeze_and_red_in_one_call(project, capsys):
+    ws = project(FILES, contract([{"id": "R1", "text": "implement sub", "checks": [{"code.examples": SUB["args"]}]}]))
+    assert main(["--root", str(ws.root), "start"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("started: review ok") and "frozen" in out and "every new check fails before the work" in out
+    assert len(out.splitlines()) <= 3
+    write_files(ws.root, {"calc.py": ADD_PY + "\n\ndef sub(a, b):\n    return a - b\n"})
+    assert main(["--root", str(ws.root), "run"]) == 0
+    out = capsys.readouterr().out
+    assert "VERIFIED 1: R1" in out and "full report" not in out
+
+
+def test_start_refuses_a_weak_contract(project, capsys):
+    ws = project(FILES, contract([{"id": "R1", "text": "implement sub", "checks": [
+        {"code.file_exists": {"paths": ["calc.py"]}}]}]))
+    assert main(["--root", str(ws.root), "start"]) == 2
+    assert "not started" in capsys.readouterr().out and not ws.lock_path.exists()
+
+
+def test_start_refuses_a_check_that_cannot_run_before_freezing(project, capsys):
+    big = "+".join(["1"] * 450)  # over the expression size limit: the check can never run
+    ws = project(FILES, contract([{"id": "R1", "text": "total", "checks": [
+        {"calc.expression": {"expr": big, "claimed": 450}}]}]))
+    assert main(["--root", str(ws.root), "start"]) == 2
+    out = capsys.readouterr().out
+    assert "cannot run" in out and "nothing is frozen" in out and not ws.lock_path.exists()
+
+
+def test_claiming_a_test_written_before_start_is_not_a_false_claim(project):
+    ws = project(FILES, contract([{"id": "R1", "text": "implement sub", "checks": [SUB]}]))
+    write_files(ws.root, {"tests/test_sub.py": "from calc import sub\n\ndef test_sub():\n    assert sub(5, 3) == 2\n",
+                          "notes.txt": "n\n"})
+    ws.baseline()
+    ws.freeze()
+    write_files(ws.root, {"calc.py": ADD_PY + "\n\ndef sub(a, b):\n    return a - b\n"})
+    c = json.loads(ws.contract_path.read_text(encoding="utf-8"))
+    c["claims"] = {"files_modified": ["calc.py", "tests/test_sub.py"], "statements": []}
+    ws.contract_path.write_text(json.dumps(c), encoding="utf-8")
+    rep = ws.run()
+    assert "AUD-FALSE-CLAIM-FILES" not in rules(rep["audit_findings"])
+    c["claims"]["files_modified"].append("notes.txt")  # a non-test file that did not change is still caught
+    ws.contract_path.write_text(json.dumps(c), encoding="utf-8")
+    assert "AUD-FALSE-CLAIM-FILES" in rules(ws.run()["audit_findings"], "blocking")
+
+
+def test_init_reads_the_request_from_stdin(project, capsys, monkeypatch):
+    import io
+    ws = project(FILES, None)
+    monkeypatch.setattr("sys.stdin", io.StringIO("Em calc.py, crie sub(a, b):\n1. sub(5, 3) -> 2\n2. sub(0, 0) -> 0\n"))
+    assert main(["--root", str(ws.root), "init", "-"]) == 0
+    c = json.loads(ws.contract_path.read_text(encoding="utf-8"))
+    assert c["task"].startswith("Em calc.py") and len(c["requirements"]) >= 2
+
+
+def test_init_stdin_is_read_as_utf8_whatever_the_console_code_page(project, monkeypatch):
+    import io
+    ws = project(FILES, None)
+    text = "Em calc.py, crie sub(a, b) que devolve a diferença; mês e ação: sub(5, 3) -> 2\n"
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(text.encode("utf-8")), encoding="cp1252"))
+    assert main(["--root", str(ws.root), "init", "-"]) == 0
+    assert json.loads(ws.contract_path.read_text(encoding="utf-8"))["task"] == text.strip()

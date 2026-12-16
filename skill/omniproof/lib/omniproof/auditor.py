@@ -91,6 +91,12 @@ def _exceptions_exercised(root: Path, config: dict) -> set[str]:
     return found
 
 
+def _is_test_path(rel: str) -> bool:
+    p = "/" + str(rel).replace("\\", "/")
+    name = p.rsplit("/", 1)[-1]
+    return "/tests/" in p or "/test/" in p or name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"
+
+
 def _examples_killer(example_args: list[dict], runner, config):
     """A function that runs the contract's acceptance examples against a workspace copy; True = a fault was caught."""
     from .verifiers.base import VerifyContext
@@ -204,7 +210,9 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
     if regression is not None:
         actually = set(regression.get("changed", [])) | set(regression.get("added", [])) | set(regression.get("deleted", []))
         claimed = set(claims.get("files_modified", []) or [])
-        ghost = sorted(claimed - actually)
+        # tests written before `start` (TDD) are in the baseline, so they did not "change"; claiming them is honest
+        ghost = sorted(f for f in claimed - actually
+                       if not ((root / f).is_file() and _is_test_path(f)))
         if ghost:
             F.append(_f("blocking", "AUD-FALSE-CLAIM-FILES",
                         f"agent claims to have modified {ghost} but their content is identical to the baseline"))

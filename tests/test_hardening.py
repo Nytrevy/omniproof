@@ -394,4 +394,4 @@ def test_token_budget_of_what_the_agent_always_reads():
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     description = re.search(r"^description: (.*)$", text, re.M).group(1)
     assert len(description) <= 500, len(description)       # ~125 tokens
-    assert len(text) / 4 <= 1200, round(len(text) / 4)     # chars/4 estimate, same as the benchmark
+    assert len(text) / 4 <= 1050, round(len(text) / 4)     # chars/4 estimate, same as the benchmark

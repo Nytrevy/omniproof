@@ -50,7 +50,7 @@ It does not replace a good conversation about requirements. An interview skill (
 ## How it works
 
 ```
-request ─► init ─► contract.json ─► review ─► baseline + freeze ─► red ─► agent works ─► omniproof run
+request ─► init ─► contract.json ─► start (review, baseline, freeze, red) ─► agent works ─► omniproof run
                                                                           ├─ verifiers (observe)
                                                                           ├─ regression guardian
                                                                           ├─ adversarial auditor
@@ -97,12 +97,9 @@ or you can type `/omniproof`. The skill runs these steps; to run them by hand in
 
 ```bash
 OP="python $HOME/.claude/skills/omniproof/scripts/omniproof.py"   # or: OP=omniproof  (after pip install .)
-$OP triage "Calculate the loan installment"       # skip | light | full
 $OP init "Add truncate(text, n) to textutils.py"   # writes a draft .omniproof/contract.json
 # edit .omniproof/contract.json: real checks, the user's answers in "decisions", "scope"
-$OP review                                         # weak criteria? fix them now, not after the work
-$OP baseline && $OP freeze                         # BEFORE changing anything
-$OP red                                            # the checks should fail before the work
+$OP start                                          # review + baseline + freeze + red, BEFORE the work
 # ... do the work, fill "claims" in the contract ...
 $OP run                                            # verify, audit, report, NEXT: STOP | FIX | ESCALATE
 $OP check-report                                   # was the report forged or is it stale?
@@ -143,7 +140,7 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 | Defective among accepted work | 60.9% | **7.7%** |
 | Median time per case | 0.40 s | **1.8 s** |
 | LLM tokens spent by the engine | 0 | **0** |
-| Instructions the agent reads (`SKILL.md`, estimate) | — | **≈1,180 tokens**, once per task |
+| Instructions the agent reads (`SKILL.md`, estimate) | — | **≈1,000 tokens**, once per task |
 
 "Without" means the agent's word plus the project's test suite. With the agent's word alone, detection is 0%.
 
@@ -155,16 +152,18 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 
 ### With real agents
 
-11 tasks were given to fresh Haiku agents, with and without the skill, 15 runs each, and judged by hidden checks
-the agents never saw ([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md)). Two of the tasks have 12 rules each.
+Two hard tasks (stock orders with 12 rules; a payroll with progressive taxes, invalid rows and a pt-BR total) were
+given to fresh Haiku agents, 6 runs with and 6 without the skill, and judged by hidden checks the agents never saw
+([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md), which also has the earlier rounds: 39 runs with the skill in
+all, none of them a false VERIFIED).
 
 | | Without OMNIPROOF | **With OMNIPROOF** |
 |---|---|---|
-| Hidden checks passed | 15 of 15 | **15 of 15** |
+| Hidden checks passed | 6 of 6 | **6 of 6** |
+| Reported VERIFIED | — | **6 of 6** |
 | Reported VERIFIED while the hidden checks failed | — | **0** |
-| Correct work not verified | — | 2 of 15 (one engine bug, since fixed) |
-| Median tokens per run | 55,655 | **83,518** (+50%) |
-| Median time per run | 19 s | **111 s** |
+| Median tokens per run | 57,837 | **86,272** (+49%) |
+| Median time per run | 25 s | **132 s** |
 
 The agents made no mistake on these tasks even without the skill, so these runs measure the cost and show that no
 false VERIFIED was given; they do not show OMNIPROOF catching more errors. The fixed benchmark above is where the
@@ -176,8 +175,8 @@ Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md).
 ## Limitations
 
 - **A weak contract is the biggest risk.** OMNIPROOF proves what the contract asks for, nothing more.
-- **It costs the agent work.** With real agents: about +50% tokens and 6× the time per task (+76% on 12-rule
-  tasks), mostly writing the contract. Use it where being wrong is expensive.
+- **It costs the agent work.** With real agents on 12-rule tasks: about +49% tokens and 5× the time per task,
+  mostly writing the contract. Use it where being wrong is expensive.
 - **Weak tests the agent wrote** can still hide a bug in a branch they never reach. Mutation testing only warns
   between 50% and 80% killed; acceptance examples close that gap.
 - **Python-centric mutation testing.** Mutation testing and public-API tracking only work for Python. Per-test

@@ -52,11 +52,11 @@ def _txt_review(res: dict) -> str:
 
 
 def _txt_red(res: dict) -> str:
-    L = ["red: " + ("every check fails before the work (good)" if not res["already_passing"] else
+    L = ["red: " + ("every new check fails before the work (good)" if not res["already_passing"] else
                     f"ALREADY PASSING before the work: {', '.join(res['already_passing'])}. Make the checks stricter, "
                     "or mark the requirement \"preserve\": true, then re-freeze")]
-    for rid, cs in res["requirements"].items():
-        L.append(f"  {rid}: " + ", ".join(f"{c['check_id']} {c['status']}" for c in cs))
+    for rid in res["already_passing"]:  # the good case needs no detail
+        L.append(f"  {rid}: " + ", ".join(f"{c['check_id']} {c['status']}" for c in res["requirements"][rid]))
     return "\n".join(L)
 
 
@@ -71,8 +71,12 @@ def _short_report(rep: dict) -> str:
         left = f" · {na['runs_left']} run(s) left" if na.get("runs_left") is not None and na["action"] == "FIX" else ""
         lines.append(f"  NEXT: {na['action']} — {why}{left}")
     shown = {r["id"] for r in rep["requirements"] if r["status"] != "VERIFIED"}
+    ok = [r["id"] for r in rep["requirements"] if r["status"] == "VERIFIED"]
+    if ok:  # proven requirements need no detail in the short output; the report has it
+        lines.append(f"  VERIFIED {len(ok)}: {' '.join(ok)}")
     for r in rep["requirements"]:
-        lines.append(f"  {r['id']:<6} {'M' if r['mandatory'] else 'o'} {r['status']:<11} {str(r['reason'])[:110]}")
+        if r["status"] != "VERIFIED":
+            lines.append(f"  {r['id']:<6} {'M' if r['mandatory'] else 'o'} {r['status']:<11} {str(r['reason'])[:110]}")
     for f in rep["audit_findings"]:
         # "no proof" for a requirement already listed as FAILED/UNVERIFIED says nothing new
         if f["severity"] == "blocking" and not (f["rule"] == "AUD-NO-PROOF" and f.get("requirement") in shown):
@@ -80,7 +84,8 @@ def _short_report(rep: dict) -> str:
     warn = sum(1 for f in rep["audit_findings"] if f["severity"] == "warning")
     if warn:
         lines.append(f"  {warn} warning(s) — see .omniproof/report.md")
-    lines.append("  full report: .omniproof/report.md")
+    if rep["status"] != "VERIFIED":
+        lines.append("  full report: .omniproof/report.md")
     return "\n".join(lines)
 
 
@@ -116,6 +121,8 @@ def main(argv=None) -> int:
     f.add_argument("--reason", default="")
     f.add_argument("--accept-weak", default="", help="freeze despite blocking review findings; say what the user agreed to")
     sub.add_parser("red", parents=[common], help="run the frozen checks BEFORE the work: they should fail (red-first, like TDD)")
+    st = sub.add_parser("start", parents=[common], help="review + baseline + freeze + red in one step, before the work")
+    st.add_argument("--accept-weak", default="", help="freeze despite blocking review findings; say what the user agreed to")
     sub.add_parser("run", parents=[common], help="verify + regression + adversarial audit + report")
     sub.add_parser("report", parents=[common], help="print the last report")
     sub.add_parser("check-report", parents=[common], help="detect forged, edited or stale reports")
@@ -129,6 +136,14 @@ def main(argv=None) -> int:
     ev.add_argument("--requirement")
     sub.add_parser("verifiers", parents=[common], help="list verifiers and check types")
     args = p.parse_args(argv)
+    if getattr(args, "request", None) == "-":  # the request verbatim on stdin: no shell quoting, no paraphrase
+        raw = sys.stdin.buffer.read() if hasattr(sys.stdin, "buffer") else sys.stdin.read()
+        if isinstance(raw, bytes):  # the console code page (cp1252 on Windows) would garble accents: try UTF-8 first
+            try:
+                raw = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                raw = raw.decode(sys.stdin.encoding or "latin-1", errors="replace")
+        args.request = raw
     if getattr(args, "request", None) is not None and not args.request.strip():
         print("error: the request is empty", file=sys.stderr)
         return 2
@@ -180,6 +195,28 @@ def main(argv=None) -> int:
                         else f" · review: {n['warning']} warning(s)" if n["warning"] else " · review: ok")
                      + ("; see `omniproof review`" if rv else ""), False)
             return 0
+        if args.cmd == "start":
+            # one call instead of four: every extra call makes the agent re-send its whole context
+            res = ws.start(args.accept_weak)
+            if args.json:
+                _out(res, True)
+                return 0 if res["started"] and not res["red"]["already_passing"] else (1 if res["started"] else 2)
+            rv = res["review"]
+            if not res["started"]:
+                if res["broken"]:
+                    _out("\n".join(["not started: these checks cannot run, fix them in contract.json (nothing is frozen yet):"]
+                                    + [f"  {x['requirement']} {x['check_id']}: {x['summary']}" for x in res["broken"]]), False)
+                else:
+                    _out(_txt_review(rv) + "\nnot started: fix the contract, then `start` again", False)
+                return 2
+            b, red = res["baseline"], res["red"]
+            head = (f"started: review {'ok' if rv['ok'] else 'weak, accepted'}"
+                    + (f" ({rv['warnings']} warning(s))" if rv["warnings"] else "")
+                    + f" · baseline {b['files']} file(s), tests {b['tests'] or 'not configured'}"
+                    + f" · frozen {res['freeze']['hash'][:12]}")
+            warn = [x for x in _findings_txt(rv["findings"]) if x.startswith("  warn ")][:4]
+            _out("\n".join([head] + warn + [_txt_red(red)]), False)
+            return 0 if not red["already_passing"] else 1
         if args.cmd == "red":
             res = ws.red()
             _out(res if args.json else _txt_red(res), args.json)

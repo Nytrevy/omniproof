@@ -34,6 +34,23 @@ the new pre-work steps).
 - `AUD-NO-PROGRESS`: the same blocking findings as the previous run.
 - New contract field `scope.paths`; files changed outside it are reported (`AUD-OUT-OF-SCOPE`).
 
+### Fewer tokens for the agent
+Measured on live agents, most of the agent's cost is not `SKILL.md` but extra tool calls (each one re-sends the whole
+conversation) and contracts that had to be fixed after the freeze. So:
+- `SKILL.md` ≈1,000 tokens (was ≈2,400 at 0.4.0), with the short form of the common checks inline, so the agent does
+  not have to open `reference/verifiers.md`. The `description` loaded in every conversation is 438 characters
+  (was 686). A test fails if either grows past its budget.
+- `omniproof start` = review + baseline + red + freeze in **one** call (was four). It runs every check **before**
+  freezing: a check that cannot run (bad arguments, an expression over the size limit, a refused command) is reported
+  while it can still be fixed for free, instead of needing the user's approval after the freeze.
+- Short-form checks: `{"code.pytest": {"args": [...]}}` = `{"verifier": "code", "type": "pytest", "args": {...}}`,
+  same hash.
+- Shorter outputs: `run` lists the verified requirements on one line and details only the others; `red` details only
+  the checks that already pass. `--json` keeps the full data.
+- `init -` reads the request verbatim from stdin (no shell quoting, no paraphrase).
+- `plan.json` is needed only for risky steps.
+- Tests written before `start` (TDD) may be listed in `claims.files_modified`; they are no longer a false claim.
+
 ### Bug fixed: stale bytecode in `code.examples`
 - The examples harness ran Python with `-I`, which ignores `PYTHONDONTWRITEBYTECODE`. It wrote `.pyc` files into the
   user's project, and when a file was edited twice in the same second with the same size, the next check could run
