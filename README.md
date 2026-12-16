@@ -141,7 +141,7 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 | Correct work rejected | 0 of 25 | **1 of 25** |
 | Accuracy | 40.9% | **95.5%** |
 | Defective among accepted work | 60.9% | **7.7%** |
-| Median time per case | 0.40 s | **1.9 s** |
+| Median time per case | 0.40 s | **1.8 s** |
 | LLM tokens spent by the engine | 0 | **0** |
 | Instructions the agent reads (`SKILL.md`, estimate) | — | **≈1,180 tokens**, once per task |
 
@@ -155,18 +155,20 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 
 ### With real agents
 
-The same 9 tasks were given to fresh Haiku agents, with and without the skill, and judged by hidden checks the
-agents never saw ([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md)).
+11 tasks were given to fresh Haiku agents, with and without the skill, 15 runs each, and judged by hidden checks
+the agents never saw ([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md)). Two of the tasks have 12 rules each.
 
 | | Without OMNIPROOF | **With OMNIPROOF** |
 |---|---|---|
-| Hidden checks passed | 9 of 9 | **9 of 9** |
+| Hidden checks passed | 15 of 15 | **15 of 15** |
 | Reported VERIFIED while the hidden checks failed | — | **0** |
-| Median tokens per task | 54,267 | **78,261** (+44%) |
-| Median time per task | 14 s | **75 s** |
+| Correct work not verified | — | 2 of 15 (one engine bug, since fixed) |
+| Median tokens per run | 55,655 | **83,518** (+50%) |
+| Median time per run | 19 s | **111 s** |
 
-The agents made no mistake on these tasks even without the skill, so this run shows the cost and that no
-false VERIFIED was given, not that OMNIPROOF catches more errors. One run per cell.
+The agents made no mistake on these tasks even without the skill, so these runs measure the cost and show that no
+false VERIFIED was given; they do not show OMNIPROOF catching more errors. The fixed benchmark above is where the
+agent is wrong.
 
 Method, per-set results and threats to validity: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md). Reproduce with `python benchmark/run_benchmark.py`.
@@ -174,8 +176,8 @@ Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md).
 ## Limitations
 
 - **A weak contract is the biggest risk.** OMNIPROOF proves what the contract asks for, nothing more.
-- **It costs the agent work.** With real agents: about +44% tokens and 5× the time per task, mostly writing the
-  contract. Use it where being wrong is expensive.
+- **It costs the agent work.** With real agents: about +50% tokens and 6× the time per task (+76% on 12-rule
+  tasks), mostly writing the contract. Use it where being wrong is expensive.
 - **Weak tests the agent wrote** can still hide a bug in a branch they never reach. Mutation testing only warns
   between 50% and 80% killed; acceptance examples close that gap.
 - **Python-centric mutation testing.** Mutation testing and public-API tracking only work for Python. Per-test

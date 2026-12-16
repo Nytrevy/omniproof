@@ -57,7 +57,7 @@ the new pre-work steps).
   of an agent's tokens are spent outside the skill.
 
 ### Tested with real agents (`benchmark/live/`)
-Nine tasks, each given to two fresh Haiku agents (with and without the skill) and judged by hidden checks. All 18
+Round 1: nine tasks, each given to two fresh Haiku agents (with and without the skill) and judged by hidden checks. All 18
 results passed the hidden checks; OMNIPROOF never said VERIFIED for wrong work. Median cost with the skill:
 78,261 tokens and 75 s per task, against 54,267 and 14 s. The agents' reports led to these fixes:
 - **Acceptance examples count in mutation testing.** Faults that the contract's `code.examples` reject are killed,
@@ -75,8 +75,19 @@ results passed the hidden checks; OMNIPROOF never said VERIFIED for wrong work. 
 - `SKILL.md`: where the regression command goes, what to do when no user can be asked, and which `.omniproof/`
   files the agent may write.
 
+### Hard tasks with real agents (round 2)
+Two 12-rule tasks (stock orders, payroll), committed before any agent ran, three runs per side. All 12 runs passed
+the hidden checks; with the skill 5 were VERIFIED and 1 was a false alarm caused by an engine bug. Median per run:
+101,579 tokens and 167 s with the skill, 57,837 and 25 s without. Fixes:
+- **Numbered rules stay whole.** `init` cut "Regras: 1. … 2. …" into fragments and split tax tables at `;`. Each
+  list item, inline or on its own line, is now one requirement; list headings are dropped.
+- **`triage` and `init` agree.** `triage` now counts requirements too (it said `light` for a 12-rule request).
+- **UTF-8 on Windows.** Python checks run with `-X utf8` (isolated mode ignores `PYTHONIOENCODING`) and captured
+  output uses `\n`. A correct payroll failed its output check because of this.
+- **Tests first, then `red`.** Changing test files before `red` is allowed; any other change still refuses.
+
 ### Cost
-- Median time per benchmark case: 1.9 s, unchanged from 0.4.0; `freeze` now also reviews the contract.
+- Median time per benchmark case: 1.8 s (1.9 s in 0.4.0); `freeze` now also reviews the contract.
   `red` is not part of the benchmark flow and adds one run of the checks when used.
 
 ## 0.4.0

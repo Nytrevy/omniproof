@@ -340,3 +340,38 @@ def test_mutation_probe_runs_every_test_check_not_only_the_last(project):
     assert "AUD-MUTATION-OK" in rules(rep["audit_findings"], "info")
     assert "AUD-WEAK-TESTS" not in rules(rep["audit_findings"], "blocking"), \
         [f["message"] for f in rep["audit_findings"] if f["rule"].startswith("AUD-MUT") or f["rule"] == "AUD-WEAK-TESTS"]
+
+
+# ------------------------------------------------------------------ found by the hard live tasks (x1, x2)
+def test_red_allows_tests_written_first(project):
+    ws = project(FILES, contract([{"id": "R1", "text": "implement sub", "checks": [SUB]}]))
+    ws.baseline()
+    ws.freeze()
+    write_files(ws.root, {"tests/test_sub.py": "from calc import sub\n\ndef test_sub():\n    assert sub(5, 3) == 2\n"})
+    assert ws.red()["requirements"]["R1"][0]["status"] != "pass"
+
+
+def test_numbered_rules_are_one_requirement_each_even_on_one_line():
+    from omniproof.requirements import analyze
+    req = ("No x.py, crie f(). Regras: 1. Até 1.500,00 → 7,5%; de 1.500,01 a 2.800,00 → 9%. "
+           "2. Um SKU repetido tem as quantidades somadas. 3. Pedido vazio retorna {}.")
+    for text in (req, req.replace("Regras: ", "Regras:\n").replace(". 2.", ".\n2.").replace(". 3.", ".\n3.")):
+        texts = [r["text"] for r in analyze(text)["requirements"]]
+        assert len(texts) == 4, texts
+        assert texts[1].startswith("Até 1.500,00") and "2.800,00 → 9%" in texts[1]
+        assert texts[2].startswith("Um SKU repetido")  # no action verb, still a rule
+        assert not any(t.rstrip(":") == "Regras" for t in texts)
+
+
+def test_triage_counts_requirements_like_init(capsys):
+    main(["triage", "Em a.py, faça: 1. regra um aqui. 2. regra dois aqui. 3. regra tres aqui. 4. regra quatro aqui."])
+    assert json.loads(capsys.readouterr().out)["level"] == "full"
+
+
+def test_python_checks_read_utf8_and_lf_even_in_isolated_mode(ctx, tmp_path):
+    from omniproof.verifiers.code import CodeVerifier
+    write_files(tmp_path, {"r.md": "Total líquido: R$ 1,00\nIgnorados: 1\n"})
+    code = "import sys; sys.stdout.write(open('r.md', encoding='utf-8').read())"
+    r = CodeVerifier().run("command", {"cmd": ["python", "-I", "-c", code],
+                                       "stdout_contains": ["Total líquido: R$ 1,00\nIgnorados: 1"]}, ctx)
+    assert r.status == "pass", r.summary

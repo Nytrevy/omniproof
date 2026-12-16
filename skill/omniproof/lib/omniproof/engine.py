@@ -37,6 +37,13 @@ def _redact_data(obj):
     return obj
 
 
+def _is_test_file(rel: str) -> bool:
+    p = "/" + rel.replace("\\", "/")
+    name = p.rsplit("/", 1)[-1]
+    return ("/tests/" in p or "/test/" in p or name.startswith("test_") or name.endswith(("_test.py", ".test.js",
+            ".spec.js", ".test.ts", ".spec.ts", "_test.go")) or name == "conftest.py")
+
+
 class Workspace:
     def __init__(self, root, config_path: Path | None = None):
         self.root = Path(root).resolve()
@@ -237,9 +244,16 @@ class Workspace:
         if not lock or lock.get("current") != h:
             raise ContractError("freeze the contract first (`omniproof freeze`): red-first runs the frozen checks")
         base = read_json(self.baseline_path)
-        if base and regression.fingerprint(regression.file_hashes(self.root, self.config)) != base.get("fingerprint"):
-            raise ContractError("files changed since the baseline: the work has started, so a red run would prove "
-                                "nothing. Run it after `freeze` and before changing any file")
+        if base:
+            now, before = regression.file_hashes(self.root, self.config), base.get("files") or {}
+            changed = sorted(f for f in set(now) | set(before) if now.get(f) != before.get(f))
+            # new or edited TESTS are allowed: writing the tests first is the point of TDD. Any other change means
+            # the work has started, and a red run would prove nothing.
+            work = [f for f in changed if not _is_test_file(f)]
+            if work:
+                raise ContractError("files changed since the baseline: the work has started, so a red run would prove "
+                                    f"nothing ({', '.join(work[:5])}). Run it after `freeze` and before changing any "
+                                    "file except tests")
         ctx = VerifyContext(self.root, self.runner, self.config)
         out: dict[str, list] = {}
         for req, cid, chk in self._checks(contract):

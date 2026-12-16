@@ -137,7 +137,8 @@ def main(argv=None) -> int:
         _out(analyze(args.request), True)
         return 0
     if args.cmd == "triage":
-        _out(triage(args.request), True)
+        from .requirements import analyze
+        _out(analyze(args.request)["triage"], True)  # same level as init: it counts the requirements too
         return 0
     try:
         if not Path(args.root).is_dir():

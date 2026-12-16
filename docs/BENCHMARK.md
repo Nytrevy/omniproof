@@ -69,7 +69,7 @@ because editing cases to improve a number is forbidden.
 
 | | Without (+ test suite) | With OMNIPROOF |
 |---|---|---|
-| Median time per case | 0.40 s | 1.9 s (baseline + verification) |
+| Median time per case | 0.40 s | 1.8 s (baseline + verification) |
 | Subprocesses per case (median) | 1 or none | 2.5, up to 12 with mutation testing |
 | LLM tokens spent by the engine | 0 | 0 |
 | Text the agent reads or writes (estimate, chars/4) | — | SKILL.md ≈1,180 tokens once; a contract ≈190; the `run` output ≈85; the full report ≈400 |
@@ -95,7 +95,7 @@ Report integrity (`check-report`) was valid in every case.
 - **Same author.** The same person wrote the verifiers and the cases.
 - **Small sample.** 66 cases, 25 of them correct. One false positive moves the rate by 4 points.
 - **Simulated agent.** The agent outputs are fixed files, not live model runs. A small live evaluation with real
-  agents and hidden checks is in [benchmark/live/RESULTS.md](../benchmark/live/RESULTS.md) (9 tasks, n = 1 per cell). The benchmark measures the verifier,
+  agents and hidden checks is in [benchmark/live/RESULTS.md](../benchmark/live/RESULTS.md) (11 tasks, 15 runs per side). The benchmark measures the verifier,
   not how well a model writes contracts. **A weak contract is the biggest real-world risk**, and it is not measured here.
   The pre-work steps added in 0.5 (`review`, `red`, the stop rule) act before or between runs, so these fixed cases
   cannot show their effect either. What was checked: `review` raises no blocking finding on any of the 66 contracts,

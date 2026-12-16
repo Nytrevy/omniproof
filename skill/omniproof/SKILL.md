@@ -28,7 +28,7 @@ command). Never skip a task with files, numbers or a claim of done; never turn a
    - nothing objective → `{"verifier": "none", "reason": …}` (stays UNVERIFIED). Never invent a check that cannot fail.
    - `scope.paths` = files the task may touch; `"preserve": true` on requirements that keep existing behaviour;
      `allowed_test_edits` only if the user asked to change what a test asserts. Details: [reference/contract.md](reference/contract.md).
-3. `review` and fix what it reports. Then, before touching any file: if the project has tests, write
+3. `review` and fix what it reports. Then, before touching any file except tests: if the project has tests, write
    `.omniproof/config.json` = `{"regression": {"command": ["python", "-m", "pytest", "-q"]}}`; `baseline`, `freeze`, `red` (checks should fail now; one
    that passes proves nothing: make it stricter or `preserve` it, then re-freeze). `freeze` refuses blocking review
    findings unless the user accepts them: `--accept-weak "<what they said>"`.

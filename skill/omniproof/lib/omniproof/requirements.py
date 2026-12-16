@@ -205,16 +205,29 @@ def _attach_examples(text: str, reqs: list[dict], examples: list[dict], ambiguit
                                             + "? It is needed to run the acceptance examples."})
 
 
-def _clauses(text: str) -> list[str]:
+ITEM_RE = re.compile(r"^\s*([-*•]|\d{1,2}[.)])\s+")
+
+
+def _clauses(text: str) -> list[tuple[str, bool]]:
+    """Requirement candidates. A list item ("- x", "3. x") is one requirement, kept whole: its ";" and inner
+    sentences belong to the same rule. Prose is split into sentences and ";" parts."""
+    # an inline numbered list ("Regras: 1. a. 2. b") becomes one item per line; "1.500,00" is never split
+    text = re.sub(r"(?<=[:.!?;])\s+(\d{1,2})[.)]\s+(?=\S)", r"\n\1. ", text)
     parts = []
     for line in re.split(r"\n+", text):
-        line = re.sub(r"^\s*([-*•]|\d+[.)])\s*", "", line).strip()
+        item = ITEM_RE.match(line) is not None
+        line = ITEM_RE.sub("", line).strip()
         if not line:
+            continue
+        if item:
+            if len(line.strip(" .;")) >= 6:
+                parts.append((line.strip(" ;").rstrip("."), True))
             continue
         for s in re.split(r";\s*|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])", line):
             s = s.strip(" .;")
-            if len(s) >= 6:
-                parts.append(s)
+            # a short heading that only introduces a list ("Regras:") is not a requirement
+            if len(s) >= 6 and not (s.endswith(":") and len(s.split()) <= 4):
+                parts.append((s, False))
     return parts
 
 
@@ -251,7 +264,7 @@ def analyze(text: str) -> dict:
     category = cls["category"]
     reqs, ambiguities = [], []
     plain = strip_accents(text.lower())
-    for i, clause in enumerate(_clauses(text), 1):
+    for i, (clause, item) in enumerate(_clauses(text), 1):
         c = strip_accents(clause.lower())
         is_opt = re.search(strip_accents(OPTIONAL), c) is not None
         is_mand = re.search(strip_accents(MANDATORY), c) is not None
@@ -259,7 +272,7 @@ def analyze(text: str) -> dict:
         # a clause with no verb we know is still kept when it states something checkable (a number, a file, a
         # quoted value, "=" or a column list): dropping it would silently lose a requirement
         constraint = bool(NUM_RE.search(c) or FILE_RE.search(clause) or re.search(r"`[^`]+`|\"[^\"]+\"|=|:", clause))
-        if not (has_action or is_mand or is_opt or constraint):
+        if not (item or has_action or is_mand or is_opt or constraint):  # a list item is always a rule
             continue
         vague = sorted({v for v in VAGUE if re.search(r"(?<![\w-])" + re.escape(v) + r"s?(?![\w-])", c)})
         measurable = bool(NUM_RE.search(c) or FILE_RE.search(clause) or re.search(r"`[^`]+`|\"[^\"]+\"", clause))

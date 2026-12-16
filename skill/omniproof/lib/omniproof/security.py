@@ -210,7 +210,10 @@ class SafeRunner:
     def resolve(self, argv: list[str]) -> list[str]:
         name = Path(argv[0]).name.lower()
         if re.fullmatch(r"(python[\d.]*|py)(\.exe)?", name):
-            return [sys.executable, *argv[1:]]
+            # UTF-8 I/O even under -I/-E (which ignore PYTHONIOENCODING): on Windows a check would otherwise
+            # see cp1252 text and fail on correct output
+            utf8 = [] if any(a in ("utf8", "utf8=1", "-Xutf8") for a in argv[1:5]) else ["-X", "utf8"]
+            return [sys.executable, *utf8, *argv[1:]]
         if re.fullmatch(r"pytest(\.exe)?", name) and not shutil.which(argv[0]):
             return [sys.executable, "-m", "pytest", *argv[1:]]
         found = shutil.which(argv[0])
@@ -254,8 +257,9 @@ class SafeRunner:
             dur = time.perf_counter() - start
             out, o_trunc = _tail_bytes(fo, cap)
             err, e_trunc = _tail_bytes(fe, cap)
-        out_s = redact(out.decode("utf-8", errors="replace"))
-        err_s = redact(err.decode("utf-8", errors="replace"))
+        # Windows text-mode output ends lines with \r\n; checks compare text, so normalise to \n
+        out_s = redact(out.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+        err_s = redact(err.decode("utf-8", errors="replace").replace("\r\n", "\n"))
         return RunResult(argv, code, out_s, err_s, dur, timed_out, o_trunc or e_trunc)
 
 
