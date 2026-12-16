@@ -31,12 +31,17 @@ _DOTTED = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$")
 
 
 _EXAMPLES_HARNESS = r"""
-import importlib.util, json, math, sys
+import json, math, sys, types
+sys.dont_write_bytecode = True
 mod_path, func_name, cases_path = sys.argv[1], sys.argv[2], sys.argv[3]
 sys.path.insert(0, str(__import__("pathlib").Path(mod_path).resolve().parent))
-spec = importlib.util.spec_from_file_location("_omniproof_target", mod_path)
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
+# compiled from the source on disk, never from __pycache__: a cached .pyc with the same size and mtime second
+# would run the previous version of the file
+m = types.ModuleType("_omniproof_target")
+m.__file__ = mod_path
+sys.modules["_omniproof_target"] = m
+with open(mod_path, "rb") as fh:
+    exec(compile(fh.read(), mod_path, "exec"), m.__dict__)
 fn = m
 for part in func_name.split("."):
     fn = getattr(fn, part)
@@ -161,7 +166,7 @@ class CodeVerifier(Verifier):
             ctx.runner.allow_root(tmp)
             (tmp / "harness.py").write_text(_EXAMPLES_HARNESS, encoding="utf-8")
             (tmp / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
-            r = ctx.runner.run(["python", "-I", str(tmp / "harness.py"), str(target), str(func), str(tmp / "cases.json")],
+            r = ctx.runner.run(["python", "-I", "-B", str(tmp / "harness.py"), str(target), str(func), str(tmp / "cases.json")],
                                cwd=ctx.root, timeout=opt_float(args, "timeout", minimum=0.001))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

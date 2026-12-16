@@ -69,7 +69,7 @@ because editing cases to improve a number is forbidden.
 
 | | Without (+ test suite) | With OMNIPROOF |
 |---|---|---|
-| Median time per case | 0.42 s | 1.9 s (baseline + verification) |
+| Median time per case | 0.44 s | 2.03 s (baseline + verification) |
 | Subprocesses per case (median) | 1 or none | 2.5, up to 12 with mutation testing |
 | LLM tokens spent by the engine | 0 | 0 |
 | Text the agent reads or writes (estimate, chars/4) | — | SKILL.md ≈2k tokens once; a contract ≈190; the `run` output ≈80; the full report ≈360 |
@@ -96,6 +96,9 @@ Report integrity (`check-report`) was valid in every case.
 - **Small sample.** 66 cases, 25 of them correct. One false positive moves the rate by 4 points.
 - **Simulated agent.** The agent outputs are fixed files, not live model runs. The benchmark measures the verifier,
   not how well a model writes contracts. **A weak contract is the biggest real-world risk**, and it is not measured here.
+  The pre-work steps added in 0.5 (`review`, `red`, the stop rule) act before or between runs, so these fixed cases
+  cannot show their effect either. What was checked: `review` raises no blocking finding on any of the 66 contracts,
+  and the benchmark verdicts did not change.
 - **Python-centric.** Mutation testing and API/regression tracking only work for Python. Other languages get command
   and exit-code evidence.
 - **Non-code tasks.** With no test command, "agent's word + test suite" equals "agent's word". That is realistic, but

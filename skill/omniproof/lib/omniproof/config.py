@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 # environment variables a project config may not override: they decide which interpreter, libraries or startup code run
-PROTECTED_ENV = {"PATH", "PATHEXT", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONSAFEPATH", "NODE_OPTIONS",
+PROTECTED_ENV = {"PATH", "PATHEXT", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONSAFEPATH", "PYTHONPYCACHEPREFIX", "NODE_OPTIONS",
                  "NODE_PATH", "BASH_ENV", "ENV", "COMSPEC", "SHELL", "HOME", "USERPROFILE", "SYSTEMROOT", "OMNIPROOF_VERIFYING"}
 
 DEFAULTS: dict = {

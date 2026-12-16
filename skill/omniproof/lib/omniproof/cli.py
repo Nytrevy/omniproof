@@ -28,6 +28,9 @@ def _out(obj, as_json: bool):
 
 def _short_report(rep: dict) -> str:
     lines = [f"OMNIPROOF {rep['status']}  ({rep['run']})"]
+    na = rep.get("next_action") or {}
+    if na:
+        lines.append(f"  NEXT: {na['action']} — {na['why']}")
     for r in rep["requirements"]:
         lines.append(f"  {r['id']:<6} {'M' if r['mandatory'] else 'o'} {r['status']:<11} {str(r['reason'])[:110]}")
     for f in rep["audit_findings"]:
@@ -61,8 +64,11 @@ def main(argv=None) -> int:
     i.add_argument("--force", action="store_true")
     sub.add_parser("validate", help="validate contract.json")
     sub.add_parser("baseline", help="snapshot files, API and tests BEFORE changing anything")
+    sub.add_parser("review", help="find weak acceptance criteria in contract.json BEFORE the work")
     f = sub.add_parser("freeze", help="freeze the contract (criteria cannot change silently afterwards)")
     f.add_argument("--reason", default="")
+    f.add_argument("--accept-weak", default="", help="freeze despite blocking review findings; say what the user agreed to")
+    sub.add_parser("red", help="run the frozen checks BEFORE the work: they should fail (red-first, like TDD)")
     sub.add_parser("run", help="verify + regression + adversarial audit + report")
     sub.add_parser("report", help="print the last report")
     sub.add_parser("check-report", help="detect forged, edited or stale reports")
@@ -105,9 +111,17 @@ def main(argv=None) -> int:
         if args.cmd == "baseline":
             _out(ws.baseline(), True)
             return 0
+        if args.cmd == "review":
+            res = ws.review()
+            _out(res, True)
+            return 0 if res["ok"] else 2
         if args.cmd == "freeze":
-            _out(ws.freeze(args.reason), True)
+            _out(ws.freeze(args.reason, args.accept_weak), True)
             return 0
+        if args.cmd == "red":
+            res = ws.red()
+            _out(res, True)
+            return 0 if not res["already_passing"] else 1
         if args.cmd == "run":
             rep = ws.run()
             _out(rep if args.json else _short_report(rep), args.json)

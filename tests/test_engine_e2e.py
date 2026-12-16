@@ -15,11 +15,11 @@ def rules(rep, severity=None):
     return {f["rule"] for f in rep["audit_findings"] if severity is None or f["severity"] == severity}
 
 
-def start(project, reqs, claims=None, config=REG, files=None, category="software"):
+def start(project, reqs, claims=None, config=REG, files=None, category="software", accept_weak=""):
     ws = project(files if files is not None else {"calc.py": ADD_PY, "tests/test_calc.py": STRONG_TESTS},
                  contract(reqs, claims, category), config)
     ws.baseline()
-    ws.freeze()
+    ws.freeze(accept_weak=accept_weak)
     return ws
 
 
@@ -89,7 +89,8 @@ def test_structural_only_and_trivial_command(project):
     ws = start(project, [
         {"id": "R1", "text": "implement add that returns the sum", "checks": [
             {"verifier": "code", "type": "python_symbol", "args": {"path": "calc.py", "name": "add"}}]},
-        {"id": "R2", "text": "tests pass", "checks": [{"verifier": "code", "type": "command", "args": {"cmd": ["echo", "ok"]}}]}])
+        {"id": "R2", "text": "tests pass", "checks": [{"verifier": "code", "type": "command", "args": {"cmd": ["echo", "ok"]}}]}],
+        accept_weak="test: the run-time auditor must still catch a weak contract that was forced through")
     rep = ws.run()
     blocking = rules(rep, "blocking")
     assert "AUD-STRUCTURAL-ONLY" in blocking
@@ -100,7 +101,8 @@ def test_structural_only_and_trivial_command(project):
 
 def test_trivial_python_command_flagged(project):
     ws = start(project, [{"id": "R1", "text": "suite passes", "checks": [
-        {"verifier": "code", "type": "command", "args": {"cmd": ["python", "-c", "print('all tests passed')"]}}]}])
+        {"verifier": "code", "type": "command", "args": {"cmd": ["python", "-c", "print('all tests passed')"]}}]}],
+        accept_weak="test: the run-time auditor must still flag it")
     rep = ws.run()
     assert "AUD-WEAK-CHECK" in rules(rep, "blocking") and rep["status"] != "VERIFIED"
 

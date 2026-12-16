@@ -13,6 +13,16 @@ altered. It reports `stale: true` if any project file changed after the verifica
 `VERIFIED` only if every mandatory requirement is VERIFIED **and** there is no global blocking finding.
 Otherwise the status is `PARTIALLY_VERIFIED` (some mandatory requirements are proven) or `UNVERIFIED`.
 
+## Next action
+Every report ends a run with one deterministic instruction (`next_action`), shown first in `report.md` and in the CLI:
+- `STOP`: everything mandatory is proven. Do not keep polishing; offer other ideas to the user as follow-ups.
+- `FIX`: the exact blocking findings and pending requirements to fix, and the runs left. Nothing else is in scope.
+- `ESCALATE`: no runs left, or the same blocking findings as the previous run (`AUD-NO-PROGRESS`). Report the state
+  to the user and let them decide.
+
+The `Before the work` column shows the red-first result (`omniproof red`): `failed` is what you want for new
+behaviour; `passed` means the checks could not tell whether the work was done.
+
 ## Finding rules (B = blocking, W = warning, I = info)
 | Rule | Sev | Meaning → what to do |
 |---|---|---|
@@ -45,6 +55,9 @@ Otherwise the status is `PARTIALLY_VERIFIED` (some mandatory requirements are pr
 | AUD-UNSUPPORTED-STATEMENT | W | a statement linked to an unproven requirement |
 | AUD-CLAIMS-UNCHECKED | W | claimed file changes could not be checked (no baseline) |
 | AUD-CONTRACT-NOT-FROZEN | W | criteria could have been written after the fact |
+| AUD-NOT-RED-FIRST | W | the requirement's checks already passed in the red-first run, before the work → make them stricter, or mark it `"preserve": true` if it is about keeping existing behaviour |
+| AUD-OUT-OF-SCOPE | W | files changed outside `scope.paths` → undo them or ask the user; new ideas are follow-ups |
+| AUD-NO-PROGRESS | W | the same blocking findings as the previous run → stop and report to the user (`next_action: ESCALATE`) |
 | AUD-WORKSPACE-MUTATED | W | files changed during the verification itself |
 | AUD-LEDGER-RESET | W | a report from a later run exists but the ledger has no earlier runs (ledger deleted?) |
 | AUD-MUTATION-ERROR / AUD-MUTATION-SKIPPED | W | the mutation probe could not run on a file (reason given) |
@@ -52,6 +65,21 @@ Otherwise the status is `PARTIALLY_VERIFIED` (some mandatory requirements are pr
 | REG-NO-BASELINE / REG-NO-TEST-BASELINE | I | regressions were not measured (also listed as a limitation) |
 | AUD-MUTATION-OK | I | mutation probe result |
 | AUD-UNLINKED-STATEMENT | I | an agent statement not linked to any requirement (recorded, unverified) |
+
+## Contract review rules (`omniproof review`, and at `freeze`)
+These look at the contract before any work. Blocking ones stop the freeze unless the user accepts them with
+`freeze --accept-weak "<what the user agreed to>"`; that text is then listed under the report's limitations.
+
+| Rule | Sev | Meaning → what to do |
+|---|---|---|
+| Q-NO-CHECK | B | mandatory requirement with no check → add one, or ask the user to make it optional |
+| Q-STRUCTURAL-ONLY | B | behaviour backed only by file exists/contains → add a check that runs it |
+| Q-TRIVIAL-CHECK | B | a command that cannot fail (`echo`, `true`) → use a real check |
+| Q-UNCHECKABLE | W | mandatory requirement with a `none` check: it will stay UNVERIFIED → agree it with the user now |
+| Q-VAGUE | W | vague words ("fast", "robust", "completo") → replace them with a number or an observable result |
+| Q-EXAMPLES-UNUSED | W | the request has `fn(x) -> y` examples that no `code.examples` check uses → add them |
+| Q-OPEN-QUESTIONS | W | `init` found open questions and the contract has no `decisions` → ask the user, record the answers |
+| Q-ERROR-PATH | I | the requirement says "raises X" → add an example with `"raises"` or plan a test that asserts it |
 
 ## Evidence trail
 Every check record in `.omniproof/ledger.jsonl` stores the exact check that ran (`check`: verifier, type, args,
@@ -61,4 +89,5 @@ secrets redacted), its hash (`check_hash`), the status, a summary, the hashes of
 
 ## Fields
 `objective, requirements[], steps_executed[] (claimed), files_modified, tests_run, failures_found, failures_fixed,
-audit_findings, pending, limitations, attempts, agent_claims, ledger_head, workspace_fingerprint, digest`.
+audit_findings, pending, limitations, attempts, next_action, agent_claims, ledger_head, workspace_fingerprint, digest`.
+Each requirement also has `before_work` (`passed`, `failed` or `null` when `omniproof red` was not run).

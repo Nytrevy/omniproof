@@ -4,10 +4,11 @@ from __future__ import annotations
 import platform
 import sys
 import time
+from fnmatch import fnmatch
 from pathlib import Path
 
 from . import __version__
-from . import auditor, contract as C, regression, report
+from . import auditor, contract as C, quality, regression, report
 from .config import load_config
 from .evidence import OBSERVED, Ledger
 from .requirements import analyze
@@ -75,16 +76,36 @@ class Workspace:
         return {"files": len(snap["files"]), "fingerprint": snap["fingerprint"],
                 "tests": (snap["tests"] or {}).get("counts"), "test_exit": (snap["tests"] or {}).get("exit_code")}
 
-    def freeze(self, reason: str = "") -> dict:
+    def review(self) -> dict:
+        """Weak acceptance criteria, found before the work instead of after it."""
+        contract = C.load(self.contract_path)
+        v = C.validate(contract, set(self.registry), check_type_map(self.registry))
+        try:
+            analysis = read_json(self.dir / "analysis.json")
+        except ValueError:
+            analysis = None
+        res = quality.summary(quality.review(contract, analysis))
+        res["errors"] = v["errors"]
+        res["ok"] = res["ok"] and not v["errors"]
+        return res
+
+    def freeze(self, reason: str = "", accept_weak: str = "") -> dict:
         v = self.validate()
         if v["errors"]:
             raise ContractError("contract invalid: " + "; ".join(v["errors"]))
+        rv = self.review()
+        blocking = [f for f in rv["findings"] if f["severity"] == "blocking"]
+        if blocking and not accept_weak.strip():
+            raise ContractError("contract too weak to prove anything: " + "; ".join(
+                f"{f.get('requirement', '-')} {f['rule']}: {f['message']}" for f in blocking)
+                + ". Fix the checks, or freeze with --accept-weak \"<what the user agreed to>\"")
         e = C.freeze(self.contract_path, self.lock_path, reason)
         # the freeze is also written to the hash-chained ledger: deleting or rewriting contract.lock.json
         # can no longer erase the original criteria
         self.ledger.append({"type": "freeze", "kind": OBSERVED, "source": "engine", "run": None,
-                            "data": {"hash": e["hash"], "reason": e["reason"], "contract": e["contract"]}})
-        return {"hash": e["hash"], "reason": e["reason"], "warnings": v["warnings"]}
+                            "data": {"hash": e["hash"], "reason": e["reason"], "contract": e["contract"],
+                                     "review": rv["findings"], "accepted_weak": accept_weak.strip() if blocking else ""}})
+        return {"hash": e["hash"], "reason": e["reason"], "warnings": v["warnings"], "review": rv["findings"]}
 
     # ------------------------------------------------------------------ run
     def run(self) -> dict:
@@ -108,29 +129,14 @@ class Workspace:
                            "plan_state": read_json(self.plan_state_path), "warnings": v["warnings"],
                            "config_source": self.config.get("_source", "defaults"),
                            "lock_current": (lock or {}).get("current"),
+                           "max_verify_runs": limit,
                            "environment": {"omniproof": __version__, "python": platform.python_version(),
                                            "platform": sys.platform}}})
         ctx = VerifyContext(self.root, self.runner, self.config)
-        for req in contract["requirements"]:
-            for j, chk in enumerate(req.get("checks", []), 1):
-                if chk.get("verifier") == "none":
-                    continue
-                cid = f"{req['id']}.c{j}"
-                ver = self.registry[chk["verifier"]]
-                spec = _redact_data({"verifier": chk.get("verifier"), "type": chk.get("type"), "args": chk.get("args", {})})
-                try:
-                    res = ver.run(chk.get("type", ""), chk.get("args", {}), ctx)
-                    status, summary, data, files = res.status, res.summary, res.data, res.files
-                except ArgError as e:
-                    status, summary, data, files = ERROR, f"bad arguments: {e}", {}, {}
-                except PolicyError as e:
-                    status, summary, data, files = ERROR, f"refused by security policy: {e}", {"policy": True}, {}
-                except Exception as e:  # noqa: BLE001 - every crash is evidence, never hidden
-                    status, summary, data, files = ERROR, f"verifier crashed: {type(e).__name__}: {e}", {}, {}
-                L.append({"type": "check", "kind": OBSERVED, "source": f"verifier:{ver.name}", "run": run_id,
-                          "requirement": req["id"], "check_id": cid, "verifier": ver.name,
-                          "check_type": chk.get("type"), "check": spec, "check_hash": sha256_text(canonical(spec)),
-                          "status": status, "summary": redact(summary), "data": _redact_data(data), "files": files})
+        for req, cid, chk in self._checks(contract):
+            rec = self._execute(chk, ctx)
+            L.append({"type": "check", "kind": OBSERVED, "source": f"verifier:{rec.pop('verifier_name')}", "run": run_id,
+                      "requirement": req["id"], "check_id": cid, **rec})
         base = read_json(self.baseline_path)
         cmp, changed = None, []
         if base:
@@ -148,6 +154,7 @@ class Workspace:
         findings = auditor.audit(self.root, contract, lock, run_recs, L.verify_chain(), cmp,
                                  self.config, self.runner, changed, (base or {}).get("sources"), freezes,
                                  lock_unreadable=self._lock_unreadable)
+        findings += self._focus_findings(contract, findings + ((cmp or {}).get("findings") or []), cmp, runs)
         post_fp = regression.fingerprint(regression.file_hashes(self.root, self.config))
         if post_fp != pre_fp:
             findings.append({"severity": "warning", "rule": "AUD-WORKSPACE-MUTATED",
@@ -162,6 +169,92 @@ class Workspace:
         write_json(self.report_json, rep)
         _wt(self.report_md, report.to_markdown(rep))
         return rep
+
+    def _focus_findings(self, contract: dict, current: list[dict], cmp: dict | None, runs: list[str]) -> list[dict]:
+        """Is the work aimed at the frozen target? Red-first, scope and progress between runs."""
+        F = []
+        recs = self.ledger.records()
+        h = C.contract_hash(contract)
+        red: dict[str, dict] = {}
+        for r in recs:  # the latest red run for THIS contract
+            if r.get("type") == "red" and r.get("contract_hash") == h:
+                red.setdefault(r["requirement"], {})[r["check_id"]] = r.get("status")
+        for req in contract["requirements"]:
+            got = red.get(req["id"])
+            if got and req.get("mandatory", True) and not req.get("preserve") and all(s == "pass" for s in got.values()):
+                F.append({"severity": "warning", "rule": "AUD-NOT-RED-FIRST", "requirement": req["id"],
+                          "message": "its checks already passed before the work (red-first run): they cannot show "
+                                     "that the work was done"})
+        paths = (contract.get("scope") or {}).get("paths")
+        if paths and cmp is not None:
+            touched = cmp.get("changed", []) + cmp.get("added", []) + cmp.get("deleted", [])
+            out = sorted(f for f in touched if not f.startswith(".omniproof") and not any(fnmatch(f, p) for p in paths))
+            if out:
+                F.append({"severity": "warning", "rule": "AUD-OUT-OF-SCOPE",
+                          "message": f"files changed outside the agreed scope {paths}: {out[:10]}. Undo them or ask the "
+                                     "user; new ideas are follow-ups, not part of this task"})
+        key = lambda fs: sorted({(f["rule"], f.get("requirement") or "") for f in fs if f.get("severity") == "blocking"})
+        now = key(current)
+        if runs and now:
+            prev_run = runs[-1]
+            prev = [f for r in recs if r.get("run") == prev_run and r.get("type") in ("audit", "regression")
+                    for f in (r.get("data") or {}).get("findings", [])]
+            if key(prev) == now:
+                F.append({"severity": "warning", "rule": "AUD-NO-PROGRESS",
+                          "message": f"the same blocking findings as {prev_run}: the last change did not move the work "
+                                     "forward. Stop and report the state to the user instead of trying again"})
+        return F
+
+    @staticmethod
+    def _checks(contract: dict):
+        for req in contract["requirements"]:
+            for j, chk in enumerate(req.get("checks", []), 1):
+                if chk.get("verifier") != "none":
+                    yield req, f"{req['id']}.c{j}", chk
+
+    def _execute(self, chk: dict, ctx) -> dict:
+        ver = self.registry[chk["verifier"]]
+        spec = _redact_data({"verifier": chk.get("verifier"), "type": chk.get("type"), "args": chk.get("args", {})})
+        try:
+            res = ver.run(chk.get("type", ""), chk.get("args", {}), ctx)
+            status, summary, data, files = res.status, res.summary, res.data, res.files
+        except ArgError as e:
+            status, summary, data, files = ERROR, f"bad arguments: {e}", {}, {}
+        except PolicyError as e:
+            status, summary, data, files = ERROR, f"refused by security policy: {e}", {"policy": True}, {}
+        except Exception as e:  # noqa: BLE001 - every crash is evidence, never hidden
+            status, summary, data, files = ERROR, f"verifier crashed: {type(e).__name__}: {e}", {}, {}
+        return {"verifier_name": ver.name, "verifier": ver.name, "check_type": chk.get("type"), "check": spec,
+                "check_hash": sha256_text(canonical(spec)), "status": status, "summary": redact(summary),
+                "data": _redact_data(data), "files": files}
+
+    # ------------------------------------------------------------------ red first (TDD)
+    def red(self) -> dict:
+        """Run the frozen checks BEFORE the work. A check that already passes cannot show the work was done."""
+        contract = C.load(self.contract_path)
+        lock = self._read_lock()
+        h = C.contract_hash(contract)
+        if not lock or lock.get("current") != h:
+            raise ContractError("freeze the contract first (`omniproof freeze`): red-first runs the frozen checks")
+        base = read_json(self.baseline_path)
+        if base and regression.fingerprint(regression.file_hashes(self.root, self.config)) != base.get("fingerprint"):
+            raise ContractError("files changed since the baseline: the work has started, so a red run would prove "
+                                "nothing. Run it after `freeze` and before changing any file")
+        ctx = VerifyContext(self.root, self.runner, self.config)
+        out: dict[str, list] = {}
+        for req, cid, chk in self._checks(contract):
+            rec = self._execute(chk, ctx)
+            rec.pop("verifier_name")
+            rec.pop("files")
+            self.ledger.append({"type": "red", "kind": OBSERVED, "source": "red-first", "run": None,
+                                "contract_hash": h, "requirement": req["id"], "check_id": cid, **rec})
+            out.setdefault(req["id"], []).append({"check_id": cid, "status": rec["status"], "summary": rec["summary"][:160]})
+        already = [rid for rid, cs in out.items() if all(c["status"] == "pass" for c in cs)
+                   and not next(r for r in contract["requirements"] if r["id"] == rid).get("preserve")]
+        return {"requirements": out, "already_passing": already,
+                "note": ("these checks pass before any work, so they cannot show the work was done: make them stricter, "
+                         "or mark the requirement \"preserve\": true if it is about keeping existing behaviour, then "
+                         "re-freeze") if already else "every requirement's checks fail before the work: good"}
 
     def _read_lock(self):
         """The lock file, or None. A corrupt lock is reported by the auditor, never a crash."""

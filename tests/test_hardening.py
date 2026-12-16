@@ -325,7 +325,7 @@ def test_note_is_redacted_and_never_proof(tmp_path, capsys):
 def test_every_rule_in_code_is_documented():
     code_rules = set()
     for f in (SKILL / "lib" / "omniproof").rglob("*.py"):
-        code_rules |= set(re.findall(r'"((?:AUD|REG|RPT)-[A-Z-]+[A-Z])"', f.read_text(encoding="utf-8")))
+        code_rules |= set(re.findall(r'"((?:AUD|REG|RPT|Q)-[A-Z-]+[A-Z])"', f.read_text(encoding="utf-8")))
     doc = (SKILL / "reference" / "report.md").read_text(encoding="utf-8")
     assert code_rules and not sorted(r for r in code_rules if r not in doc)
 

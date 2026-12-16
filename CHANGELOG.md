@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.5.0
+Shaped by the first public feedback on OMNIPROOF:
+- "Acceptance criteria, executable specs and TDD already do this."
+- "Garbage in, garbage out: better instructions give better results."
+- "Defining the requirements well up front avoids more pain than auditing afterwards."
+- "It is harder to finish a task than to claim it early: the agent keeps finding one more thing to do."
+
+So this version moves part of the checking to **before** the work and adds a stop rule. The benchmark verdicts are
+unchanged: same detection, same false positive (the 66 cases start from a finished contract, so they cannot measure
+the new pre-work steps).
+
+### Contract review before the work (`omniproof review`, also run by `freeze`)
+- 8 rules on the criteria themselves (`Q-*`). Blocking: a mandatory requirement with no check, behaviour "proven" only
+  by file existence/content, a command that cannot fail. Warnings: vague words, examples in the request no check
+  uses, open questions from `init` with no recorded answer, a mandatory requirement declared uncheckable.
+- `freeze` refuses a contract with blocking findings, unless the user accepts it with
+  `--accept-weak "<what the user agreed to>"`; that text is then listed under the report's limitations.
+- New contract field `decisions`: the user's answers to the open questions (for example from an interview skill such
+  as grill-me), frozen with the criteria.
+
+### Red first (`omniproof red`)
+- After `freeze` and before any file changes, every check runs once. For new behaviour they should fail.
+- A mandatory requirement whose checks already passed is flagged at `run` (`AUD-NOT-RED-FIRST`, warning). Mark
+  requirements about keeping existing behaviour `"preserve": true`.
+- Refused if the contract is not frozen or files changed since the baseline. Red results never count as proof, and
+  only apply to the contract version they ran on. The report shows a `Before the work` column.
+
+### Knowing when to stop
+- Every report ends with one deterministic `next_action`: `STOP` (everything mandatory proven; offer other ideas as
+  follow-ups), `FIX` (only the listed blocking items, with the runs left) or `ESCALATE` (no runs left, or no
+  progress). The CLI prints it as `NEXT:`.
+- `AUD-NO-PROGRESS`: the same blocking findings as the previous run.
+- New contract field `scope.paths`; files changed outside it are reported (`AUD-OUT-OF-SCOPE`).
+
+### Bug fixed: stale bytecode in `code.examples`
+- The examples harness ran Python with `-I`, which ignores `PYTHONDONTWRITEBYTECODE`. It wrote `.pyc` files into the
+  user's project, and when a file was edited twice in the same second with the same size, the next check could run
+  the **previous version** of the code. It could wrongly reject a correct fix or accept a wrong one.
+- The harness now compiles the target from source and runs with `-B`. Found by a test of the stop rule; a regression
+  test reproduces it (same size, same mtime) and failed before the fix.
+
+### Cost
+- `SKILL.md` grew from about 2,085 to 2,412 tokens; the CLI output read after each run, from 78 to 104 tokens.
+- Median time per benchmark case: 2.03 s (1.9 s in 0.4.0); `freeze` now also reviews the contract.
+  `red` is not part of the benchmark flow and adds one run of the checks when used.
+
 ## 0.4.0
 Closing known gaps without new dependencies. The benchmark verdicts are unchanged: 95.1% detection and 1 false
 positive out of 25 correct cases, the same case as before. No case gained a new warning or block.

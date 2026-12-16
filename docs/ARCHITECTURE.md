@@ -32,7 +32,8 @@ The engine spends 0 LLM tokens; the agent only reads a short report.
 | D. Independent Verification | `verifiers/*.py`, `engine.py` | Plugins that inspect the result themselves (run tests, recompute numbers, read files). They never read the agent's verdict. |
 | E. Adversarial Auditor | `auditor.py`, `mutation.py` | Recomputes from the raw ledger, without trusting verdicts: weak checks, vacuous tests, mutation testing, stale evidence, false claims, tampered contract, prompt injection, broken ledger. It only produces findings, never approvals. |
 | F. Regression Guardian | `regression.py`, `junit.py` | Baseline snapshot (hashes, Python public API, result of each test from any JUnit-writing runner) × current state: broken tests, removed tests, rewritten assertions, removed API, deleted files. |
-| G. Final Proof Report | `report.py` | Pure function of (contract + ledger). Status VERIFIED / PARTIALLY_VERIFIED / UNVERIFIED, digest, and `check-report` to detect a forged or stale report. |
+| G. Final Proof Report | `report.py` | Pure function of (contract + ledger). Status VERIFIED / PARTIALLY_VERIFIED / UNVERIFIED, the next action (`STOP` / `FIX` / `ESCALATE`), the red-first result per requirement, digest, and `check-report` to detect a forged or stale report. |
+| H. Contract Review | `quality.py` | Looks only at the contract and the request, before the work: no check, structural-only proof, checks that cannot fail, vague words, unused examples, open questions. Blocking findings stop `freeze`. `omniproof red` (in `engine.py`) runs the frozen checks before the work and records the results as `red` ledger records, which never count as proof. |
 | Security | `security.py` | Safe command runner (no shell, executable allowlist, denylist, timeout, output cap, secret-free env), path confinement, secret redaction, injection detection. |
 | Config | `config.py` | Defaults in code + YAML/JSON override (PyYAML optional). |
 

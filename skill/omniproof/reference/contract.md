@@ -11,6 +11,8 @@
     {"id": "R2", "text": "friendly tone", "mandatory": false,
      "checks": [{"verifier": "none", "reason": "tone has no objective verifier"}]}
   ],
+  "decisions": [{"question": "Should empty input raise or return []?", "answer": "return []"}],
+  "scope": {"paths": ["src/*", "tests/*"]},
   "claims": {
     "files_modified": ["src/app.py"],
     "tests_passed": true,
@@ -26,7 +28,26 @@
 - Include the implicit requirements: "existing tests still pass" (handled by the baseline) and "no secrets committed"
   (`security.secrets`).
 
+## Decisions (answers to the open questions)
+`omniproof init` lists ambiguities and missing information. Ask the user (or run an interview skill first) and
+record every answer in `decisions` before freezing. The answers are frozen with the criteria, so they cannot be
+reinterpreted later. Without them, `omniproof review` warns `Q-OPEN-QUESTIONS`.
+
+## Scope (against rabbit holes)
+`scope.paths` lists the files the task may touch (shell-style wildcards; `*` also crosses folders). Changes outside
+it are reported as `AUD-OUT-OF-SCOPE`. Anything the agent discovers along the way becomes a follow-up for the
+user, not part of this task.
+
+## Red first (`preserve`)
+`omniproof red`, run after `freeze` and before changing any file, runs every check once. For new behaviour they
+should **fail**: a check that already passes cannot show the work was done (`AUD-NOT-RED-FIRST`). Requirements
+about keeping existing behaviour ("existing exports still work") pass before the work on purpose: mark them
+`"preserve": true`.
+
 ## Freeze rules
+- `omniproof review` (also run by `freeze`) checks the criteria themselves. A blocking finding (`Q-NO-CHECK`,
+  `Q-STRUCTURAL-ONLY`, `Q-TRIVIAL-CHECK`) stops the freeze; `--accept-weak "<reason>"` overrides it only when the user
+  agreed, and the reason appears in the report's limitations.
 - `omniproof freeze` stores the hash and a copy of everything except `claims`, in `contract.lock.json` **and** in the
   hash-chained ledger. Deleting or hand-editing the lock file is detected (`AUD-CONTRACT-LOCK-REMOVED`,
   `AUD-CONTRACT-LOCK-MISMATCH`), and weakening is measured against the first freeze in the ledger.

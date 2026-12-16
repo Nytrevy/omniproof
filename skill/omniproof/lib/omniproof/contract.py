@@ -36,6 +36,14 @@ def validate(contract: dict, verifier_names: set[str], check_types: dict[str, se
     ate = contract.get("allowed_test_edits")
     if ate is not None and (not isinstance(ate, list) or not all(isinstance(x, str) and x.strip() for x in ate)):
         errors.append("'allowed_test_edits' must be a list of test ids or patterns like 'tests/test_x.py::test_y'")
+    dec = contract.get("decisions")
+    if dec is not None and (not isinstance(dec, list) or not all(
+            isinstance(x, dict) and str(x.get("question", "")).strip() and str(x.get("answer", "")).strip() for x in dec)):
+        errors.append("'decisions' must be a list of {question, answer} (the user's answers to open questions)")
+    scope = contract.get("scope")
+    if scope is not None and (not isinstance(scope, dict) or not isinstance(scope.get("paths"), list) or not scope["paths"]
+                              or not all(isinstance(x, str) and x.strip() for x in scope["paths"])):
+        errors.append("'scope' must be {\"paths\": [\"glob\", ...]} with at least one path pattern")
     reqs = contract.get("requirements")
     if not isinstance(reqs, list) or not reqs:
         errors.append("'requirements' must be a non-empty list")
@@ -59,6 +67,8 @@ def validate(contract: dict, verifier_names: set[str], check_types: dict[str, se
         if not isinstance(is_mand, bool):
             errors.append(f"{rid}: 'mandatory' must be true or false, got {is_mand!r}")
         mandatory += bool(is_mand)
+        if "preserve" in r and not isinstance(r["preserve"], bool):
+            errors.append(f"{rid}: 'preserve' must be true or false")
         checks = r.get("checks", [])
         if not isinstance(checks, list):
             errors.append(f"{rid}: 'checks' must be a list")

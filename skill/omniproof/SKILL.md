@@ -29,7 +29,9 @@ Never turn a simple task into ceremony. Never skip it for a task that has files,
    requirements, vague terms, unmeasurable items, missing information and the verification limits for the category.
    Examples written in the request as calls (`fn("Aba") -> True`, `fn(10) == 20`, `fn("") raises ValueError`) are
    drafted as `code.examples` checks; review them, and fill in `<module.py>` when the file was not named.
-   If a mandatory requirement is ambiguous and the answer changes the work, **ask the user** before you start.
+   If a mandatory requirement is ambiguous and the answer changes the work, **ask the user** before you start, and
+   record each answer in the contract's `decisions` (`{"question", "answer"}`), so it is frozen with the criteria.
+   If an interview skill (such as grill-me) or a spec already settled the requirements, use its answers here.
 2. **Write the contract.** Edit `.omniproof/contract.json`. Every mandatory requirement gets ≥1 check
    (see `reference/verifiers.md` for all check types and arguments). Rules:
    - Behaviour ("implement", "fix", "calculate", "returns") is proven by **execution** (`code.pytest`,
@@ -45,10 +47,17 @@ Never turn a simple task into ceremony. Never skip it for a task that has files,
    - If nothing can check a requirement objectively, write `{"verifier": "none", "reason": "..."}`.
      It will stay UNVERIFIED and appear under limitations. **Never invent a check that cannot fail.**
    - For bug fixes, add a test that reproduces the bug **before** fixing it.
+   - Set `scope.paths` to the files the task may touch. Mark requirements about keeping existing behaviour
+     `"preserve": true`.
+   - Run `omniproof review`. It finds weak criteria **before** the work (no check, structural-only proof, checks that
+     cannot fail, vague words, unused examples, unanswered questions). Fix them; `freeze` refuses the blocking ones.
 3. **Baseline and freeze.** Set `regression.command` in `.omniproof/config.json` when the project has tests
    (see `config/omniproof.yaml`). pytest is tracked per test automatically; for jest, go, cargo and other runners
    that write JUnit XML, put `"{junit}"` in the command or set `regression.junit_xml`. Then run `omniproof baseline` and `omniproof freeze`.
    Do this **before** changing any file. The baseline records file hashes, the public API and every test outcome.
+   Then run `omniproof red` (full level, and light when there are executable checks): every check runs once and
+   should **fail**. A requirement whose checks already pass cannot be proven by them: make them stricter or mark it
+   `preserve`, then re-freeze. If the user truly accepts a weak criterion, freeze with `--accept-weak "<what they said>"`.
 4. **Plan** (full level only). Write `.omniproof/plan.json` and run `omniproof plan validate`.
    Steps flagged in `needs_authorization` (delete, deploy, publish, overwrite…) need the user's explicit OK.
    After each step run `omniproof plan done S1` or `omniproof plan failed S1 --note "..."`.
@@ -57,8 +66,12 @@ Never turn a simple task into ceremony. Never skip it for a task that has files,
    and `statements` linked to requirement ids. Claims are not hashed, so editing them does not break the freeze.
    They are cross-examined against reality.
 6. **Verify.** Run `omniproof run`. Exit code 0 = VERIFIED, 1 = PARTIALLY_VERIFIED, 2 = UNVERIFIED, 3 = refused (policy or budget).
-7. **Fix loop.** For each FAILED/UNVERIFIED requirement or BLOCKING finding, fix the **work**, then run again.
-   The run budget is `limits.max_verify_runs` (default 8). When it is exhausted, stop and report honestly.
+7. **Follow `NEXT`.** Every run ends with one instruction, computed by the engine:
+   - `STOP`: everything mandatory is proven. Stop. Do not keep polishing; offer other ideas as follow-ups.
+   - `FIX`: fix only the listed items in the **work**, then run again. Anything you discover outside them is a
+     follow-up for the user, not part of this task (`AUD-OUT-OF-SCOPE` reports files changed outside `scope.paths`).
+   - `ESCALATE`: the runs are used up (`limits.max_verify_runs`, default 8) or the last fix changed nothing
+     (`AUD-NO-PROGRESS`). Stop and report to the user.
 8. **Report** to the user with the status line, the pending items and the limitations from
    `.omniproof/report.md`. Never restate a status the engine did not give.
 

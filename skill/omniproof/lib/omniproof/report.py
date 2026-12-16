@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .classifier import PROFILES
+from .contract import contract_hash
 from .evidence import counts_as_proof
 from .util import canonical, sha256_text
 
@@ -62,6 +63,23 @@ def decide(contract: dict, run_recs: list[dict]) -> dict:
             "regression": (regression or {}).get("data")}
 
 
+def next_action(status: str, findings: list[dict], pending: list[dict], runs_so_far: int, max_runs) -> dict:
+    """What the agent should do now. Deterministic, so it is part of the proof, not advice the agent can reword."""
+    if status == VERIFIED:
+        return {"action": "STOP", "why": "every mandatory requirement is proven. Do not keep polishing: offer other ideas "
+                                         "to the user as follow-ups instead of doing them now."}
+    left = (max_runs - runs_so_far) if isinstance(max_runs, int) else None
+    if any(f.get("rule") == "AUD-NO-PROGRESS" for f in findings) or left == 0:
+        return {"action": "ESCALATE", "why": ("no verification runs left" if left == 0 else
+                                              "the same blocking findings as the previous run")
+                + ": report the current state and the pending items to the user and let them decide.", "runs_left": left}
+    todo = [f"{f['rule']}{' ('+f['requirement']+')' if f.get('requirement') else ''}" for f in findings
+            if f.get("severity") == "blocking"]
+    todo += [f"{p['id']} {p['status']}" for p in pending if not any(p["id"] in t for t in todo)]
+    return {"action": "FIX", "why": "fix only these, then run again; anything else is out of scope",
+            "items": todo[:8], "runs_left": left}
+
+
 def build(contract: dict, run_recs: list[dict], all_recs: list[dict]) -> dict:
     """all_recs must be the ledger up to (and including) this run's run_end record."""
     d = decide(contract, run_recs)
@@ -98,6 +116,19 @@ def build(contract: dict, run_recs: list[dict], all_recs: list[dict]) -> dict:
         steps.append({"step": sid, "attempts": st.get("attempts", 0), "done": st.get("done", False),
                       "history": st.get("history", [])[-3:], "evidence_kind": "claimed"})
     reg = d["regression"] or {}
+    freezes = [r for r in all_recs if r.get("type") == "freeze"]
+    weak = (freezes[-1].get("data") or {}).get("accepted_weak") if freezes else ""
+    if weak:
+        limits.append(f"the contract was frozen with blocking review findings, accepted as: {weak}")
+    h = contract_hash(contract)
+    red: dict[str, dict] = {}
+    for r in all_recs:
+        if r.get("type") == "red" and r.get("contract_hash") == h:
+            red.setdefault(r.get("requirement"), {})[r.get("check_id")] = r.get("status")
+    for r in d["requirements"]:
+        got = red.get(r["id"])
+        r["before_work"] = None if not got else ("passed" if all(s == "pass" for s in got.values()) else "failed")
+    runs_so_far = len([r for r in all_recs if r.get("type") == "run_start"])
     report = {
         "schema": "omniproof/report@1",
         "status": d["status"],
@@ -116,7 +147,9 @@ def build(contract: dict, run_recs: list[dict], all_recs: list[dict]) -> dict:
         "global_blocking": d["global_blocking"],
         "pending": pending,
         "limitations": limits,
-        "attempts": {"runs_so_far": len([r for r in all_recs if r.get("type") == "run_start"])},
+        "attempts": {"runs_so_far": runs_so_far},
+        "next_action": next_action(d["status"], d["findings"], pending, runs_so_far,
+                                   (start.get("data") or {}).get("max_verify_runs")),
         "agent_claims": contract.get("claims", {}),
         "ledger_head": ledger_head,
     }
@@ -131,10 +164,15 @@ def to_markdown(rep: dict) -> str:
     L = [f"# OMNIPROOF report — {ICON.get(rep['status'], '')} {rep['status']}", "",
          f"**Objective:** {rep['objective']}", f"**Category:** {rep['category']} · **Run:** {rep['run']} · "
          f"**Runs so far:** {rep['attempts']['runs_so_far']}", ""]
-    L += ["## Requirements", "", "| ID | Mandatory | Status | Evidence / reason |", "|---|---|---|---|"]
+    na = rep.get("next_action") or {}
+    if na:
+        L += [f"**Next action: {na['action']}** — {na['why']}"]
+        L += [f"- {x}" for x in na.get("items", [])]
+        L += [""]
+    L += ["## Requirements", "", "| ID | Mandatory | Status | Before the work | Evidence / reason |", "|---|---|---|---|---|"]
     for r in rep["requirements"]:
         L.append(f"| {r['id']} | {'yes' if r['mandatory'] else 'no'} | {ICON.get(r['status'], '')} {r['status']} | "
-                 f"{str(r['reason']).replace('|', '/')[:220]} |")
+                 f"{r.get('before_work') or '—'} | {str(r['reason']).replace('|', '/')[:220]} |")
     blocking = [f for f in rep["audit_findings"] if f.get("severity") == "blocking"] + \
                [f for f in rep["global_blocking"] if f.get("rule") == "RPT-NO-AUDIT"]
     if blocking:
