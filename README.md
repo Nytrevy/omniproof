@@ -141,8 +141,9 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 | Correct work rejected | 0 of 25 | **1 of 25** |
 | Accuracy | 40.9% | **95.5%** |
 | Defective among accepted work | 60.9% | **7.7%** |
-| Median time per case | 0.44 s | **2.03 s** |
+| Median time per case | 0.44 s | **2.0 s** |
 | LLM tokens spent by the engine | 0 | **0** |
+| Instructions the agent reads (`SKILL.md`, estimate) | — | **≈1,050 tokens**, once per task |
 
 "Without" means the agent's word plus the project's test suite. With the agent's word alone, detection is 0%.
 

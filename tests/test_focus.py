@@ -91,6 +91,10 @@ def test_contract_fields_are_validated(project):
 def test_cli_review_exit_codes(project, capsys):
     ws = project(FILES, contract([{"id": "R1", "text": "implement sub", "checks": []}]))
     assert main(["--root", str(ws.root), "review"]) == 2
+    assert capsys.readouterr().out.splitlines()[:2] == [
+        "review: BLOCKED (1 blocking, 0 warning(s))",
+        "  BLOCKING Q-NO-CHECK [R1]: mandatory requirement has no check: it can never be VERIFIED"]
+    assert main(["--root", str(ws.root), "--json", "review"]) == 2
     assert json.loads(capsys.readouterr().out)["findings"][0]["rule"] == "Q-NO-CHECK"
     ws.contract_path.write_text(json.dumps(contract([{"id": "R1", "text": "implement sub", "checks": [SUB]}])))
     assert main(["--root", str(ws.root), "review"]) == 0
@@ -224,3 +228,9 @@ def test_test_runs_leave_no_bytecode_in_the_project(project):
     ws.freeze()
     assert ws.run()["status"] == "VERIFIED"
     assert not list(ws.root.rglob("*.pyc"))
+
+
+def test_global_options_work_after_the_command_too(tmp_path, capsys):
+    assert main(["triage", "Explique o que é uma API", "--root", str(tmp_path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["level"] == "skip"
+    assert main(["--root", str(tmp_path), "triage", "Explique o que é uma API"]) == 0

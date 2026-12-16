@@ -387,3 +387,11 @@ def test_empty_request_is_rejected(tmp_path, capsys):
     assert main(["--root", str(tmp_path), "triage", "   "]) == 2
     assert main(["--root", str(tmp_path), "init", ""]) == 2
     assert "empty" in capsys.readouterr().err
+
+
+def test_token_budget_of_what_the_agent_always_reads():
+    """SKILL.md is read on every activation and its description is loaded in every session: keep both small."""
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    description = re.search(r"^description: (.*)$", text, re.M).group(1)
+    assert len(description) <= 500, len(description)       # ~125 tokens
+    assert len(text) / 4 <= 1200, round(len(text) / 4)     # chars/4 estimate, same as the benchmark

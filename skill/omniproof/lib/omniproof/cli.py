@@ -20,21 +20,65 @@ EXIT = {"VERIFIED": 0, "PARTIALLY_VERIFIED": 1, "UNVERIFIED": 2}
 
 
 def _out(obj, as_json: bool):
+    """Text the agent reads is kept short: compact JSON, or a few plain lines (see the _txt_* helpers)."""
     if as_json or not isinstance(obj, str):
-        print(json.dumps(obj, indent=2, ensure_ascii=False, default=str))
+        print(json.dumps(obj, ensure_ascii=False, default=str, separators=(",", ":")))
     else:
         print(obj)
+
+
+def _findings_txt(findings: list[dict], width: int = 150) -> list[str]:
+    sev = {"blocking": "BLOCKING", "warning": "warn", "info": "note"}
+    return [f"  {sev.get(f['severity'], f['severity'])} {f['rule']}{' ['+f['requirement']+']' if f.get('requirement') else ''}: "
+            f"{f['message'][:width]}" for f in findings]
+
+
+def _txt_init(res: dict) -> str:
+    L = [f"draft .omniproof/contract.json · {res['category']} · {res['triage']['level']}"]
+    for r in res["requirements"]:
+        extra = [f"checks: {', '.join(c['verifier'] + '.' + c['type'] for c in r.get('checks', []))}"] if r.get("checks") else []
+        extra += [f"vague: {', '.join(r['vague_terms'])}"] if r.get("vague_terms") else []
+        L.append(f"  {r['id']} {'M' if r['mandatory'] else 'o'} {r['text'][:110]}" + (f"  ({'; '.join(extra)})" if extra else ""))
+    L += [f"  ask: {q['question'][:140]}" for q in res["ambiguities"]]
+    L += [f"  missing: {m[:140]}" for m in res["missing_information"]]
+    L += [f"  limit: {m[:140]}" for m in res["verification_limits"]]
+    L.append("next: real checks per requirement (suggested_checks in the file), answers in \"decisions\", then review, baseline, freeze")
+    return "\n".join(L)
+
+
+def _txt_review(res: dict) -> str:
+    head = "review: " + ("ok" if res["ok"] else "BLOCKED") + f" ({res['blocking']} blocking, {res['warnings']} warning(s))"
+    return "\n".join([head] + [f"  error: {e}" for e in res.get("errors", [])] + _findings_txt(res["findings"]))
+
+
+def _txt_red(res: dict) -> str:
+    L = ["red: " + ("every check fails before the work (good)" if not res["already_passing"] else
+                    f"ALREADY PASSING before the work: {', '.join(res['already_passing'])}. Make the checks stricter, "
+                    "or mark the requirement \"preserve\": true, then re-freeze")]
+    for rid, cs in res["requirements"].items():
+        L.append(f"  {rid}: " + ", ".join(f"{c['check_id']} {c['status']}" for c in cs))
+    return "\n".join(L)
+
+
+NEXT_SHORT = {"STOP": "all mandatory requirements proven; stop, offer other ideas as follow-ups",
+              "ESCALATE": "stop and report the state to the user"}
 
 
 def _short_report(rep: dict) -> str:
     lines = [f"OMNIPROOF {rep['status']}  ({rep['run']})"]
     na = rep.get("next_action") or {}
     if na:
-        lines.append(f"  NEXT: {na['action']} — {na['why']}")
+        why = NEXT_SHORT.get(na["action"]) or "fix only the items below, then run again"
+        if na["action"] == "ESCALATE":
+            why += " (" + na["why"].split(":")[0] + ")"
+        left = f" · {na['runs_left']} run(s) left" if na.get("runs_left") is not None and na["action"] == "FIX" else ""
+        lines.append(f"  NEXT: {na['action']} — {why}{left}")
+    shown = {r["id"] for r in rep["requirements"] if r["status"] != "VERIFIED"}
     for r in rep["requirements"]:
         lines.append(f"  {r['id']:<6} {'M' if r['mandatory'] else 'o'} {r['status']:<11} {str(r['reason'])[:110]}")
     for f in rep["audit_findings"]:
-        if f["severity"] == "blocking":
+        # "no proof" for a requirement already listed as FAILED/UNVERIFIED says nothing new
+        if f["severity"] == "blocking" and not (f["rule"] == "AUD-NO-PROOF" and f.get("requirement") in shown):
             lines.append(f"  BLOCKING {f['rule']}{' ['+f['requirement']+']' if f.get('requirement') else ''}: {f['message'][:160]}")
     warn = sum(1 for f in rep["audit_findings"] if f["severity"] == "warning")
     if warn:
@@ -54,33 +98,39 @@ def main(argv=None) -> int:
     p.add_argument("--config", help="explicit config file")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.add_argument("--version", action="version", version=__version__)
+    # the same options are accepted after the command too (`omniproof run --root x`): agents write it both ways,
+    # and every rejected call costs a turn
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--root", default=argparse.SUPPRESS)
+    common.add_argument("--config", default=argparse.SUPPRESS)
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     sub = p.add_subparsers(dest="cmd", required=True)
-    a = sub.add_parser("analyze", help="requirements, ambiguities, category and verification level for a request")
+    a = sub.add_parser("analyze", parents=[common], help="requirements, ambiguities, category and verification level for a request")
     a.add_argument("request")
-    t = sub.add_parser("triage", help="only the verification level: skip | light | full")
+    t = sub.add_parser("triage", parents=[common], help="only the verification level: skip | light | full")
     t.add_argument("request")
-    i = sub.add_parser("init", help="create .omniproof/contract.json draft from a request")
+    i = sub.add_parser("init", parents=[common], help="create .omniproof/contract.json draft from a request")
     i.add_argument("request")
     i.add_argument("--force", action="store_true")
-    sub.add_parser("validate", help="validate contract.json")
-    sub.add_parser("baseline", help="snapshot files, API and tests BEFORE changing anything")
-    sub.add_parser("review", help="find weak acceptance criteria in contract.json BEFORE the work")
-    f = sub.add_parser("freeze", help="freeze the contract (criteria cannot change silently afterwards)")
+    sub.add_parser("validate", parents=[common], help="validate contract.json")
+    sub.add_parser("baseline", parents=[common], help="snapshot files, API and tests BEFORE changing anything")
+    sub.add_parser("review", parents=[common], help="find weak acceptance criteria in contract.json BEFORE the work")
+    f = sub.add_parser("freeze", parents=[common], help="freeze the contract (criteria cannot change silently afterwards)")
     f.add_argument("--reason", default="")
     f.add_argument("--accept-weak", default="", help="freeze despite blocking review findings; say what the user agreed to")
-    sub.add_parser("red", help="run the frozen checks BEFORE the work: they should fail (red-first, like TDD)")
-    sub.add_parser("run", help="verify + regression + adversarial audit + report")
-    sub.add_parser("report", help="print the last report")
-    sub.add_parser("check-report", help="detect forged, edited or stale reports")
-    pl = sub.add_parser("plan", help="validate .omniproof/plan.json or record a step outcome")
+    sub.add_parser("red", parents=[common], help="run the frozen checks BEFORE the work: they should fail (red-first, like TDD)")
+    sub.add_parser("run", parents=[common], help="verify + regression + adversarial audit + report")
+    sub.add_parser("report", parents=[common], help="print the last report")
+    sub.add_parser("check-report", parents=[common], help="detect forged, edited or stale reports")
+    pl = sub.add_parser("plan", parents=[common], help="validate .omniproof/plan.json or record a step outcome")
     pl.add_argument("action", choices=["validate", "done", "failed"])
     pl.add_argument("step", nargs="?")
     pl.add_argument("--note", default="")
-    ev = sub.add_parser("note", help="record an agent note (never counts as proof)")
+    ev = sub.add_parser("note", parents=[common], help="record an agent note (never counts as proof)")
     ev.add_argument("kind", choices=[CLAIMED, INFERRED, ASSUMED])
     ev.add_argument("text")
     ev.add_argument("--requirement")
-    sub.add_parser("verifiers", help="list verifiers and check types")
+    sub.add_parser("verifiers", parents=[common], help="list verifiers and check types")
     args = p.parse_args(argv)
     if getattr(args, "request", None) is not None and not args.request.strip():
         print("error: the request is empty", file=sys.stderr)
@@ -98,29 +148,43 @@ def main(argv=None) -> int:
         ws = Workspace(Path(args.root), Path(args.config) if args.config else None)
         if args.cmd == "init":
             res = ws.init(args.request, args.force)
-            _out({"contract": str(ws.contract_path), "category": res["category"], "triage": res["triage"],
-                  "requirements": [{k: r[k] for k in ("id", "text", "mandatory", "vague_terms", "suggested_checks")} for r in res["requirements"]],
-                  "ambiguities": res["ambiguities"], "missing_information": res["missing_information"],
-                  "verification_limits": res["verification_limits"],
-                  "next": "fill `checks` for every requirement, then `omniproof baseline` and `omniproof freeze`"}, True)
+            if args.json:
+                _out({"contract": str(ws.contract_path), "category": res["category"], "triage": res["triage"],
+                      "requirements": [{k: r[k] for k in ("id", "text", "mandatory", "vague_terms", "checks", "suggested_checks")}
+                                       for r in res["requirements"]],
+                      "ambiguities": res["ambiguities"], "missing_information": res["missing_information"],
+                      "verification_limits": res["verification_limits"]}, True)
+            else:
+                _out(_txt_init(res), False)
             return 0
         if args.cmd == "validate":
             v = ws.validate()
             _out(v, True)
             return 0 if not v["errors"] else 2
         if args.cmd == "baseline":
-            _out(ws.baseline(), True)
+            b = ws.baseline()
+            _out(b if args.json else f"baseline: {b['files']} file(s), tests {b['tests'] or 'not configured'}"
+                 + (f", exit {b['test_exit']}" if b["test_exit"] is not None else ""), args.json)
             return 0
         if args.cmd == "review":
             res = ws.review()
-            _out(res, True)
+            _out(res if args.json else _txt_review(res), args.json)
             return 0 if res["ok"] else 2
         if args.cmd == "freeze":
-            _out(ws.freeze(args.reason, args.accept_weak), True)
+            res = ws.freeze(args.reason, args.accept_weak)
+            if args.json:
+                _out(res, True)
+            else:
+                rv = res["review"]
+                n = {s: sum(1 for f in rv if f["severity"] == s) for s in ("blocking", "warning")}
+                _out(f"frozen {res['hash'][:12]} ({res['reason']})"
+                     + (f" · review: {n['blocking']} blocking accepted, {n['warning']} warning(s)" if n["blocking"]
+                        else f" · review: {n['warning']} warning(s)" if n["warning"] else " · review: ok")
+                     + ("; see `omniproof review`" if rv else ""), False)
             return 0
         if args.cmd == "red":
             res = ws.red()
-            _out(res, True)
+            _out(res if args.json else _txt_red(res), args.json)
             return 0 if not res["already_passing"] else 1
         if args.cmd == "run":
             rep = ws.run()

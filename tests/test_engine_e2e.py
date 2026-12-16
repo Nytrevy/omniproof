@@ -177,13 +177,18 @@ def test_cli_end_to_end(tmp_path):
         return subprocess.run(op + list(a), capture_output=True, text=True, encoding="utf-8")
     assert json.loads(run("triage", "Explique o que é uma API").stdout)["level"] == "skip"
     r = run("init", "Adicionar função add em calc.py; deve passar nos testes")
-    assert r.returncode == 0 and json.loads(r.stdout)["category"] == "software"
+    assert r.returncode == 0 and r.stdout.startswith("draft .omniproof/contract.json · software")  # short text for the agent
+    r = run("--json", "init", "--force", "Adicionar função add em calc.py; deve passar nos testes")
+    assert r.returncode == 0 and json.loads(r.stdout)["category"] == "software"  # full data on request
     assert run("validate").returncode == 0  # drafts are valid but warn about missing checks
     c = json.loads((tmp_path / ".omniproof/contract.json").read_text(encoding="utf-8"))
     for req in c["requirements"]:
         req["checks"] = [PYTEST]
     (tmp_path / ".omniproof/contract.json").write_text(json.dumps(c), encoding="utf-8")
-    assert run("baseline").returncode == 0 and run("freeze").returncode == 0
+    assert run("review").stdout.startswith("review: ok")
+    assert run("baseline").returncode == 0
+    r = run("freeze")
+    assert r.returncode == 0 and r.stdout.startswith("frozen ")
     r = run("run")
     assert r.returncode == 0 and "OMNIPROOF VERIFIED" in r.stdout, r.stdout + r.stderr
     assert run("check-report").returncode == 0

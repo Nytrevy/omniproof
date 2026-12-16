@@ -41,9 +41,23 @@ the new pre-work steps).
 - The harness now compiles the target from source and runs with `-B`. Found by a test of the stop rule; a regression
   test reproduces it (same size, same mtime) and failed before the fix.
 
+### Fewer tokens for the agent
+- `SKILL.md` rewritten: about 2,085 tokens in 0.4.0, now about 1,054 (estimate: characters / 4). Details moved to the
+  reference files, which the agent opens only when needed. The `description`, which is loaded in every session even
+  when the skill is not used, went from 686 to 438 characters. A test keeps both under a budget.
+- Commands print a few plain lines instead of indented JSON (`--json` still gives the full data, now compact). In a
+  typical flow the agent reads about 460 tokens of command output instead of about 1,240: `init` 462 → 124,
+  `freeze` 228 → 26 (it no longer repeats the review), `red` 109 → 19. The `run` output no longer repeats
+  `AUD-NO-PROOF` for a requirement already listed as failed.
+- `--root`, `--config` and `--json` are accepted after the command too (`omniproof run --root x`): a test agent
+  wrote it that way and the call was rejected.
+- One small trial, not a benchmark: the same task given to a Haiku agent with the longer draft instructions (≈2,400 tokens) and with the
+  new ones. Both fixed the bug and got VERIFIED. With the new instructions: 1 run, 70,264 tokens, 62 s. With the old:
+  2 runs and 3 freezes after fixing the code before freezing, 72,036 tokens, 92 s. One trial each proves little; most
+  of an agent's tokens are spent outside the skill.
+
 ### Cost
-- `SKILL.md` grew from about 2,085 to 2,412 tokens; the CLI output read after each run, from 78 to 104 tokens.
-- Median time per benchmark case: 2.03 s (1.9 s in 0.4.0); `freeze` now also reviews the contract.
+- Median time per benchmark case: 2.0 s (1.9 s in 0.4.0); `freeze` now also reviews the contract.
   `red` is not part of the benchmark flow and adds one run of the checks when used.
 
 ## 0.4.0
