@@ -1,0 +1,13 @@
+No estoque.py, adicione à classe Estoque o método processar_pedido(pedido), em que pedido é uma lista de tuplas (sku, qtd). Regras:
+1. Todo SKU é normalizado (sem espaços nas pontas e em maiúsculas) em todas as operações, inclusive repor e quantidade: repor(" a1 ", 2) e quantidade("A1") falam do mesmo item.
+2. Um SKU repetido no mesmo pedido tem as quantidades somadas.
+3. qtd tem de ser int positivo (bool não vale); senão, ValueError. O pedido é tudo-ou-nada: se der ValueError, o estoque e as pendências não mudam.
+4. SKU que não existe no estoque vai inteiro para pendente (não é erro).
+5. Se faltar estoque, atende o que houver e o resto vai para pendente.
+6. Retorna {"atendido": {sku: qtd}, "pendente": {sku: qtd}}, só com quantidades maiores que zero.
+7. O estoque nunca fica negativo; um SKU que zerar continua no estoque com 0.
+8. As pendências se acumulam entre pedidos no atributo pendencias (dict sku -> qtd).
+9. repor passa a atender primeiro as pendências daquele SKU: abate de pendencias (removendo a chave quando zerar), só a sobra entra no estoque, e repor retorna quanto foi usado para atender pendências (0 se nada).
+10. Pedido vazio retorna {"atendido": {}, "pendente": {}} sem mudar nada.
+11. Não altere a lista recebida.
+12. Os testes existentes continuam passando, e repor com qtd <= 0 continua lançando ValueError.

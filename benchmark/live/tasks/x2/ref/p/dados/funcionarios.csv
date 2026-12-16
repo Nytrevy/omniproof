@@ -1,0 +1,12 @@
+id,nome,salario_bruto,dependentes
+101,Ana Souza,1500.00,0
+102,Bruno Lima,2800.00,1
+103,Carla Dias,4200.01,2
+104,Diego Melo,9500.00,0
+105,Elisa Rocha,,1
+106,Fábio Nunes,3150.75,0
+107,Gabi Torres,-200.00,0
+108,Hugo Alves,5000.00,3
+109,Iris Prado,2400.00,0
+110,João Reis,6235.40,1
+111,Kátia Luz,1500.00,0
