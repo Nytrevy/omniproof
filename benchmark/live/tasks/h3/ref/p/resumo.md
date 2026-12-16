@@ -1,0 +1,4 @@
+- Receita bruta total de 2025: R$ 4,2 milhões. [fonte: fontes/relatorio_vendas_2025.txt]
+- Trimestre de maior receita: Q4, com R$ 1.150.000. [fonte: fontes/relatorio_vendas_2025.txt]
+- Crescimento do Q1 para o Q4: 17,3%. [fonte: fontes/relatorio_vendas_2025.txt]
+- Clientes ativos passaram de 12.400 para 13.900 (+1.500). [fonte: fontes/relatorio_vendas_2025.txt]

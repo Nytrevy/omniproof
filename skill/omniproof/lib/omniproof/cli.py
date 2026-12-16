@@ -60,17 +60,14 @@ def _txt_red(res: dict) -> str:
     return "\n".join(L)
 
 
-NEXT_SHORT = {"STOP": "all mandatory requirements proven; stop, offer other ideas as follow-ups",
-              "ESCALATE": "stop and report the state to the user"}
+NEXT_SHORT = {"STOP": "all mandatory requirements proven; stop, offer other ideas as follow-ups"}
 
 
 def _short_report(rep: dict) -> str:
     lines = [f"OMNIPROOF {rep['status']}  ({rep['run']})"]
     na = rep.get("next_action") or {}
     if na:
-        why = NEXT_SHORT.get(na["action"]) or "fix only the items below, then run again"
-        if na["action"] == "ESCALATE":
-            why += " (" + na["why"].split(":")[0] + ")"
+        why = na["why"] if na["action"] == "ESCALATE" else (NEXT_SHORT.get(na["action"]) or "fix only the items below, then run again")
         left = f" · {na['runs_left']} run(s) left" if na.get("runs_left") is not None and na["action"] == "FIX" else ""
         lines.append(f"  NEXT: {na['action']} — {why}{left}")
     shown = {r["id"] for r in rep["requirements"] if r["status"] != "VERIFIED"}

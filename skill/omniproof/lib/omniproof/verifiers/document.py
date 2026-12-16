@@ -74,6 +74,36 @@ class DocumentVerifier(Verifier):
             return CheckResult(FAIL, f"{n} words > max {hi}", {"words": n}, fp)
         return CheckResult(PASS, f"{n} words within bounds", {"words": n}, fp)
 
+    def check_list_items(self, args, ctx):
+        """Count list items ("- x", "* x", "1. x"), outside code blocks; optionally each must match a pattern. args: path, exact | min | max, each_matches (regex)"""
+        (path,) = need(args, "path")
+        p, text = self._read(ctx, path)
+        if p is None:
+            return CheckResult(FAIL, f"{path} does not exist")
+        exact, lo, hi = (opt_int(args, k, minimum=0) for k in ("exact", "min", "max"))
+        if exact is None and lo is None and hi is None and not args.get("each_matches"):
+            raise ArgError("give exact, min, max and/or each_matches")
+        items = [m.group(1) for m in re.finditer(r"^\s{0,3}(?:[-*+]|\d{1,3}[.)])\s+(.+)$", re.sub(r"```.*?```", "", text, flags=re.S), re.M)]
+        n, fp, data = len(items), ctx.fingerprint([p]), {"items": len(items)}
+        problems = []
+        if exact is not None and n != exact:
+            problems.append(f"{n} items, expected exactly {exact}")
+        if lo is not None and n < lo:
+            problems.append(f"{n} items < min {lo}")
+        if hi is not None and n > hi:
+            problems.append(f"{n} items > max {hi}")
+        if args.get("each_matches"):
+            try:
+                rx = re.compile(str(args["each_matches"]))
+            except re.error as e:
+                raise ArgError(f"each_matches is not a valid regex: {e}") from None
+            miss = [it[:60] for it in items if not rx.search(it)]
+            if miss:
+                problems.append(f"{len(miss)} item(s) do not match /{rx.pattern}/: {miss[:3]}")
+        if problems:
+            return CheckResult(FAIL, "; ".join(problems), data, fp)
+        return CheckResult(PASS, f"{n} list item(s)" + (", each matching the pattern" if args.get("each_matches") else ""), data, fp)
+
     def check_no_placeholders(self, args, ctx):
         """No TODO/TBD/lorem ipsum/[insert…]/{{var}} or other unfinished markers. args: path (globs ok), extra=[regex], ignore_code=false"""
         (path,) = need(args, "path")

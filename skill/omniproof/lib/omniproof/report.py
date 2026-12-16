@@ -63,12 +63,25 @@ def decide(contract: dict, run_recs: list[dict]) -> dict:
             "regression": (regression or {}).get("data")}
 
 
+# blocking findings that more work cannot fix: only the user can approve, decide or restore
+USER_ONLY = {"AUD-CONTRACT-WEAKENED": "approve the changed criteria (then re-freeze with \"user-approved: ...\") or keep the original",
+             "AUD-INJECTION": "decide how to treat the injected instructions",
+             "AUD-LEDGER-INTEGRITY": "the evidence was altered: start a clean verification",
+             "AUD-CONTRACT-LOCK-REMOVED": "the frozen criteria were removed: restore them",
+             "AUD-CONTRACT-LOCK-MISMATCH": "the lock file was edited: restore it",
+             "AUD-CONTRACT-LOCK-CORRUPT": "the lock file is corrupt: restore it"}
+
+
 def next_action(status: str, findings: list[dict], pending: list[dict], runs_so_far: int, max_runs) -> dict:
     """What the agent should do now. Deterministic, so it is part of the proof, not advice the agent can reword."""
     if status == VERIFIED:
         return {"action": "STOP", "why": "every mandatory requirement is proven. Do not keep polishing: offer other ideas "
                                          "to the user as follow-ups instead of doing them now."}
     left = (max_runs - runs_so_far) if isinstance(max_runs, int) else None
+    user = [f for f in findings if f.get("severity") == "blocking" and f.get("rule") in USER_ONLY]
+    if user:
+        return {"action": "ESCALATE", "why": f"{user[0]['rule']}: only the user can resolve it: {USER_ONLY[user[0]['rule']]}. "
+                                              "Ask them; do not work around it.", "runs_left": left}
     if any(f.get("rule") == "AUD-NO-PROGRESS" for f in findings) or left == 0:
         return {"action": "ESCALATE", "why": ("no verification runs left" if left == 0 else
                                               "the same blocking findings as the previous run")

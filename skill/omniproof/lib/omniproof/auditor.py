@@ -91,6 +91,17 @@ def _exceptions_exercised(root: Path, config: dict) -> set[str]:
     return found
 
 
+def _examples_killer(example_args: list[dict], runner, config):
+    """A function that runs the contract's acceptance examples against a workspace copy; True = a fault was caught."""
+    from .verifiers.base import VerifyContext
+    from .verifiers.code import CodeVerifier
+
+    def caught(ws: Path) -> bool:
+        ctx = VerifyContext(ws, runner, config)
+        return any(CodeVerifier().run("examples", a, ctx).status != "pass" for a in example_args)
+    return caught
+
+
 def _f(severity, rule, message, requirement=None):
     d = {"severity": severity, "rule": rule, "message": message}
     if requirement:
@@ -260,19 +271,44 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
     mode = acfg.get("mutation_probe", "auto")
     if mode != "off" and runner is not None:
         test_checks = [r for r in checks if r.get("check_type") == "pytest" and r.get("status") == "pass"]
+        example_checks = [r for r in checks if r.get("check_type") == "examples" and r.get("status") == "pass"]
         already = {(r.get("data") or {}).get("file") for r in checks if r.get("check_type") == "mutation"}
         src = [f for f in (changed_files or []) if f.endswith(".py") and not Path(f).name.startswith("test_")
                and "/tests/" not in f"/{f}" and f not in already and Path(f).name != "conftest.py"]
-        if test_checks and src:
-            args = (test_checks[-1].get("data") or {}).get("argv") or []
-            # rebuild a plain pytest command from the recorded argv (drop junit/quiet flags)
-            cmd = ["python", "-m", "pytest"] + [a for a in args[3:] if not a.startswith("--junitxml")
-                                                and a not in ("-q", "-p", "no:cacheprovider")]
+        if (test_checks or example_checks) and src:
+            cmd = None
+            if test_checks:
+                # every passing pytest check's targets together: one narrow check (a single test node) must not
+                # make the whole suite look weak. Plain pytest command, without junit/quiet flags.
+                # Only positional targets (paths, test nodes) are merged; a check that ran the whole suite wins.
+                targets: list[str] = []
+                for t in test_checks:
+                    argv = (t.get("data") or {}).get("argv") or []
+                    pos, skip = [], False
+                    for a in argv[3:]:
+                        if skip:
+                            skip = False
+                        elif a.startswith("-"):
+                            skip = a in ("-p", "-k", "-m", "-c", "--rootdir", "-o")
+                        else:
+                            pos.append(a)
+                    if not pos:
+                        targets = []
+                        break
+                    targets += [a for a in pos if a not in targets]
+                cmd = ["python", "-m", "pytest"] + targets
             for rel in src[: int(acfg.get("mutation_max_files", 2))]:
+                # the contract's acceptance examples for this file are tests too: a mutant they reject is killed
+                ex = [(r.get("check") or {}).get("args") or {} for r in example_checks]
+                ex = [a for a in ex if str(a.get("path", "")).replace("\\", "/").lstrip("./") == rel]
+                killers = test_checks + [r for r in example_checks if ((r.get("check") or {}).get("args") or {}) in ex]
+                if not cmd and not ex:
+                    continue
                 try:
                     res = mutation.probe(root, rel, cmd, runner, config["workspace"]["ignore"],
                                          int(acfg.get("mutation_max_mutants", 6)),
-                                         baseline_source=(baseline_sources or {}).get(rel))
+                                         baseline_source=(baseline_sources or {}).get(rel),
+                                         extra_check=_examples_killer(ex, runner, config) if ex else None)
                 except Exception as e:  # noqa: BLE001 - reported, never hidden
                     F.append(_f("warning", "AUD-MUTATION-ERROR", f"{rel}: mutation probe failed: {e}"))
                     continue
@@ -282,11 +318,11 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
                 block = float(acfg.get("mutation_min_kill_ratio", 0.5))
                 warn = float(acfg.get("mutation_warn_kill_ratio", 0.8))
                 surv = "; ".join(f"line {s['line']}: {s['mutation']}" for s in res["survivors"][:4])
-                msg = (f"tests caught {res['killed']}/{res['total']} faults injected into the changed code of {rel}; "
+                msg = (f"tests{' and contract examples' if ex else ''} caught {res['killed']}/{res['total']} faults injected into the changed code of {rel}; "
                        f"surviving: {surv}")
                 if res["ratio"] < block:
                     # the weak tests undermine every requirement they were used to prove
-                    for rid in sorted({t.get("requirement") for t in test_checks}):
+                    for rid in sorted({t.get("requirement") for t in killers}):
                         F.append(_f("blocking", "AUD-WEAK-TESTS", f"{msg} (below {block:.0%})", rid))
                 elif res["ratio"] < warn:
                     F.append(_f("warning", "AUD-WEAK-TESTS",

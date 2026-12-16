@@ -37,7 +37,8 @@ The claim is either a literal `claimed` or extracted from the produced file with
 | `expression` | `expr` (+ - * / ** % // abs round min max sqrt sum `round_half_up`), `vars`. `round` ties to even like Python (2.665 → 2.66); use `round_half_up` for commercial rounding. Division by zero or overflow → `error` |
 | `compound_interest` | `principal`, `rate` (per period, > -100%), `periods` (whole number ≥ 0), `contribution`=0 |
 | `loan_payment` | `principal`, `rate`, `periods` (whole number ≥ 1; Price/PMT installment) |
-| `csv_aggregate` | `path`, `column`, `op` sum/mean/min/max/count, `where`, `delimiter`, `locale` |
+| `csv_aggregate` | `path`, `column`, `op` sum/mean/min/max/count/invalid (`invalid` = rows whose value is not a number), `where`, `delimiter`, `locale` |
+| `csv_group` | `path`, `group_by`, `column`, `claim_file`, `op`=sum (sum/mean/min/max/count), `order` desc/asc, `tolerance`=0.005, `where`, `delimiter`, `locale`: one check for a whole "total per group" table; each group's line in `claim_file` must show its recomputed value |
 
 ```json
 {"verifier": "calc", "type": "csv_aggregate",
@@ -58,6 +59,7 @@ The claim is either a literal `claimed` or extracted from the produced file with
 |---|---|
 | `sections` | `path`, `required` (headings), `ordered`=false. Lines starting with `#` inside code blocks are not headings |
 | `length` | `path`, `min_words`, `max_words` |
+| `list_items` | `path`, `exact` / `min` / `max`, `each_matches` (regex every item must match, e.g. a citation format) |
 | `no_placeholders` | `path` (globs), `extra` (regexes), `ignore_code`=false: TODO, TBD, FIXME, lorem ipsum, [insert…], {{var}} |
 | `links` | `path`: relative Markdown links, images and reference definitions resolve (`%20` decoded, `?query`/`#anchor` ignored, code blocks skipped) |
 | `json` | `path`, `required_keys` (dot paths), `types` {key: list/dict/str/number/bool/null} |

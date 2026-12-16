@@ -1,0 +1,1 @@
+Leia os dois arquivos em fontes/ e escreva resumo.md com exatamente 3 achados principais, um por item de lista. Cada achado deve citar o número exato da fonte e indicar o arquivo de onde veio, no formato [fonte: fontes/arquivo.txt]. Não use nenhuma informação que não esteja nas fontes.

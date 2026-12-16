@@ -1,0 +1,1 @@
+A partir de dados/vendas.csv, gere relatorio.md com: uma tabela Markdown com o total de vendas (coluna valor) por região, ordenada do maior para o menor total; e, abaixo, uma linha "Média por venda: R$ X" com a média de todas as vendas, 2 casas decimais. Linhas com valor vazio ou inválido devem ser ignoradas, e o relatório deve dizer quantas foram ignoradas.

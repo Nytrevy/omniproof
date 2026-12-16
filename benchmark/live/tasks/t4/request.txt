@@ -1,0 +1,1 @@
+Calcule um financiamento pela tabela Price: R$ 25.000,00 em 36 parcelas mensais, juros de 1,79% ao mês. Escreva em resultado.md, em reais com 2 casas decimais: o valor da parcela, o total pago (parcela já arredondada × 36) e o total de juros (total pago − valor financiado). Use uma linha para cada valor, no formato "Parcela: R$ 1.234,56".

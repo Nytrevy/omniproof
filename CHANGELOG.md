@@ -42,7 +42,7 @@ the new pre-work steps).
   test reproduces it (same size, same mtime) and failed before the fix.
 
 ### Fewer tokens for the agent
-- `SKILL.md` rewritten: about 2,085 tokens in 0.4.0, now about 1,054 (estimate: characters / 4). Details moved to the
+- `SKILL.md` rewritten: about 2,085 tokens in 0.4.0, now about 1,180 after the clarifications from the live runs (estimate: characters / 4). Details moved to the
   reference files, which the agent opens only when needed. The `description`, which is loaded in every session even
   when the skill is not used, went from 686 to 438 characters. A test keeps both under a budget.
 - Commands print a few plain lines instead of indented JSON (`--json` still gives the full data, now compact). In a
@@ -56,8 +56,27 @@ the new pre-work steps).
   2 runs and 3 freezes after fixing the code before freezing, 72,036 tokens, 92 s. One trial each proves little; most
   of an agent's tokens are spent outside the skill.
 
+### Tested with real agents (`benchmark/live/`)
+Nine tasks, each given to two fresh Haiku agents (with and without the skill) and judged by hidden checks. All 18
+results passed the hidden checks; OMNIPROOF never said VERIFIED for wrong work. Median cost with the skill:
+78,261 tokens and 75 s per task, against 54,267 and 14 s. The agents' reports led to these fixes:
+- **Acceptance examples count in mutation testing.** Faults that the contract's `code.examples` reject are killed,
+  so agents no longer write duplicate tests only to satisfy the probe.
+- **Mutation testing runs every passing pytest check**, not only the last one (one narrow check made strong tests
+  look weak).
+- **A wrong frozen expectation escalates.** Only the user can approve a changed criterion, so the report now says
+  `ESCALATE` with the reason (it said `FIX`), and AUD-CONTRACT-WEAKENED names the altered check.
+- **New checks:** `calc.csv_group` (a whole "total per group" table, optionally in order, in one check),
+  `document.list_items` (count list items and their format) and `csv_aggregate` op `invalid` (rows skipped).
+- **`init` no longer drops requirements.** Sentences without a known verb but with something checkable
+  ("Colunas, nesta ordem: …", "tem de dar exatamente 10000.00") are kept.
+- **`1.500` in pt-BR.** With no locale set, a claimed `1.500` that is wrong as 1.5 but right as 1500 now passes
+  (the reading is recorded). Before, a correct answer failed.
+- `SKILL.md`: where the regression command goes, what to do when no user can be asked, and which `.omniproof/`
+  files the agent may write.
+
 ### Cost
-- Median time per benchmark case: 2.0 s (1.9 s in 0.4.0); `freeze` now also reviews the contract.
+- Median time per benchmark case: 1.9 s, unchanged from 0.4.0; `freeze` now also reviews the contract.
   `red` is not part of the benchmark flow and adds one run of the checks when used.
 
 ## 0.4.0

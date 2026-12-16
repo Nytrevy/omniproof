@@ -13,7 +13,7 @@ import operator
 import re
 from decimal import ROUND_HALF_UP, Decimal, DecimalException, localcontext
 
-from ..util import decimals_of, parse_number
+from ..util import decimals_of, extract_numbers, parse_number
 from .base import ERROR, FAIL, PASS, ArgError, CheckResult, Verifier, need
 
 _BIN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
@@ -131,6 +131,14 @@ def _compare(computed: Decimal, claimed_raw, args, data) -> CheckResult:
         places = decimals_of(claimed_raw) + (2 if str(claimed_raw).strip().endswith("%") else 0)
         tol = Decimal(5) * Decimal(10) ** (-(places + 1))
     diff = abs(computed - claimed)
+    raw = str(claimed_raw).strip().lstrip("+")
+    if diff > tol and args.get("locale", "auto") == "auto" and isinstance(claimed_raw, str) \
+            and re.fullmatch(r"-?\d{1,3}([.,]\d{3})", raw):
+        # "1.500" is 1500 in pt-BR and 1.5 in English: with no locale given, accept the reading that matches
+        alt = Decimal(raw.replace(".", "").replace(",", ""))
+        if alt != claimed and abs(computed - alt) <= Decimal("0.5"):
+            claimed, diff, tol = alt, abs(computed - alt), Decimal("0.5")
+            data["separator"] = f"{raw!r} read as thousands separator (ambiguous; set locale to fix the reading)"
     data.update(computed=_fmt(computed), claimed=str(claimed), difference=_fmt(diff), tolerance=_fmt(tol))
     if diff <= tol:
         return CheckResult(PASS, f"claimed {claimed_raw} matches recomputed {data['computed']} (±{data['tolerance']})", data)
@@ -215,13 +223,13 @@ class CalcVerifier(Verifier):
         return self._finish(pmt, args, ctx, {"formula": "P*i/(1-(1+i)^-n)", "periods": n})
 
     def check_csv_aggregate(self, args, ctx):
-        """Aggregate a CSV column (sum|mean|min|max|count) and compare. args: path, column, op, where={col: value}, delimiter, locale, claimed|claim_file"""
+        """Aggregate a CSV column (sum|mean|min|max|count|invalid) and compare. args: path, column, op, where={col: value}, delimiter, locale, claimed|claim_file. `invalid` counts rows whose value is not a number"""
         path, column, op = need(args, "path", "column", "op")
         p = ctx.path(path)
         if not p.is_file():
             return CheckResult(FAIL, f"{path} does not exist")
-        if op not in ("sum", "mean", "min", "max", "count"):
-            raise ArgError("op must be sum|mean|min|max|count")
+        if op not in ("sum", "mean", "min", "max", "count", "invalid"):
+            raise ArgError("op must be sum|mean|min|max|count|invalid")
         where = args.get("where") or {}
         if not isinstance(where, dict):
             raise ArgError("where must be an object {column: value}")
@@ -242,6 +250,8 @@ class CalcVerifier(Verifier):
                 vals.append(v)
         if op == "count":
             computed = Decimal(len(rows))
+        elif op == "invalid":
+            computed = Decimal(bad)
         elif not vals:
             return CheckResult(FAIL, f"no numeric values in column {column}")
         elif op == "sum":
@@ -258,3 +268,66 @@ class CalcVerifier(Verifier):
         res = self._finish(computed, args, ctx, data)
         res.files.update(ctx.fingerprint([p]))
         return res
+
+    def check_csv_group(self, args, ctx):
+        """Per-group aggregate (a "total by region" table) checked against the output file: every group's line must show its recomputed value, optionally in order. args: path, group_by, column, op=sum, claim_file, order=desc|asc, tolerance=0.005, where, delimiter, locale"""
+        path, group_by, column, claim_file = need(args, "path", "group_by", "column", "claim_file")
+        op = args.get("op", "sum")
+        if op not in ("sum", "mean", "min", "max", "count"):
+            raise ArgError("op must be sum|mean|min|max|count")
+        order = args.get("order")
+        if order not in (None, "desc", "asc"):
+            raise ArgError("order must be desc or asc")
+        tol = _d(args.get("tolerance", "0.005"), "tolerance")
+        p, out = ctx.path(path), ctx.path(claim_file)
+        if not p.is_file():
+            return CheckResult(FAIL, f"{path} does not exist")
+        if not out.is_file():
+            return CheckResult(FAIL, f"{claim_file} does not exist")
+        text = ctx.read(p)
+        delim = args.get("delimiter") or (";" if text.count(";") > text.count(",") else ",")
+        reader = csv.DictReader(io.StringIO(text), delimiter=delim)
+        rows = list(reader)
+        header = [h for h in (reader.fieldnames or []) if h is not None]
+        for col in (group_by, column):
+            if col not in header:
+                return CheckResult(ERROR, f"column {col!r} not in {header}", files=ctx.fingerprint([p]))
+        where = args.get("where") or {}
+        rows = [r for r in rows if all(str(r.get(k, "")).strip() == str(v) for k, v in where.items())]
+        groups: dict[str, list] = {}
+        for r in rows:
+            key = str(r.get(group_by) or "").strip()
+            v = parse_number(r.get(column), args.get("locale", "auto"))
+            groups.setdefault(key, [])
+            if v is not None:
+                groups[key].append(v)
+        groups = {k: v for k, v in groups.items() if k and (v or op == "count")}
+        if not groups:
+            return CheckResult(FAIL, f"no groups with numeric values in {column}")
+        agg = {"sum": lambda v: sum(v, Decimal(0)), "mean": lambda v: sum(v, Decimal(0)) / len(v),
+               "min": min, "max": max, "count": lambda v: Decimal(len(v))}[op]
+        want = {k: agg(v) for k, v in groups.items()}
+        lines = ctx.read(out).splitlines()
+        # a group's line: the group name as a whole word (so "Norte" never matches "Nordeste"); first match wins
+        pos, bad = {}, []
+        for k, val in want.items():
+            rx = re.compile(r"(?<!\w)" + re.escape(k) + r"(?!\w)")
+            hit = next((i for i, ln in enumerate(lines) if rx.search(ln)), None)
+            if hit is None:
+                bad.append(f"{k}: not found")
+                continue
+            pos[k] = hit
+            nums = [n for _, n in extract_numbers(rx.sub(" ", lines[hit]), args.get("locale", "auto"))]
+            if not any(abs(n - val) <= tol for n in nums):
+                bad.append(f"{k}: expected {_fmt(val)}, line shows {[str(n) for n in nums][:4]}")
+        if order and len(pos) == len(want):
+            shown = sorted(pos, key=pos.get)
+            expected = sorted(want, key=lambda k: want[k], reverse=(order == "desc"))
+            if [want[k] for k in shown] != [want[k] for k in expected]:
+                bad.append(f"order is {shown}, expected {order} {expected}")
+        data = {"groups": {k: _fmt(v) for k, v in want.items()}, "op": op, "column": column, "group_by": group_by}
+        fp = ctx.fingerprint([p, out])
+        if bad:
+            return CheckResult(FAIL, f"{len(bad)} problem(s): " + "; ".join(bad)[:400], data, fp)
+        return CheckResult(PASS, f"{len(want)} group {op}(s) of {column} by {group_by} match{' in ' + order + ' order' if order else ''}",
+                           data, fp)

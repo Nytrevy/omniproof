@@ -141,8 +141,11 @@ def weakening(old: dict, new: dict) -> list[str]:
             out.append(f"{rid} changed from mandatory to optional")
         old_checks = {canonical(c) for c in r.get("checks", [])}
         new_checks = {canonical(c) for c in n.get("checks", [])}
-        if old_checks - new_checks:
-            out.append(f"{rid}: {len(old_checks - new_checks)} check(s) removed or altered")
+        gone = old_checks - new_checks
+        if gone:
+            names = ", ".join(sorted({f"{c.get('verifier')}.{c.get('type')}" for c in r.get("checks", [])
+                                      if canonical(c) in gone}))
+            out.append(f"{rid}: {len(gone)} check(s) removed or altered ({names})")
     added = sorted(set(new.get("allowed_test_edits") or []) - set(old.get("allowed_test_edits") or []))
     if added:
         out.append(f"allowed_test_edits extended with {added}")

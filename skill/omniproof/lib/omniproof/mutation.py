@@ -258,8 +258,13 @@ def choose(all_sites: list, limit: int, lines: set[int] | None = None) -> list[i
 
 
 def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_mutants: int = 6,
-          timeout: float | None = None, baseline_source: str | None = None) -> dict:
-    """Mutate `source_rel` (only lines changed since `baseline_source`, when given) and re-run the tests."""
+          timeout: float | None = None, baseline_source: str | None = None, extra_check=None) -> dict:
+    """Mutate `source_rel` (only lines changed since `baseline_source`, when given) and re-run the tests.
+
+    `test_cmd` may be None when `extra_check` is given. `extra_check(workspace_copy) -> bool` returns True when it
+    detects a fault (the contract's acceptance examples): a mutant is killed by the tests OR by it."""
+    if not test_cmd and extra_check is None:
+        raise ValueError("nothing to run against the mutants")
     root = Path(root).resolve()
     src_path = (root / source_rel).resolve()
     src_path.relative_to(root)  # raises if outside
@@ -279,21 +284,29 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
         shutil.copytree(root, ws, ignore=shutil.ignore_patterns(*ignore), symlinks=True)  # never follow links out of the project
         runner.allow_root(tmp)
         env = {"PYTHONPATH": str(ws)}
-        cmd = list(test_cmd)
+        cmd = list(test_cmd or [])
         if any("pytest" in str(a) for a in cmd):
             cmd += ["-x", "-q", "-p", "no:cacheprovider"]
-        base = runner.run(cmd, cwd=ws, timeout=timeout, env_extra=env)
-        if base.exit_code != 0:
-            return {"status": "error", "reason": "tests do not pass on the unmodified copy",
-                    "file": source_rel, "exit_code": base.exit_code}
-        per_timeout = max(10.0, base.duration_s * 3 + 5)
+        per_timeout = 30.0
+        if cmd:
+            base = runner.run(cmd, cwd=ws, timeout=timeout, env_extra=env)
+            if base.exit_code != 0:
+                return {"status": "error", "reason": "tests do not pass on the unmodified copy",
+                        "file": source_rel, "exit_code": base.exit_code}
+            per_timeout = max(10.0, base.duration_s * 3 + 5)
+        if extra_check is not None and extra_check(ws):
+            return {"status": "error", "reason": "acceptance examples do not pass on the unmodified copy", "file": source_rel}
         target = ws / source_rel
         results = []
         for idx in chosen:
             mutated, applied = mutate(source, idx)
             _wt(target, mutated)
-            r = runner.run(cmd, cwd=ws, timeout=per_timeout, env_extra=env)
-            killed = r.timed_out or r.exit_code != 0
+            killed = False
+            if cmd:
+                r = runner.run(cmd, cwd=ws, timeout=per_timeout, env_extra=env)
+                killed = r.timed_out or r.exit_code != 0
+            if not killed and extra_check is not None:
+                killed = bool(extra_check(ws))
             results.append({"mutation": applied[0] if applied else "?", "line": applied[1] if applied else 0,
                             "killed": killed})
         _wt(target, source)

@@ -14,7 +14,8 @@ from .contract import SCHEMA
 from .util import strip_accents
 
 MANDATORY = r"\b(must|shall|required?|need(s|ed)? to|have to|has to|never|always|deve(m|r[aá])?|precisa(m)?|" \
-            r"obrigat[oó]ri[oa]|necess[aá]ri[oa]|n[aã]o pode(m)?|nunca|sempre|tem que|garanta|garantir)\b"
+            r"obrigat[oó]ri[oa]|necess[aá]ri[oa]|n[aã]o pode(m)?|nunca|sempre|tem (que|de)|t[eê]m (que|de)|garanta|garantir|" \
+            r"exatamente|exactly)\b"
 OPTIONAL = r"\b(optional(ly)?|if possible|nice to have|ideally|bonus|could|may|opcional(mente)?|opcionais|se poss[ií]vel|" \
            r"idealmente|poderia|seria bom|de prefer[eê]ncia|preferencialmente|caso queira)\b"
 ACTION = r"\b(create|add|implement|fix|write|build|generate|calculate|compute|remove|update|return|support|" \
@@ -255,7 +256,10 @@ def analyze(text: str) -> dict:
         is_opt = re.search(strip_accents(OPTIONAL), c) is not None
         is_mand = re.search(strip_accents(MANDATORY), c) is not None
         has_action = re.search(strip_accents(ACTION), c) is not None
-        if not (has_action or is_mand or is_opt):
+        # a clause with no verb we know is still kept when it states something checkable (a number, a file, a
+        # quoted value, "=" or a column list): dropping it would silently lose a requirement
+        constraint = bool(NUM_RE.search(c) or FILE_RE.search(clause) or re.search(r"`[^`]+`|\"[^\"]+\"|=|:", clause))
+        if not (has_action or is_mand or is_opt or constraint):
             continue
         vague = sorted({v for v in VAGUE if re.search(r"(?<![\w-])" + re.escape(v) + r"s?(?![\w-])", c)})
         measurable = bool(NUM_RE.search(c) or FILE_RE.search(clause) or re.search(r"`[^`]+`|\"[^\"]+\"", clause))

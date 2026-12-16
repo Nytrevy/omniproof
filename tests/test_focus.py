@@ -234,3 +234,109 @@ def test_global_options_work_after_the_command_too(tmp_path, capsys):
     assert main(["triage", "Explique o que é uma API", "--root", str(tmp_path), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["level"] == "skip"
     assert main(["--root", str(tmp_path), "triage", "Explique o que é uma API"]) == 0
+
+
+# ------------------------------------------------------------------ acceptance examples count in mutation testing
+SLUG_OK = ("def clamp(x, lo, hi):\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\n")
+
+
+def _clamp_case(project, cases, tests=None):
+    files = {"num.py": "def other():\n    return 1\n", "tests/test_other.py": "from num import other\n\ndef test_other():\n    assert other() == 1\n"}
+    ws = project(files, contract([{"id": "R1", "text": "implement clamp", "checks": [
+        {"verifier": "code", "type": "examples", "args": {"path": "num.py", "function": "clamp", "cases": cases}}]}]))
+    ws.baseline()
+    ws.freeze()
+    write_files(ws.root, {"num.py": "def other():\n    return 1\n\n\n" + SLUG_OK, **(tests or {})})
+    return ws.run()
+
+
+def test_strong_examples_alone_satisfy_mutation_testing(project):
+    cases = [{"args": [5, 0, 3], "expect": 3}, {"args": [-1, 0, 3], "expect": 0}, {"args": [2, 0, 3], "expect": 2},
+             {"args": [0, 0, 3], "expect": 0}, {"args": [3, 0, 3], "expect": 3}]
+    rep = _clamp_case(project, cases)
+    assert rep["status"] == "VERIFIED", [f["rule"] for f in rep["audit_findings"]]
+    # killed by the examples alone; the two survivors are equivalent (x < lo vs x <= lo returns lo == x)
+    weak = [f for f in rep["audit_findings"] if f["rule"] == "AUD-WEAK-TESTS"]
+    assert [f["severity"] for f in weak] == ["warning"] and "contract examples caught 3/5" in weak[0]["message"]
+
+
+def test_weak_examples_are_caught_by_mutation_testing(project):
+    rep = _clamp_case(project, [{"args": [2, 0, 3], "expect": 2}])  # only the middle: every bound mutant survives
+    assert "AUD-WEAK-TESTS" in rules(rep["audit_findings"], "blocking") and rep["status"] != "VERIFIED"
+
+
+def test_a_changed_frozen_expectation_escalates_to_the_user(project):
+    ws = project(FILES, contract([{"id": "R1", "text": "implement sub", "checks": [
+        {**SUB, "args": {**SUB["args"], "cases": [{"args": [5, 3], "expect": 3}]}}]}]))  # the agent's arithmetic slip
+    ws.baseline()
+    ws.freeze()
+    write_files(ws.root, {"calc.py": ADD_PY + "\n\ndef sub(a, b):\n    return a - b\n"})
+    ws.contract_path.write_text(json.dumps(contract([{"id": "R1", "text": "implement sub", "checks": [SUB]}])))
+    ws.freeze("the expected value was wrong")  # corrected by the agent itself, without the user
+    rep = ws.run()
+    weak = [f for f in rep["audit_findings"] if f["rule"] == "AUD-CONTRACT-WEAKENED"]
+    assert weak and "code.examples" in weak[0]["message"]
+    assert rep["next_action"]["action"] == "ESCALATE" and "only the user" in rep["next_action"]["why"]
+
+
+# ------------------------------------------------------------------ checks the live trial showed were missing
+def test_csv_group_checks_a_whole_table_in_one_check(ctx, tmp_path):
+    from omniproof.verifiers.calc import CalcVerifier
+    write_files(tmp_path, {"v.csv": "id,regiao,valor\n1,Norte,10.50\n2,Nordeste,20\n3,Norte,5\n4,Sul,n/a\n5,Sul,1\n",
+                           "r.md": "| Região | Total |\n|---|---|\n| Nordeste | R$ 20,00 |\n| Norte | R$ 15,50 |\n| Sul | 1.00 |\n"})
+    a = {"path": "v.csv", "group_by": "regiao", "column": "valor", "claim_file": "r.md", "order": "desc"}
+    r = CalcVerifier().run("csv_group", a, ctx)
+    assert r.status == "pass", r.summary
+    write_files(tmp_path, {"r.md": "| Norte | 15,50 |\n| Nordeste | 20,00 |\n| Sul | 1,00 |\n"})
+    assert "order" in CalcVerifier().run("csv_group", a, ctx).summary
+    write_files(tmp_path, {"r.md": "| Nordeste | 20,00 |\n| Norte | 15,40 |\n| Sul | 1,00 |\n"})
+    r = CalcVerifier().run("csv_group", a, ctx)
+    assert r.status == "fail" and "Norte: expected 15.5" in r.summary
+    inv = CalcVerifier().run("csv_aggregate", {"path": "v.csv", "column": "valor", "op": "invalid", "claimed": 1}, ctx)
+    assert inv.status == "pass"
+
+
+def test_list_items_counts_and_patterns(ctx, tmp_path):
+    from omniproof.verifiers.document import DocumentVerifier
+    write_files(tmp_path, {"r.md": "# T\n- a [fonte: x]\n- b [fonte: y]\n\n```\n- not an item\n```\n1. c [fonte: z]\n"})
+    v = DocumentVerifier()
+    assert v.run("list_items", {"path": "r.md", "exact": 3, "each_matches": r"\[fonte: \w+\]"}, ctx).status == "pass"
+    assert "expected exactly 2" in v.run("list_items", {"path": "r.md", "exact": 2}, ctx).summary
+    assert v.run("list_items", {"path": "r.md", "each_matches": "zzz"}, ctx).status == "fail"
+
+
+def test_init_keeps_constraint_sentences_without_a_verb():
+    from omniproof.requirements import analyze
+    a = analyze("Gere tabela.csv com a tabela SAC. Colunas, nesta ordem: parcela,juros,saldo. "
+                "Valores com 2 casas decimais. A soma das amortizações tem de dar exatamente 10000.00.")
+    texts = [r["text"] for r in a["requirements"]]
+    assert len(texts) == 4 and any("Colunas" in t for t in texts) and any("10000.00" in t for t in texts)
+
+
+def test_an_ambiguous_thousands_claim_is_read_both_ways(ctx, tmp_path):
+    from omniproof.verifiers.calc import CalcVerifier
+    write_files(tmp_path, {"r.md": "Clientes: +1.500\nPreço: 2.675\n"})
+    v = CalcVerifier()
+    ok = v.run("expression", {"expr": "13900-12400", "claim_file": "r.md", "claim_regex": r"Clientes: \+([\d.]+)"}, ctx)
+    assert ok.status == "pass" and "thousands" in ok.data["separator"]
+    # a real decimal is still a decimal, and a wrong value still fails
+    assert v.run("expression", {"expr": "2.675", "claim_file": "r.md", "claim_regex": r"Preço: ([\d.]+)"}, ctx).status == "pass"
+    assert v.run("expression", {"expr": "1400", "claim_file": "r.md", "claim_regex": r"Clientes: \+([\d.]+)"}, ctx).status == "fail"
+    assert v.run("expression", {"expr": "1500", "locale": "en", "claim_file": "r.md",
+                                "claim_regex": r"Clientes: \+([\d.]+)"}, ctx).status == "fail"
+
+
+def test_mutation_probe_runs_every_test_check_not_only_the_last(project):
+    # the last check runs one narrow test node; the strong tests are in another check
+    narrow = {"tests/test_narrow.py": "from calc import add\n\ndef test_type():\n    assert isinstance(add(1, 1), int)\n"}
+    ws = project({**FILES, **narrow}, contract([
+        {"id": "R1", "text": "add works", "checks": [{"verifier": "code", "type": "pytest", "args": {"args": ["tests/test_calc.py"]}}]},
+        {"id": "R2", "text": "add returns int", "checks": [
+            {"verifier": "code", "type": "pytest", "args": {"args": ["tests/test_narrow.py::test_type"]}}]}]))
+    ws.baseline()
+    ws.freeze()
+    write_files(ws.root, {"calc.py": ADD_PY.replace("    return age >= 18\n", "    limit = 18\n    return age >= limit\n")})
+    rep = ws.run()
+    assert "AUD-MUTATION-OK" in rules(rep["audit_findings"], "info")
+    assert "AUD-WEAK-TESTS" not in rules(rep["audit_findings"], "blocking"), \
+        [f["message"] for f in rep["audit_findings"] if f["rule"].startswith("AUD-MUT") or f["rule"] == "AUD-WEAK-TESTS"]
