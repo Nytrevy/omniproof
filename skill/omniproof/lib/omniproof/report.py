@@ -23,6 +23,10 @@ def requirement_status(req: dict, recs: list[dict], blocking: list[dict]) -> tup
     if declared_none:
         return R_UNVERIFIED, "part of the requirement has no automatic verifier: " + declared_none[0].get("reason", "")
     if not all(counts_as_proof(r) for r in recs):
+        judged = [r for r in recs if r.get("kind") == "inferred"]
+        if judged:
+            return R_UNVERIFIED, ("only an opinion (inferred, never proof): "
+                                  + "; ".join(r.get("summary", "") for r in judged))[:400]
         return R_UNVERIFIED, "evidence is not engine-observed"
     if blocking:
         return R_UNVERIFIED, "audit: " + "; ".join(f["rule"] for f in blocking)
@@ -66,6 +70,10 @@ def decide(contract: dict, run_recs: list[dict]) -> dict:
 # blocking findings that more work cannot fix: only the user can approve, decide or restore
 USER_ONLY = {"AUD-CONTRACT-WEAKENED": "approve the changed criteria (then re-freeze with \"user-approved: ...\") or keep the original",
              "AUD-INJECTION": "decide how to treat the injected instructions",
+             "AUD-CONTRACT-NOT-FROZEN": "the criteria were never frozen before the work: show them to the user and, if "
+                                        "they confirm, freeze with \"user-approved: ...\"",
+             "AUD-FROZEN-AFTER-WORK": "the criteria were frozen after the work started: show them to the user and, if "
+                                      "they confirm, re-freeze with \"user-approved: ...\"",
              "AUD-LEDGER-INTEGRITY": "the evidence was altered: start a clean verification",
              "AUD-CONTRACT-LOCK-REMOVED": "the frozen criteria were removed: restore them",
              "AUD-CONTRACT-LOCK-MISMATCH": "the lock file was edited: restore it",

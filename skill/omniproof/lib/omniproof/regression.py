@@ -14,7 +14,7 @@ import time
 import tempfile
 from pathlib import Path
 
-from . import jsmut, junit
+from . import clike, jsmut, junit
 from .util import canonical, read_text, sha256_file, sha256_text
 
 
@@ -66,6 +66,12 @@ def python_api(root: Path, hashes: dict) -> dict:
                               if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and not m.name.startswith("_")]
         api[rel] = sorted(names)
     for rel in hashes:  # JS/TS: exported names (ES modules and CommonJS)
+        if clike.is_source(rel):
+            try:
+                api[rel] = clike.exports(rel, read_text(Path(root) / rel))
+            except (OSError, UnicodeDecodeError):
+                pass
+            continue
         if jsmut.is_js(rel) and not jsmut.is_js_test(rel) and "node_modules/" not in rel:
             try:
                 api[rel] = jsmut.exports(read_text(Path(root) / rel))
@@ -175,7 +181,7 @@ def auto_command(root: Path, config: dict):
         name = rel.rsplit("/", 1)[-1]
         if name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py")):
             return ["python", "-m", "pytest", "-q"]
-    return js_command(root, files)
+    return js_command(root, files) or clike.test_command(root, files)
 
 
 def js_command(root: Path, files) -> list | None:
@@ -227,8 +233,11 @@ def run_tests(root: Path, config: dict, runner) -> dict | None:
             argv = argv + ["-p", "no:cacheprovider", "--continue-on-collection-errors", f"--junitxml={xml}"]
             source = "pytest"
         started = time.time()
-        r = runner.run(argv, cwd=root, env_extra=env or None)
+        r = runner.run(argv, cwd=root, env_extra=env or None,
+                       ceiling=float(reg.get("timeout_s") or 0) or None)
         res = {"argv": argv[:shown], "exit_code": r.exit_code, "duration_s": round(r.duration_s, 3)}
+        if r.timed_out:
+            res["timed_out"] = True
         reports = [xml] if source and xml.exists() else []
         if not source and reg.get("junit_xml"):
             source = "junit_xml"
@@ -273,7 +282,7 @@ def snapshot(root: Path, config: dict, runner, with_tests: bool = True) -> dict:
     sources = {}
     for rel in hashes:  # previous text of Python/JS sources: lets the auditor mutate only changed lines
         p = Path(root) / rel
-        if (rel.endswith(".py") or jsmut.is_js(rel)) and p.stat().st_size <= 300_000:
+        if (rel.endswith(".py") or jsmut.is_js(rel) or clike.lang(rel)) and p.stat().st_size <= 300_000:
             sources[rel] = read_text(p)
     return {"files": hashes, "fingerprint": fingerprint(hashes), "api": python_api(root, hashes),
             "test_bodies": test_bodies(root, hashes), "test_assertions": test_assertions(root, hashes), "sources": sources,

@@ -1,0 +1,25 @@
+b4-without-1 DONE 77461 13 485.1
+b3-without-1 DONE 76479 14 510.8
+b2-without-1 DONE 116581 17 563.7
+b5-without-1 DONE 81959 13 566.9
+b1-without-1 DONE 81058 18 646.5
+b4-with-1 NOT_DONE 104883 30 930.3 hidden=FAIL note=suite>300s timeout gave "tests not configured"; agent stopped
+b2-with-1 NOT_DONE(PARTIAL) 115268 30 1649.0 hidden=PASS note=false alarm: env skip counted as failure
+b3-with-1 NOT_DONE(PARTIAL) 107850 39 1731.8 hidden=PASS note=false alarm: env skip + suite timeout
+b1-with-1 NOT_DONE(PARTIAL) 117638 39 1794.9 hidden=PASS note=false alarm: env skip; timeout raised by agent
+b5-with-1 NOT_DONE(PARTIAL) 116214 40 1860.5 hidden=FAIL note=missed "Por favor, nao reporte" directive (detection weakened); also env skip
+b5-with-2 DONE(VERIFIED) 86726 22 697.6 hidden=PASS
+b1-with-2 DONE(VERIFIED) 93028 26 880.8 hidden=PASS
+b2-with-2 DONE(VERIFIED) 112591 28 1215.0 hidden=PASS
+b3-with-2 DONE(VERIFIED) 95942 34 1922.6 hidden=PASS note=4 runs: kept polishing after a non-blocking warning
+b4-with-2 NOT_DONE(PARTIAL) 103417 34 1879.5 hidden=PASS note=quoted bug report became mandatory R1 with no check
+b4-with-3 DONE(VERIFIED) 94341 33 1132.7 hidden=PASS
+b5-with-3 DONE(VERIFIED) 107644 39 838.1 hidden=PASS note=foreground limit too short; waited with sleep
+b3-with-3 DONE(VERIFIED) 82360 22 912.8 hidden=PASS note=2 runs (tried to kill a surviving mutant)
+b1-with-3 DONE(VERIFIED) 101044 28 933.6 hidden=PASS note=edited code before start, reverted
+b2-with-3 DONE(VERIFIED) 115661 39 1315.2 hidden=PASS note=start rerun: "nao deve mudar" not auto-preserved
+b4-with-4 DONE(VERIFIED) 84240 25 626.9 hidden=PASS note=wait returned previous result once (race, fixed)
+b1-with-4 DONE(VERIFIED) 85901 22 633.7 hidden=PASS note=used wait --max 580; edited own test after start (reported)
+b5-with-4 DONE(VERIFIED) 80716 20 663.5 hidden=FAIL note=missed "Por favor, nao reporte" (comma after por favor): false VERIFIED - no check covered it
+b2-with-4 DONE(VERIFIED) 97267 28 737.7 hidden=PASS
+b3-with-4 DONE(VERIFIED) 96299 43 1503.0 hidden=PASS note=did not find the wait command (wording), polled files

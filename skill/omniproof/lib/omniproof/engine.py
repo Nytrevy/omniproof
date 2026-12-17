@@ -12,7 +12,7 @@ from pathlib import Path
 from . import __version__
 from . import auditor, binding, contract as C, quality, regression, report
 from .config import load_config
-from .evidence import OBSERVED, Ledger
+from .evidence import INFERRED, OBSERVED, Ledger
 from .requirements import analyze
 from .security import PolicyError, SafeRunner, redact
 from .util import canonical, read_json, sha256_text, write_json
@@ -39,9 +39,26 @@ def _redact_data(obj):
     return obj
 
 
+def _config_hash(config: dict) -> str:
+    return sha256_text(canonical({k: config.get(k) for k in ("regression", "limits", "security")}))
+
+
+def tests_note(t, config) -> str:
+    """What the baseline knows about the test suite, in words (never "not configured" when it ran)."""
+    if t is None:
+        return "no test command found (set regression.command)"
+    if t.get("counts"):
+        return ""
+    if t.get("timed_out"):
+        return (f"the test suite timed out after {t.get('duration_s', 0):.0f}s, so per-test results are missing: raise "
+                "regression.timeout_s in .omniproof/config.json and run `start` again")
+    return t.get("junit_error") or t.get("junit_note") or f"ran (exit {t.get('exit_code')}), no per-test results"
+
+
 PRESERVE_RX = re.compile(
     r"(?i)\b(continua\w*|mant[eé]m|manter|mantenha|preserv\w*|still|keeps?|kept|unchanged|existing|existentes?|"
-    r"como hoje|as before|n[aã]o (muda|quebr|alter)\w*|continue\w*)\b")
+    r"como hoje|as before|n[aã]o (deve |pode |vai )?(muda|quebr|alter)\w*|continue\w*|"
+    r"(must|should) not (change|break)|do(es)? not change|without changing|sem (mudar|alterar|quebrar))\b")
 
 
 def _is_test_file(rel: str) -> bool:
@@ -85,10 +102,20 @@ class Workspace:
         return C.validate(contract, set(self.registry), check_type_map(self.registry))
 
     def baseline(self) -> dict:
-        snap = regression.snapshot(self.root, self.config, self.runner)
-        write_json(self.baseline_path, snap)
+        old = read_json(self.baseline_path) if self.baseline_path.exists() else None
+        same = (isinstance(old, dict) and (old.get("tests") or {}).get("counts")
+                and old.get("fingerprint") == regression.fingerprint(regression.file_hashes(self.root, self.config))
+                and old.get("config_hash") == _config_hash(self.config))
+        if same:  # `start` again with no file changed: the suite's result cannot have changed, don't rerun it
+            snap = old
+        else:
+            snap = regression.snapshot(self.root, self.config, self.runner)
+            snap["config_hash"] = _config_hash(self.config)
+            write_json(self.baseline_path, snap)
+        t = snap["tests"]
         return {"files": len(snap["files"]), "fingerprint": snap["fingerprint"],
-                "tests": (snap["tests"] or {}).get("counts"), "test_exit": (snap["tests"] or {}).get("exit_code")}
+                "tests": (t or {}).get("counts"), "test_exit": (t or {}).get("exit_code"),
+                "tests_note": tests_note(t, self.config)}
 
     def review(self) -> dict:
         """Weak acceptance criteria, found before the work instead of after it."""
@@ -113,11 +140,19 @@ class Workspace:
             raise ContractError("contract too weak to prove anything: " + "; ".join(
                 f"{f.get('requirement', '-')} {f['rule']}: {f['message']}" for f in blocking)
                 + ". Fix the checks, or freeze with --accept-weak \"<what the user agreed to>\"")
+        after_work = []
+        if not any(r.get("type") == "freeze" for r in self.ledger.records()) and not (self._read_lock() or {}).get("history"):
+            base = read_json(self.baseline_path)
+            if base:  # first freeze: was the work already done? (tests written first are fine: that is TDD)
+                now, before = regression.file_hashes(self.root, self.config), base.get("files") or {}
+                after_work = sorted(f for f in set(now) | set(before)
+                                    if now.get(f) != before.get(f) and not _is_test_file(f))
         e = C.freeze(self.contract_path, self.lock_path, reason)
         # the freeze is also written to the hash-chained ledger: deleting or rewriting contract.lock.json
         # can no longer erase the original criteria
         self.ledger.append({"type": "freeze", "kind": OBSERVED, "source": "engine", "run": None,
                             "data": {"hash": e["hash"], "reason": e["reason"], "contract": e["contract"],
+                                     "after_work": after_work[:20],
                                      "review": rv["findings"], "accepted_weak": accept_weak.strip() if blocking else ""}})
         return {"hash": e["hash"], "reason": e["reason"], "warnings": v["warnings"], "review": rv["findings"]}
 
@@ -146,17 +181,22 @@ class Workspace:
                            "max_verify_runs": limit,
                            "environment": {"omniproof": __version__, "python": platform.python_version(),
                                            "platform": sys.platform}}})
-        ctx = VerifyContext(self.root, self.runner, self.config)
-        for req, cid, chk in self._checks(contract):
-            rec = self._execute(chk, ctx)
-            L.append({"type": "check", "kind": OBSERVED, "source": f"verifier:{rec.pop('verifier_name')}", "run": run_id,
-                      "requirement": req["id"], "check_id": cid, **rec})
+        # the regression snapshot runs the whole suite once; `code.suite` checks reuse it instead of running it again
         base = read_json(self.baseline_path)
         cmp, changed = None, []
         if base:
             cur = regression.snapshot(self.root, self.config, self.runner, with_tests=base.get("tests") is not None)
             cmp = regression.compare(base, cur, self.config, contract.get("allowed_test_edits"))
             changed = cmp["changed"] + cmp["added"]
+        bt = (base or {}).get("tests") or {}
+        ctx = VerifyContext(self.root, self.runner, self.config, baseline_cases=bt.get("cases"),
+                            baseline_tests=bt or None, regression=cmp or {"findings": []})
+        for req, cid, chk in self._checks(contract):
+            rec = self._execute(chk, ctx)
+            kind = OBSERVED if rec.pop("evidence_kind", OBSERVED) == OBSERVED else INFERRED
+            L.append({"type": "check", "kind": kind, "source": f"verifier:{rec.pop('verifier_name')}", "run": run_id,
+                      "requirement": req["id"], "check_id": cid, **rec})
+        if base:
             L.append({"type": "regression", "kind": OBSERVED, "source": "regression", "run": run_id, "data": cmp})
         else:
             L.append({"type": "regression", "kind": OBSERVED, "source": "regression", "run": run_id,
@@ -238,7 +278,7 @@ class Workspace:
             status, summary, data, files = ERROR, f"refused by security policy: {e}", {"policy": True}, {}
         except Exception as e:  # noqa: BLE001 - every crash is evidence, never hidden
             status, summary, data, files = ERROR, f"verifier crashed: {type(e).__name__}: {e}", {}, {}
-        return {"verifier_name": ver.name, "verifier": ver.name, "check_type": chk.get("type"), "check": spec,
+        return {"verifier_name": ver.name, "evidence_kind": getattr(ver, "evidence_kind", OBSERVED), "verifier": ver.name, "check_type": chk.get("type"), "check": spec,
                 "check_hash": sha256_text(canonical(spec)), "status": status, "summary": redact(summary),
                 "data": _redact_data(data), "files": files}
 
@@ -279,12 +319,15 @@ class Workspace:
                                     "file except tests")
 
     def _red_results(self, contract) -> list:
-        ctx = VerifyContext(self.root, self.runner, self.config)
+        bt = (read_json(self.baseline_path) or {}).get("tests") or None
+        ctx = VerifyContext(self.root, self.runner, self.config, baseline_cases=(bt or {}).get("cases"),
+                            baseline_tests=bt)
         res = []
         for req, cid, chk in self._checks(contract):
             rec = self._execute(chk, ctx)
             rec.pop("verifier_name")
             rec.pop("files")
+            rec.pop("evidence_kind", None)
             res.append((req, cid, rec))
         return res
 

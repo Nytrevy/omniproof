@@ -36,6 +36,8 @@ The engine spends 0 LLM tokens; the agent only reads a short report.
 | H. Contract Review | `quality.py` | Looks only at the contract and the request, before the work: no check, structural-only proof, checks that cannot fail, vague words, unused examples, open questions. Blocking findings stop `freeze`. `omniproof red` (in `engine.py`) runs the frozen checks before the work and records the results as `red` ledger records, which never count as proof. |
 | Test binding | `binding.py` | Reads test names: `test_r3_…` (or a `TestR3…` class) proves R3. `start` adds a `code.pytest` check with exactly those tests to each requirement that has none, or only checks `init` drafted. |
 | JS/TS support | `jsmut.py` | Masks strings, comments and templates, then mutates the remaining text; lists ES and CommonJS exports for the API snapshot. |
+| Go / Rust support | `clike.py` | Masking (strings, runes/chars, comments), mutation sites and exported names for Go and Rust; `go test ./...` / `cargo test` when there is a go.mod / Cargo.toml. |
+| Opinions | `plugins/judge.py`, `Verifier.evidence_kind` | A verifier declares `evidence_kind = "inferred"`; its records are stored as inferred and never count as proof. |
 | Link check | `netcheck.py` | Opt-in existence check of remote links (`network.link_check`): no automatic redirects, every hop re-checked, private/loopback/reserved addresses refused. |
 | Security | `security.py` | Safe command runner (no shell, executable allowlist, denylist, timeout, output cap, secret-free env), path confinement, secret redaction, injection detection. |
 | Config | `config.py` | Defaults in code + YAML/JSON override (PyYAML optional). |

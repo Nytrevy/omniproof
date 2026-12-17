@@ -31,6 +31,24 @@ with the standard library only. Before an agent says "done", it has to:
 
 What the agent says is recorded as `claimed` and **never** counts as proof. The engine spends no LLM tokens.
 
+## See it in two minutes
+
+```bash
+python demo/run_demo.py
+```
+
+The request: *10% off orders above 100.00, rounded to cents, with three examples*. The "agent" delivers a fix and its
+own test passes. OMNIPROOF still says no, and why:
+
+```
+OMNIPROOF UNVERIFIED  (run-001)
+  NEXT: FIX — fix only the items below, then run again · 7 run(s) left
+  R1     M FAILED      2/3 acceptance example(s) failed: total([[50, 2]]): expected 100.0, got 90.0; ...
+```
+
+The fix gave the discount at exactly 100.00 and forgot the rounding. After the correct fix: `VERIFIED`, `NEXT: STOP`.
+The demo runs in a temporary folder and touches nothing else.
+
 ## Isn't this just acceptance criteria and TDD?
 
 Mostly, yes, and that is the point. Acceptance criteria, executable specifications and TDD work; agents skip them.
@@ -74,6 +92,14 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Requires Python 3.9+. PyYAML is optional (only for YAML configs).
 
+**As a Claude Code plugin** (Claude Code 2.1.275 or later; the skill is then `/omniproof:omniproof`):
+
+```
+/plugin install omniproof --marketplace Nytrevy/omniproof
+```
+
+**From a clone:**
+
 ```bash
 git clone https://github.com/Nytrevy/omniproof.git
 cd omniproof
@@ -97,11 +123,13 @@ or you can type `/omniproof`. The skill runs these steps; to run them by hand in
 
 ```bash
 OP="python $HOME/.claude/skills/omniproof/scripts/omniproof.py"   # or: OP=omniproof  (after pip install .)
-$OP init "Add truncate(text, n) to textutils.py"   # writes a draft .omniproof/contract.json
-# edit .omniproof/contract.json: real checks, the user's answers in "decisions", "scope"
-$OP start                                          # review + baseline + freeze + red, BEFORE the work
-# ... do the work, fill "claims" in the contract ...
-$OP run                                            # verify, audit, report, NEXT: STOP | FIX | ESCALATE
+$OP init - <<'EOF'                                  # the request, verbatim -> .omniproof/contract.json (R1..Rn)
+Add truncate(text, n) to textutils.py: truncate("abcdef", 3) -> "abc"
+EOF
+# write tests named after the requirement they prove: def test_r1_cuts_long_text(): ...  (they must fail now)
+$OP start                                          # bind tests, review, baseline, red run, freeze: BEFORE the work
+# ... do the work ...
+$OP run                                            # verify, regression, audit, report, NEXT: STOP | FIX | ESCALATE
 $OP check-report                                   # was the report forged or is it stale?
 ```
 
@@ -112,6 +140,30 @@ $OP check-report                                   # was the report forged or is
 | [reference/contract.md](skill/omniproof/reference/contract.md) | the contract format and freeze rules |
 | [config/omniproof.yaml](skill/omniproof/config/omniproof.yaml) | every limit and policy you can configure |
 
+## In CI (GitHub Actions)
+
+Commit `.omniproof/contract.json` and `.omniproof/contract.lock.json` (and `baseline.json` for regression checks).
+Each pull request then re-runs every check independently of the agent that did the work:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write          # only for comment: "true"
+jobs:
+  omniproof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Nytrevy/omniproof@v0.7.0
+        with:
+          install: pip install -e .      # your project's test dependencies
+          fail-on: PARTIALLY_VERIFIED    # or UNVERIFIED, or never
+          comment: "true"
+```
+
+The report goes to the job summary (and the PR, with `comment`); `check-report` runs too, so a forged or stale
+report fails the job.
+
 ## Reading the report
 
 | Status | Exit code | Meaning |
@@ -120,6 +172,7 @@ $OP check-report                                   # was the report forged or is
 | `PARTIALLY_VERIFIED` | 1 | some mandatory requirements are proven, others are not |
 | `UNVERIFIED` | 2 | none are proven, or there is no evidence (also used for invalid input) |
 | refused | 3 | the security policy or the run budget stopped the verification |
+| still running | 5 | only from `wait`: the `start`/`run` it waits for has not ended yet (call `wait` again) |
 
 Each requirement shows VERIFIED, FAILED or UNVERIFIED with its evidence. Blocking findings say what to fix, and the
 report always lists the **limitations** of the verification. Every rule is explained in
@@ -152,23 +205,26 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 
 ### With real agents
 
-Three hard tasks were given to fresh Haiku agents, with and without the skill, and judged by hidden checks the
-agents never saw: stock orders (12 rules), a payroll with progressive taxes (12 rules) and a multi-file shop with
-coupons, shipping and a report (14 rules, 4 files, existing tests that must keep passing). Latest version, 9 runs
-per side ([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md) has every round: 36 runs with the skill in all,
-none of them a false VERIFIED).
+Five bugs that really existed in OMNIPROOF were put back into a copy of the repository (103 files, a 4.5-minute test
+suite). Fresh Haiku agents got the user's bug report, with and without the skill, and were judged by hidden tests
+they never saw. Latest version, one run per bug and side ([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md) has
+every round, including the earlier hard tasks: 56 runs with the skill in all).
 
 | | Without OMNIPROOF | **With OMNIPROOF** |
 |---|---|---|
-| Rules met (hidden checks) | 9 of 9 runs, all rules | **9 of 9 runs, all rules** |
-| Reported VERIFIED | — | **9 of 9** |
-| Reported VERIFIED while a hidden check failed | — | **0** |
-| Median tokens per run | 59,474 | **83,169** (+40%) |
-| Median time per run | 32 s | **141 s** |
+| Bugs fixed (hidden tests) | 5 of 5 | **4 of 5** |
+| Reported VERIFIED | — | 5 of 5 |
+| Reported VERIFIED while a hidden test failed | — | **1** (b5) |
+| Median tokens per run | 81,058 | **85,901** (+6%) |
+| Median time per run | 564 s | **664 s** (1.2×) |
 
-The agents made no mistake on these tasks even without the skill, so these runs measure the cost and show that no
-false VERIFIED was given; they do not show OMNIPROOF catching more errors. The fixed benchmark above is where the
-agent is wrong.
+- **Cost:** close to working without the skill. The skill now reuses one run of the project's suite for every check
+  and `wait` stops agents from sleeping past the end of a run.
+- **The false VERIFIED:** in b5 the agent narrowed a detector and lost one phrasing the request never spelled out.
+  Its tests, the request's examples and the existing tests all passed, so OMNIPROOF verified it. OMNIPROOF proves
+  what the contract asks; a missing case in the contract is not caught.
+- **What these runs do not show:** the agents without the skill fixed all five bugs, so the skill could not catch a
+  mistake the other side made. Where the agent is wrong, the fixed benchmark above is the measure.
 
 Method, per-set results and threats to validity: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md). Reproduce with `python benchmark/run_benchmark.py`.

@@ -1,0 +1,98 @@
+name: OMNIPROOF verify
+description: Re-run the OMNIPROOF verification of a frozen contract in CI and publish the proof report.
+author: OMNIPROOF contributors
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  root:
+    description: Project folder that holds .omniproof/ (contract.json, contract.lock.json and, for regression, baseline.json).
+    default: "."
+  python-version:
+    description: Python used to run the engine and the project's tests.
+    default: "3.12"
+  install:
+    description: "Extra command run before verifying, to install the project test dependencies, e.g. pip install -e .[test]"
+    default: ""
+  fail-on:
+    description: "Fail the job when the status is at or below this level: UNVERIFIED, PARTIALLY_VERIFIED, or never."
+    default: PARTIALLY_VERIFIED
+  comment:
+    description: "Post the report as a pull request comment (needs the pull-requests write permission)."
+    default: "false"
+  github-token:
+    description: Token for the PR comment.
+    default: ${{ github.token }}
+
+outputs:
+  status:
+    description: VERIFIED, PARTIALLY_VERIFIED or UNVERIFIED.
+    value: ${{ steps.verify.outputs.status }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install test runner
+      shell: bash
+      run: python -m pip install --disable-pip-version-check -q pytest
+
+    - name: Install project dependencies
+      if: ${{ inputs.install != '' }}
+      shell: bash
+      working-directory: ${{ inputs.root }}
+      env:
+        OP_INSTALL: ${{ inputs.install }}
+      run: bash -c "$OP_INSTALL"
+
+    - name: Verify
+      id: verify
+      shell: bash
+      working-directory: ${{ inputs.root }}
+      env:
+        OP: ${{ github.action_path }}/skill/omniproof/scripts/omniproof.py
+        ROOT: ${{ inputs.root }}
+      run: |
+        if [ ! -f .omniproof/contract.json ] || [ ! -f .omniproof/contract.lock.json ]; then
+          echo "::error::No frozen contract in $ROOT/.omniproof (commit contract.json and contract.lock.json)"
+          exit 3
+        fi
+        set +e
+        python "$OP" run
+        code=$?
+        set -e
+        python "$OP" check-report
+        case $code in
+          0) status=VERIFIED ;;
+          1) status=PARTIALLY_VERIFIED ;;
+          2) status=UNVERIFIED ;;
+          *) echo "::error::OMNIPROOF refused to run (exit $code)"; exit $code ;;
+        esac
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        [ -f .omniproof/report.md ] && cat .omniproof/report.md >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Comment on the pull request
+      if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      working-directory: ${{ inputs.root }}
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: gh pr comment "$PR" --body-file .omniproof/report.md
+
+    - name: Apply the failure threshold
+      shell: bash
+      env:
+        STATUS: ${{ steps.verify.outputs.status }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        case "$FAIL_ON:$STATUS" in
+          never:*) exit 0 ;;
+          UNVERIFIED:UNVERIFIED) exit 1 ;;
+          PARTIALLY_VERIFIED:UNVERIFIED|PARTIALLY_VERIFIED:PARTIALLY_VERIFIED) exit 1 ;;
+          *) exit 0 ;;
+        esac

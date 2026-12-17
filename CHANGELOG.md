@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.7.0
+Faster for agents, more ways to adopt it, more languages, and the first live test on real bugs (OMNIPROOF's own past
+bugs, reintroduced). Numbers in [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md). That test also produced the
+first false VERIFIED in the live runs (a contract that listed two cases of a property and missed a third); it is
+documented, not hidden.
+
+### Less time and fewer tokens per task
+- **`code.suite`: "existing tests keep passing" without a second run of the suite.** It reads the regression run that
+  `run` already does (every test that passed before still passes). `init` drafts it for sentences like "os testes
+  existentes devem continuar passando". On a project whose suite takes ~4.5 min, `start` and each `run` used to run
+  it twice; now once.
+- **`start` again with nothing changed reuses the baseline** instead of rerunning the suite.
+- **The suite has its own time limit**, `regression.timeout_s` (default 900 s). A suite longer than the per-check
+  limit used to lose its per-test results silently ("tests not configured"); `start` now says it timed out and how
+  to raise the limit.
+- **`omniproof wait`**: agent tools stop foreground commands after a few minutes and move them to the background; agents then polled with `sleep 200`-`sleep 420` and often slept past the end (in one live run, 27 of 38 minutes). `wait` returns the moment the `start`/`run` ends, with its output and exit code, or after `--max` seconds (exit 5, call again).
+- `start`/`run` print a line before the long wait saying to wait in the foreground or with `wait`.
+- `SKILL.md`: run only your own tests while working; delete lines of the request that are only context; don't touch
+  the code before the tests; after `STOP`, warnings go to the user, no more work.
+- **Measured** on five real bugs (Haiku, one run per bug): median 115,268 tokens and 1,732 s with 0.6.0, then
+  95,942 / 1,215 s, 101,044 / 934 s and, with all of the above, **85,901 tokens / 664 s**, against 81,058 / 564 s
+  without the skill (+6% tokens, 1.2x time).
+
+### Fewer false alarms
+- **A test already skipped before the work is not a failure** of `code.pytest` (no git checkout, no network…). A test
+  that starts skipping during the work still fails it.
+- The interest-period question is only asked when the request mentions a rate or interest.
+- **A quoted bug report is context, not requirements.** "Um usuário relatou: \"…\"" used to turn every sentence of
+  the quote into a mandatory requirement nobody could prove.
+- "não deve mudar", "must not change", "sem alterar" mark a requirement as keeping behaviour (`preserve`), like
+  "continua" already did.
+- Bug-fix requests ("corrija", "conserte", "falso positivo", "regression") are classified as software.
+- Failed acceptance examples are shown as written: `total([[50, 2]])`, not `total(*[[[50, 2]]])`.
+
+### Harder to game
+- **A contract that was never frozen, or first frozen after the work, now blocks VERIFIED** (`AUD-CONTRACT-NOT-FROZEN`
+  was a warning; new `AUD-FROZEN-AFTER-WORK`). Criteria written after seeing the result prove nothing; the user can
+  confirm them with `freeze --reason "user-approved: …"`. Writing the tests first is still fine.
+
+### Adoption
+- **GitHub Action** (`action.yml`): verifies a committed contract in CI, writes the report to the job summary,
+  optionally comments on the PR, fails below a threshold.
+- **Claude Code plugin**: `.claude-plugin/plugin.json` and `marketplace.json` (`claude plugin validate` passes).
+- **Two-minute demo**: `python demo/run_demo.py` shows a "fix" whose own test passes being rejected, and the right
+  fix being VERIFIED.
+
+### Coverage
+- **Go and Rust**: mutation testing, public-API regression and the test command (`go test ./...`,
+  `cargo test`), sharing the JS/TS text mutator. Tested only with stand-in runners: no Go or Rust toolchain was
+  available.
+- **`judge` plugin** for subjective requirements (tone, clarity): a model's opinion is recorded as `inferred` and never
+  counts as proof; a FAIL still holds the requirement back. Verifiers can now declare `evidence_kind`.
+
 ## 0.6.0
 Closes most of the gaps listed after 0.5.0, and fixes what four rounds of live agent runs exposed. Numbers in
 [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md) and the README.

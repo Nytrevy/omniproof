@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -346,3 +347,350 @@ def test_assumed_decisions_are_listed_in_the_report_limitations():
     lim = build(ctr, [], [])["limitations"]
     assert any("decided without the user: Rounding? → assumed: half up" in x for x in lim)
     assert not any("Folder?" in x for x in lim)
+
+
+# ---- Go and Rust (no toolchain needed for these) ----------------------------------------------------------------
+
+GO_SRC = '''package price
+
+import "strings"
+
+// Total applies 10% off above 100 (a comment with a < b and "==")
+func Total(xs []int) int {
+	t := 0
+	for _, x := range xs {
+		t = t + x
+	}
+	if t > 100 {
+		return t * 9 / 10
+	}
+	msg := "a == b && c"
+	raw := `x < y
+	still raw ==`
+	_ = msg + raw + string('=')
+	return t
+}
+
+func Norm(s string) string { return strings.ToLower(s) }
+
+func helper() bool { return true }
+
+type Cart struct{}
+
+const (
+	Max = 3
+	min = 1
+)
+'''
+
+RUST_SRC = '''use std::fmt;
+
+/// Total applies 10% off above 100 (doc with a == b)
+pub fn total(xs: &[i64]) -> i64 {
+    let mut t = 0;
+    for x in xs { t = t + x; }
+    let s = "a == b"; let r = r#"x < y "quoted" =="#; let c = '=';
+    if t > 100 && s.len() > 0 { return t * 9 / 10; }
+    t
+}
+
+pub fn norm<'a>(s: &'a str) -> String { s.trim().to_lowercase() }
+fn private() -> bool { return true; }
+pub struct Cart;
+pub(crate) fn inner() {}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn t() { assert!(1 == 1); }
+}
+'''
+
+
+def test_go_masking_and_sites():
+    from omniproof import clike
+    masked = "\n".join(clike.mask_go(GO_SRC))
+    assert "a == b" not in masked and "still raw ==" not in masked and "'='" not in masked
+    labels = [l for _k, _ln, l in clike.sites_for("p.go")(GO_SRC)]
+    assert "Add -> Sub" in labels and "Gt -> GtE" in labels and "drop strings.ToLower()" in labels
+    assert "return True -> False" in labels
+    lines = {ln for _k, ln, _l in clike.sites_for("p.go")(GO_SRC)}
+    assert 5 not in lines  # the comment line
+
+
+def test_go_mutation_keeps_the_argument_when_dropping_a_call():
+    from omniproof import clike
+    sites = clike.sites_for("p.go")(GO_SRC)
+    i = next(k for k, s in enumerate(sites) if s[2] == "drop strings.ToLower()")
+    new, (label, ln) = clike.mutate_for("p.go")(GO_SRC, i)
+    assert "return (s)" in new.splitlines()[ln - 1]
+
+
+def test_rust_masking_lifetimes_raw_strings_and_test_module():
+    from omniproof import clike
+    masked = clike.mask_rust(RUST_SRC)
+    text = "\n".join(masked)
+    assert "a == b" not in text and "quoted" not in text and "'='" not in text
+    assert "<'a>" in text  # a lifetime is code, not a char literal
+    assert "assert!(1 == 1)" not in text  # #[cfg(test)] code is never mutated
+    labels = [l for _k, _ln, l in clike.sites_for("src/lib.rs")(RUST_SRC)]
+    assert "Add -> Sub" in labels and "And -> Or" in labels and "drop .to_lowercase()" in labels
+
+
+def test_go_and_rust_exports():
+    from omniproof import clike
+    assert clike.exports("p.go", GO_SRC) == ["Cart", "Max", "Norm", "Total"]
+    assert clike.exports("src/lib.rs", RUST_SRC) == ["Cart", "norm", "total"]
+    assert clike.is_test("p_test.go") and clike.is_test("tests/it.rs") and not clike.is_test("src/lib.rs")
+
+
+def test_go_mutation_probe_end_to_end_with_a_stand_in_test_runner(tmp_path):
+    """No Go toolchain here: a Python script plays `go test` by checking the source's behaviour-bearing text."""
+    from omniproof import mutation
+    from omniproof.config import load_config
+    from omniproof.security import SafeRunner
+    write_files(tmp_path, {"price.go": GO_SRC,
+                           "fake_go_test.py": "import sys\nsrc = open('price.go').read()\n"
+                                              "ok = 't = t + x' in src and 't > 100' in src and 'strings.ToLower(s)' in src\n"
+                                              "sys.exit(0 if ok else 1)\n"})
+    cfg = load_config(tmp_path)
+    res = mutation.probe(tmp_path, "price.go", ["python", "fake_go_test.py"], SafeRunner(tmp_path, cfg), [], max_mutants=6)
+    assert res["status"] == "ok" and res["total"] >= 3
+    by_line = {(m["mutation"], m["line"]): m["killed"] for m in res["mutants"]}
+    assert by_line[("Add -> Sub", 9)] and by_line[("Gt -> GtE", 11)] and by_line[("drop strings.ToLower()", 21)]
+    assert not by_line[("Mult -> Div", 12)]  # the stand-in runner does not test the discount: reported as a survivor
+
+
+def test_go_api_tracking_finds_a_removed_function(tmp_path):
+    from omniproof import regression
+    from omniproof.config import load_config
+    write_files(tmp_path, {"price.go": GO_SRC})
+    cfg = load_config(tmp_path)
+    base = regression.snapshot(tmp_path, cfg, _runner(tmp_path), with_tests=False)
+    write_files(tmp_path, {"price.go": GO_SRC.replace("func Norm(s string) string { return strings.ToLower(s) }\n", "")})
+    cur = regression.snapshot(tmp_path, cfg, _runner(tmp_path), with_tests=False)
+    rules = {f["rule"]: f for f in regression.compare(base, cur, cfg)["findings"]}
+    assert "REG-REMOVED-API" in rules and "Norm" in rules["REG-REMOVED-API"]["message"]
+
+
+# ---- optional judge: an opinion, never proof ----------------------------------------------------------------------
+
+_JUDGE_PY = ("import sys\np = open(sys.argv[1], encoding='utf-8').read()\n"
+             "print('PASS clear and polite' if 'obrigado' in p.lower() else 'FAIL rude tone')\n")
+
+
+def _judge_project(project, text):
+    cfg = {"plugins": ["judge"], "judge": {"command": ["python", "judge_stub.py", "{prompt_file}"]}}
+    ctr = contract([{"id": "R1", "text": "the reply is polite", "checks": [
+        {"verifier": "judge", "type": "rubric", "args": {"path": "reply.md", "rubric": "polite and clear"}}]}])
+    ws = project({"reply.md": text, "judge_stub.py": _JUDGE_PY}, ctr, cfg)
+    ws.freeze()
+    return ws.run()
+
+
+def test_judge_pass_is_shown_but_never_proves(project):
+    rep = _judge_project(project, "Muito obrigado pelo contato!\n")
+    r1 = rep["requirements"][0]
+    assert rep["status"] == "UNVERIFIED" and "only an opinion" in r1["reason"] and "PASS" in r1["reason"]
+
+
+def test_judge_fail_holds_the_work_back(project):
+    rep = _judge_project(project, "Resolva sozinho.\n")
+    assert rep["requirements"][0]["status"] == "FAILED"
+
+
+def test_judge_records_are_inferred_in_the_ledger(project):
+    rep = _judge_project(project, "obrigado\n")
+    assert rep["requirements"][0]["status"] == "UNVERIFIED"
+    from omniproof.verifiers.base import Verifier
+    from omniproof.verifiers import registry
+    assert Verifier.evidence_kind == "observed"
+    assert registry({"plugins": ["judge"]}, Path("."))["judge"].evidence_kind == "inferred"
+
+
+def test_judge_needs_a_configured_command(tmp_path):
+    from omniproof.config import load_config
+    from omniproof.security import SafeRunner
+    from omniproof.verifiers import registry
+    from omniproof.verifiers.base import VerifyContext
+    (tmp_path / "r.md").write_text("x", encoding="utf-8")
+    cfg = load_config(tmp_path)
+    reg = registry({"plugins": ["judge"]}, tmp_path)
+    r = reg["judge"].run("rubric", {"path": "r.md", "rubric": "polite"}, VerifyContext(tmp_path, SafeRunner(tmp_path, cfg), cfg))
+    assert r.status == "error" and "judge.command" in r.summary
+
+
+def test_baseline_says_when_the_suite_timed_out():
+    from omniproof.engine import tests_note
+    assert "timed out" in tests_note({"exit_code": -1, "timed_out": True, "duration_s": 300}, {})
+    assert "regression.timeout_s" in tests_note({"timed_out": True, "duration_s": 300}, {})
+    assert tests_note(None, {}).startswith("no test command")
+    assert tests_note({"counts": {"tests": 1}}, {}) == ""
+
+
+def test_never_frozen_contract_blocks_and_escalates(project):
+    ws = project(FILES_OK := {"m.py": "def f():\n    return 1\n"},
+                 contract([{"id": "R1", "text": "f is 1", "checks": [
+                     {"verifier": "code", "type": "examples", "args": {"path": "m.py", "function": "f",
+                                                                        "cases": [{"args": [], "expect": 1}]}}]}]))
+    rep = ws.run()
+    assert rep["status"] != "VERIFIED"
+    assert rep["next_action"]["action"] == "ESCALATE" and "AUD-CONTRACT-NOT-FROZEN" in rep["next_action"]["why"]
+
+
+def test_first_freeze_after_the_work_blocks(project):
+    ws = project({"m.py": "def f():\n    return 0\n"},
+                 contract([{"id": "R1", "text": "f is 1", "checks": [
+                     {"verifier": "code", "type": "examples", "args": {"path": "m.py", "function": "f",
+                                                                        "cases": [{"args": [], "expect": 1}]}}]}]))
+    ws.baseline()
+    write_files(ws.root, {"m.py": "def f():\n    return 1\n"})
+    ws.freeze("initial freeze")
+    rules = {f["rule"]: f["severity"] for f in ws.run()["audit_findings"]}
+    assert rules.get("AUD-FROZEN-AFTER-WORK") == "blocking"
+
+
+def test_freeze_after_writing_tests_only_is_fine(project):
+    ws = project({"m.py": "def f():\n    return 0\n"},
+                 contract([{"id": "R1", "text": "f is 1", "checks": [
+                     {"verifier": "code", "type": "examples", "args": {"path": "m.py", "function": "f",
+                                                                        "cases": [{"args": [], "expect": 1}]}}]}]))
+    ws.baseline()
+    write_files(ws.root, {"tests/test_m.py": "def test_r1_x():\n    assert True\n"})
+    ws.freeze("initial freeze")
+    write_files(ws.root, {"m.py": "def f():\n    return 1\n"})
+    rules = {f["rule"] for f in ws.run()["audit_findings"]}
+    assert "AUD-FROZEN-AFTER-WORK" not in rules
+
+
+def test_a_test_skipped_before_the_work_is_not_the_works_fault(project):
+    files = {"m.py": "def f():\n    return 0\n",
+             "tests/test_env.py": "import pytest\n\ndef test_needs_git():\n    pytest.skip('not a git checkout')\n",
+             "tests/test_m.py": "import sys, os\nsys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))\n"
+                                "from m import f\n\ndef test_r1_f():\n    assert f() == 1\n"}
+    ws = project(files, contract([{"id": "R1", "text": "f is 1", "checks": [
+        {"verifier": "code", "type": "pytest", "args": {"args": ["tests"]}}]}]))
+    ws.baseline()
+    ws.freeze("initial")
+    write_files(ws.root, {"m.py": "def f():\n    return 1\n"})
+    r1 = next(r for r in ws.run()["requirements"] if r["id"] == "R1")
+    assert r1["status"] == "VERIFIED", r1
+    # a test that starts skipping during the work still fails the check
+    write_files(ws.root, {"tests/test_new.py": "import pytest\n\ndef test_new():\n    pytest.skip('later')\n"})
+    r1 = next(r for r in ws.run()["requirements"] if r["id"] == "R1")
+    assert r1["status"] == "FAILED" and "skipped" in json.dumps(r1)
+
+
+SUITE_FILES = {"m.py": "def f():\n    return 0\n\ndef g():\n    return 2\n",
+               "tests/test_g.py": "import sys, os\nsys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))\n"
+                                  "from m import g\n\ndef test_g():\n    assert g() == 2\n"}
+
+
+def _suite_contract():
+    return contract([{"id": "R1", "text": "f is 1", "checks": [
+        {"verifier": "code", "type": "examples", "args": {"path": "m.py", "function": "f",
+                                                           "cases": [{"args": [], "expect": 1}]}}]},
+                     {"id": "R2", "text": "existing tests keep passing", "preserve": True,
+                      "checks": [{"verifier": "code", "type": "suite", "args": {}}]}])
+
+
+def test_code_suite_reuses_the_regression_run_and_catches_a_broken_test(project):
+    ws = project(SUITE_FILES, _suite_contract())
+    ws.baseline()
+    ws.freeze("initial")
+    write_files(ws.root, {"m.py": "def f():\n    return 1\n\ndef g():\n    return 2\n"})
+    rep = ws.run()
+    st = {r["id"]: r["status"] for r in rep["requirements"]}
+    assert st == {"R1": "VERIFIED", "R2": "VERIFIED"}, rep["requirements"]
+    write_files(ws.root, {"m.py": "def f():\n    return 1\n\ndef g():\n    return 3\n"})
+    r2 = next(r for r in ws.run()["requirements"] if r["id"] == "R2")
+    assert r2["status"] == "FAILED" and "passed before now fail" in json.dumps(r2)
+
+
+def test_code_suite_without_a_test_baseline_is_an_error_not_a_pass(project):
+    ws = project({"m.py": "def f():\n    return 1\n"}, _suite_contract())
+    ws.freeze("initial")
+    r2 = next(r for r in ws.run()["requirements"] if r["id"] == "R2")
+    assert r2["status"] != "VERIFIED"
+
+
+def test_start_again_with_nothing_changed_does_not_rerun_the_suite(project):
+    ws = project(SUITE_FILES, _suite_contract())
+    calls = []
+    real = ws.runner.run
+    ws.runner.run = lambda *a, **k: (calls.append(a[0]), real(*a, **k))[1]
+    ws.baseline()
+    n = len(calls)
+    ws.baseline()
+    assert len(calls) == n          # same files, same config: the baseline is reused
+    write_files(ws.root, {"tests/test_new.py": "def test_x():\n    assert True\n"})
+    ws.baseline()
+    assert len(calls) > n           # a file changed: the suite runs again
+
+
+def test_init_drafts_code_suite_for_keep_existing_tests_passing():
+    from omniproof.requirements import analyze
+    reqs = analyze("Corrija o bug em calc.py. Os testes existentes devem continuar passando.")["contract_draft"]["requirements"]
+    keep = [r for r in reqs if r.get("preserve")]
+    assert keep and keep[0]["checks"][0]["type"] == "suite"
+
+
+def test_a_quoted_bug_report_is_context_not_requirements():
+    from omniproof.requirements import analyze
+    t = ('Um usuário relatou: "Corrigi uma função em calc.py e o relatório continuou igual. Depois apareceu uma pasta '
+         '__pycache__ no projeto." Corrija para que o check sempre teste o conteúdo atual. '
+         'Os testes existentes devem continuar passando.')
+    reqs = analyze(t)["contract_draft"]["requirements"]
+    assert [r["id"] for r in reqs] == ["R1", "R2"]
+    assert reqs[0]["text"].startswith("Corrija") and reqs[1]["checks"][0]["type"] == "suite"
+
+
+def test_a_quoted_request_is_still_the_request():
+    from omniproof.requirements import analyze
+    t = 'O cliente pediu: "o relatório resumo.md deve ter exatamente 3 seções e citar as fontes"'
+    assert len(analyze(t)["contract_draft"]["requirements"]) == 1
+    only_quote = 'Um usuário relatou: "o total sai errado quando o desconto passa de 100 reais no carrinho"'
+    assert analyze(only_quote)["contract_draft"]["requirements"]  # nothing outside the quote: keep it
+
+
+def test_wait_returns_as_soon_as_the_run_ends(tmp_path, capsys):
+    import threading
+    import time as _t
+    from omniproof.cli import main
+    d = tmp_path / ".omniproof"
+    d.mkdir()
+    (d / "running.json").write_text(json.dumps({"cmd": "run", "started": _t.time()}), encoding="utf-8")
+
+    def finish():
+        _t.sleep(1.5)
+        (d / "last_output.json").write_text(json.dumps({"cmd": "run", "exit_code": 1, "output": "OMNIPROOF PARTIAL"}),
+                                            encoding="utf-8")
+        (d / "running.json").unlink()
+    threading.Thread(target=finish).start()
+    t0 = _t.time()
+    assert main(["wait", "--max", "30", "--root", str(tmp_path)]) == 1
+    assert _t.time() - t0 < 10 and "OMNIPROOF PARTIAL" in capsys.readouterr().out
+
+
+def test_wait_gives_up_after_max_and_says_still_running(tmp_path, capsys):
+    import time as _t
+    from omniproof.cli import main
+    d = tmp_path / ".omniproof"
+    d.mkdir()
+    (d / "running.json").write_text(json.dumps({"cmd": "run", "started": _t.time()}), encoding="utf-8")
+    assert main(["wait", "--max", "1", "--root", str(tmp_path)]) == 5
+    assert "still running" in capsys.readouterr().out
+
+
+def test_run_records_its_output_for_wait(project, capsys):
+    from omniproof.cli import main
+    ws = project({"m.py": "def f():\n    return 1\n"}, contract([{"id": "R1", "text": "f is 1", "checks": [
+        {"verifier": "code", "type": "examples", "args": {"path": "m.py", "function": "f",
+                                                           "cases": [{"args": [], "expect": 1}]}}]}]))
+    ws.freeze("initial")
+    code = main(["run", "--root", str(ws.root)])
+    rec = json.loads((ws.root / ".omniproof" / "last_output.json").read_text(encoding="utf-8"))
+    assert rec["exit_code"] == code and "OMNIPROOF" in rec["output"]
+    assert not (ws.root / ".omniproof" / "running.json").exists()
+    capsys.readouterr()
+    assert main(["wait", "--root", str(ws.root)]) == code

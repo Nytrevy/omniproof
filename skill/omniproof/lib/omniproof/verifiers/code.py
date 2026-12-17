@@ -137,13 +137,45 @@ class CodeVerifier(Verifier):
             problems.append(f"{c['failed']} failed, {c['error']} errors: {bad}")
         if executed < min_tests:
             problems.append(f"only {executed} test(s) actually executed (min {min_tests})")
-        if c["skipped"] and not args.get("allow_skipped", False):
-            problems.append(f"{c['skipped']} test(s) skipped")
+        skipped = [k for k, v in parsed["cases"].items() if v == "skipped"]
+        before = ctx.baseline_cases or {}
+        # a test that was already skipped before the work (no git checkout, no network...) is not the work's fault
+        old = [k for k in skipped if before.get(k) == "skipped"]
+        if old:
+            data["skipped_before_the_work"] = old[:20]
+        new_skips = len(skipped) - len(old) if skipped else c["skipped"]
+        if new_skips and not args.get("allow_skipped", False):
+            problems.append(f"{new_skips} test(s) skipped" + (f" ({len(old)} more were already skipped before the work)"
+                                                               if old else ""))
         if r.exit_code not in (0,) and not problems:
             problems.append(f"pytest exit code {r.exit_code}")
         if problems:
             return CheckResult(FAIL, "; ".join(problems), data)
-        return CheckResult(PASS, f"{executed} tests executed, all passed", data)
+        return CheckResult(PASS, f"{executed} tests executed, all passed"
+                           + (f"; {len(old)} skipped as before the work" if old else ""), data)
+
+    def check_suite(self, args, ctx):
+        """The project's whole test suite, as `run` already runs it for the regression check: every test that passed before the work still passes (no extra run). args: none"""
+        bt = ctx.baseline_tests
+        if not bt or not bt.get("counts"):
+            note = (bt or {}).get("junit_error") or (bt or {}).get("junit_note") or (
+                "timed out: raise regression.timeout_s" if (bt or {}).get("timed_out") else "")
+            return CheckResult(ERROR, "the baseline has no per-test results"
+                               + (f" ({note})" if note else " (no test command found: set regression.command)")
+                               + "; run `start` again", {})
+        if ctx.regression is None:  # before the work: the baseline itself is the proof the suite ran
+            c = bt["counts"]
+            return CheckResult(PASS, f"baseline recorded: {c.get('passed', 0)} passing test(s)", {"counts": c})
+        cmp = ctx.regression
+        bad = [f for f in cmp.get("findings") or [] if f.get("rule") in
+               ("REG-BROKEN-TESTS", "REG-REMOVED-TESTS", "REG-SKIPPED-TESTS", "REG-COMMAND-FAILS")]
+        data = {"tests_before": cmp.get("tests_before"), "tests_after": cmp.get("tests_after")}
+        if not cmp.get("tests_after"):
+            return CheckResult(ERROR, "the test suite gave no per-test results in this run", data)
+        if bad:
+            return CheckResult(FAIL, "; ".join(f["message"] for f in bad)[:600], data)
+        return CheckResult(PASS, f"{(cmp.get('tests_before') or {}).get('passed', 0)} test(s) that passed before the "
+                                 "work still pass", data)
 
     def check_examples(self, args, ctx):
         """Call a Python function with acceptance examples fixed in the contract (independent of the agent's tests). args: path, function, cases=[{args, kwargs, expect | raises}], tolerance=0, timeout"""
@@ -179,7 +211,8 @@ class CodeVerifier(Verifier):
         results = json.loads(marker[-1][len("@@OMNIPROOF@@"):])
         bad = []
         for i, (c, res) in enumerate(zip(cases, results)):
-            call = f"{func}(*{c.get('args', [])!r})"
+            parts = [repr(a) for a in c.get("args", [])] + [f"{k}={v!r}" for k, v in (c.get("kwargs") or {}).items()]
+            call = f"{func}({', '.join(parts)})"
             if "raises" in c:
                 if res["ok"] or res["exc"] != c["raises"]:
                     bad.append(f"{call}: expected {c['raises']}, got " + (repr(res["value"]) if res["ok"] else res["exc"]))

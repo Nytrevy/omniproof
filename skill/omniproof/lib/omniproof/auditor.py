@@ -171,9 +171,17 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
                     "the ledger records a freeze but contract.lock.json is missing: the frozen criteria were removed"))
     if not freezes and (not lock or not lock.get("history")):
         if not lock_unreadable:
-            F.append(_f("warning", "AUD-CONTRACT-NOT-FROZEN",
+            F.append(_f("blocking", "AUD-CONTRACT-NOT-FROZEN",
                         "contract was never frozen: success criteria could have been written after seeing the result"))
     else:
+        first = freezes[0] if freezes else {}
+        late = first.get("after_work") or []
+        if late:
+            ok = str(first.get("reason", "")).lower().startswith("user-approved:")
+            F.append(_f("warning" if ok else "blocking", "AUD-FROZEN-AFTER-WORK",
+                        f"the criteria were first frozen after the work had started ({', '.join(late[:5])} changed since "
+                        "the baseline): they could have been fitted to the result"
+                        + ("; the user approved them" if ok else "")))
         history = freezes or [{"hash": h.get("hash"), "reason": h.get("reason", ""), "contract": h.get("contract")}
                               for h in (lock or {}).get("history", [])]
         current = history[-1].get("hash")
@@ -382,15 +390,27 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
 
 
 def _js_mutation(root, contract, checks, changed_files, runner, config, acfg, baseline_sources) -> list:
-    """The same question for JavaScript/TypeScript: would the project's tests notice a fault in the changed lines?"""
-    from . import jsmut
-    src = [f for f in (changed_files or []) if jsmut.is_js(f) and not jsmut.is_js_test(f) and "node_modules/" not in f]
-    if not src:
-        return []
-    cmd = (config.get("regression") or {}).get("command") or _reg.js_command(root, list(_reg.file_hashes(root, config)))
+    """The same question for JavaScript/TypeScript, Go and Rust: would the project's tests notice a fault in the
+    changed lines?"""
+    from . import clike, jsmut
+    js = [f for f in (changed_files or []) if jsmut.is_js(f) and not jsmut.is_js_test(f) and "node_modules/" not in f]
+    native = [f for f in (changed_files or []) if clike.is_source(f)]
+    out = []
+    for src, kind in ((js, "js"), (native, "native")):
+        if src:
+            out += _other_lang_mutation(root, contract, checks, src, kind, runner, config, acfg, baseline_sources)
+    return out
+
+
+def _other_lang_mutation(root, contract, checks, src, kind, runner, config, acfg, baseline_sources) -> list:
+    from . import clike
+    files = list(_reg.file_hashes(root, config))
+    cmd = (config.get("regression") or {}).get("command") or (
+        _reg.js_command(root, files) if kind == "js" else clike.test_command(root, files))
     if not cmd:
-        return [_f("warning", "AUD-MUTATION-SKIPPED", f"{src[0]}: no JS test command (configure regression.command, "
-                   "or add *.test.js files / a package.json test script)")]
+        hint = ("add *.test.js files / a package.json test script" if kind == "js"
+                else "install go / cargo, with a go.mod / Cargo.toml at the project root")
+        return [_f("warning", "AUD-MUTATION-SKIPPED", f"{src[0]}: no test command (configure regression.command, or {hint})")]
     cmd = [a for a in (cmd if isinstance(cmd, list) else str(cmd).split()) if "{junit}" not in a and "--test-reporter" not in a]
     killers = sorted({r.get("requirement") for r in checks if r.get("verifier") == "code" and r.get("status") == "pass"})
     F = []

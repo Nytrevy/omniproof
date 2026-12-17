@@ -33,6 +33,9 @@ VAGUE = ["fast", "quick", "quickly", "efficient", "good", "better", "best", "nic
 FILE_RE = re.compile(r"[\w./\\-]+\.(?:py|js|ts|tsx|jsx|json|ya?ml|md|txt|csv|html|css|go|rs|java|rb|sh|ps1|sql|toml|ini|xlsx|docx|pdf)\b")
 NUM_RE = re.compile(r"\d+([.,]\d+)?\s*(%|ms|s|seg|min|h|kb|mb|gb|x|vezes|times|words|palavras|linhas|lines|r\$|usd)?", re.I)
 
+# questions that only make sense when the request talks about the thing they ask about
+WHEN = {"What period does the rate refer to (monthly/yearly)?": r"\bjuros?\b|\btaxa\b|interest|\brate\b|\bcdi\b|selic|rendimento|yield"}
+
 CATEGORY_QUESTIONS = {
     "software": [(FILE_RE.pattern, "Which files or modules are in scope?")],  # how to check = the agent's test_r<N>_*
     "calculation": [(r"arredond|round|decima|casas", "What rounding/precision is expected?"),
@@ -207,6 +210,16 @@ def _attach_examples(text: str, reqs: list[dict], examples: list[dict], ambiguit
                                             + "? It is needed to run the acceptance examples."})
 
 
+# reported speech: who said it + a quoted passage (not "pediu"/"asked": a quoted request is still the request)
+REPORTED = re.compile(r"\b(?:relatou|reportou|reclamou|escreveu|contou|reported|complained|wrote)\s*:?\s*"
+                      r"(?:\"[^\"]{20,}\"|“[^”]{20,}”|'[^'\n]{40,}')", re.I | re.S)
+
+EXISTING_TESTS = re.compile(
+    r"\b(?:(?:os|the|all|todos os)\s+)?(?:testes|tests|suite|suite de testes|test suite)\s+(?:existentes|antigos|atuais|"
+    r"existing|current|old|que ja existem)\b.{0,40}\b(?:continu|passa|pass|quebr|break|keep|still)"
+    r"|\b(?:existing|current) tests?\b.{0,40}\b(?:pass|break|keep|still)"
+    r"|\bnao (?:quebre|quebrar|pode quebrar) (?:os |nenhum )?testes?\b|\bdon'?t break (?:the |any )?tests?\b")
+
 ITEM_RE = re.compile(r"^\s*([-*•]|\d{1,2}[.)])\s+")
 
 
@@ -271,8 +284,14 @@ def _renumber(reqs: list, ambiguities: list) -> None:
     Agents and users refer to "rule 3"; an offset (the intro sentence taking R1) caused wrong test names."""
     nums = [r["_num"] for r in reqs if r.get("_num") is not None]
     if not nums or len(set(nums)) != len(nums):
-        for r in reqs:
+        ren = {}
+        for i, r in enumerate(reqs, 1):  # no numbered list: plain R1..Rn, without gaps left by dropped sentences
             r.pop("_num", None)
+            ren[r["id"]] = f"R{i}"
+            r["id"] = f"R{i}"
+        for a in ambiguities:
+            if a.get("requirement") in ren:
+                a["requirement"] = ren[a["requirement"]]
         return
     nxt = max(nums) + 1
     ren = {}
@@ -323,6 +342,26 @@ def analyze(text: str) -> dict:
         dropped = {r["id"] for r in reqs[:first] if r not in keep}
         reqs[:first] = keep
         ambiguities[:] = [a for a in ambiguities if a.get("requirement") not in dropped]
+    # a quoted bug report ("Um usuário relatou: \"...\"") describes the symptom; the instruction is outside the quote.
+    # Its sentences are context, not requirements, as long as something outside the quote is left to prove.
+    spans = [(max(text.rfind("\n", 0, m.start()), text.rfind(". ", 0, m.start())) + 1, m.end())
+             for m in REPORTED.finditer(text)]
+    if spans:
+        def _inside(r):
+            at = text.find(r["text"])
+            for a, b in spans:
+                if at >= 0 and a <= at < b:
+                    rest = text[b:at + len(r["text"])].strip(" \t\n\"'”.")
+                    if len(rest) > 10:  # "...quote." Corrija X  -> the part after the quote is the requirement
+                        r["text"] = rest
+                        return False
+                    return True
+            return False
+        outside = [r for r in reqs if not _inside(r)]
+        if outside and len(outside) < len(reqs):
+            gone = {r["id"] for r in reqs if r not in outside}
+            reqs[:] = outside
+            ambiguities[:] = [a for a in ambiguities if a.get("requirement") not in gone]
     _renumber(reqs, ambiguities)
     if not reqs:
         reqs.append({"id": "R1", "text": text.strip()[:300], "mandatory": True, "measurable": False,
@@ -332,7 +371,13 @@ def analyze(text: str) -> dict:
     examples = extract_examples(text)
     if examples:
         _attach_examples(text, reqs, examples, ambiguities)
-    questions = [q for rx, q in CATEGORY_QUESTIONS.get(category, []) if not re.search(rx, plain)]
+    # "the existing tests must keep passing" is proved by the regression run itself (`code.suite`): no second run
+    for r in reqs:
+        if EXISTING_TESTS.search(strip_accents(r["text"].lower())) and not r["checks"]:
+            r["checks"].append({"verifier": "code", "type": "suite", "args": {}, "drafted_by": "init"})
+            r["preserve"] = True
+    questions = [q for rx, q in CATEGORY_QUESTIONS.get(category, []) if not re.search(rx, plain)
+                 and (q not in WHEN or re.search(WHEN[q], plain))]
     tri = triage(text, category, len(reqs))
     profile = PROFILES.get(category, PROFILES["general"])
     return {
@@ -341,6 +386,7 @@ def analyze(text: str) -> dict:
         "examples": [{k: v for k, v in e.items() if k != "pos"} for e in examples],
         "recommended_verifiers": profile["verifiers"], "verification_limits": profile["limits"],
         "contract_draft": {"schema": SCHEMA, "task": text.strip(), "category": category,
-                           "requirements": [{k: r[k] for k in ("id", "text", "mandatory", "checks")} for r in reqs],
+                           "requirements": [{k: r[k] for k in ("id", "text", "mandatory", "checks", "preserve") if k in r}
+                                            for r in reqs],
                            "claims": {}},
     }

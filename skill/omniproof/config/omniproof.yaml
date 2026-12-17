@@ -25,6 +25,7 @@ regression:
   junit_xml: null             # other runners: path/glob(s) of the JUnit XML they write, read only if fresh
   env: {}                     # extra environment for the command; "{junit}" anywhere = a temporary report path
   strict_api: false           # true: removing a public Python function/class blocks VERIFIED
+  timeout_s: 900              # the whole test suite (baseline and run) may take longer than one check
   # Per-test tracking for other runners (each needs a JUnit reporter; add its executable to allowed_executables):
   #   jest:   command: [npx, jest, --ci, --reporters=default, --reporters=jest-junit]
   #           env: {JEST_JUNIT_OUTPUT_FILE: "{junit}"}

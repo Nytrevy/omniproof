@@ -11,7 +11,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from . import jsmut
+from . import clike, jsmut
 from .util import write_text as _wt
 
 CMP_SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq,
@@ -271,7 +271,12 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
     src_path = (root / source_rel).resolve()
     src_path.relative_to(root)  # raises if outside
     js = jsmut.is_js(source_rel)
-    _sites, _mutate = (jsmut.sites, jsmut.mutate) if js else (sites, mutate)
+    if js:
+        _sites, _mutate = jsmut.sites, jsmut.mutate
+    elif clike.lang(source_rel):
+        _sites, _mutate = clike.sites_for(source_rel), clike.mutate_for(source_rel)
+    else:
+        _sites, _mutate = sites, mutate
     try:
         source = src_path.read_text(encoding="utf-8")
         all_sites = _sites(source)

@@ -278,14 +278,16 @@ class SafeRunner:
         found = shutil.which(argv[0])
         return [found or argv[0], *argv[1:]]
 
-    def run(self, cmd, cwd: Path | None = None, timeout: float | None = None, env_extra: dict | None = None) -> RunResult:
+    def run(self, cmd, cwd: Path | None = None, timeout: float | None = None, env_extra: dict | None = None,
+            ceiling: float | None = None) -> RunResult:
         argv = self.normalize(cmd)
         self.check_policy(argv)
         cwd = confine(self.root, cwd or self.root, tuple(self.extra_roots))
         if not Path(cwd).is_dir():
             raise PolicyError(f"working directory does not exist: {cwd}")
         limits = self.cfg.get("limits", {})
-        ceiling = float(limits.get("command_timeout_s", 300))
+        # `ceiling` comes from trusted config only (the whole test suite may need longer than one check)
+        ceiling = float(ceiling or limits.get("command_timeout_s", 300))
         if timeout is not None:
             if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
                 raise PolicyError(f"timeout must be a positive number of seconds, got {timeout!r}")

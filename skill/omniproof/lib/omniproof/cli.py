@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
+import io
 import sys
 from pathlib import Path
 
@@ -125,6 +127,9 @@ def main(argv=None) -> int:
     st.add_argument("--accept-weak", default="", help="freeze despite blocking review findings; say what the user agreed to")
     sub.add_parser("run", parents=[common], help="verify + regression + adversarial audit + report")
     sub.add_parser("report", parents=[common], help="print the last report")
+    w = sub.add_parser("wait", parents=[common], help="wait for a `start`/`run` running in the background; returns "
+                                                     "as soon as it ends (exit = its exit code) or after --max seconds (exit 5)")
+    w.add_argument("--max", type=float, default=150.0)
     sub.add_parser("check-report", parents=[common], help="detect forged, edited or stale reports")
     pl = sub.add_parser("plan", parents=[common], help="validate .omniproof/plan.json or record a step outcome")
     pl.add_argument("action", choices=["validate", "done", "failed"])
@@ -144,6 +149,93 @@ def main(argv=None) -> int:
             except UnicodeDecodeError:
                 raw = raw.decode(sys.stdin.encoding or "latin-1", errors="replace")
         args.request = raw
+    if args.cmd == "wait":
+        return _wait(Path(args.root), args.max)
+    if args.cmd in ("start", "run", "baseline"):  # these run the whole test suite: track them for `wait`
+        print(f"omniproof {args.cmd}: running the project's whole test suite. Wait in the foreground with a long "
+              "tool timeout; if your tool moves it to the background, use `omniproof wait` (returns as soon as it "
+              "ends), never sleep.", file=sys.stderr, flush=True)
+        return _tracked(args)
+    return _dispatch(args)
+
+
+def _tracked(args) -> int:
+    """Run a long command, recording that it runs and what it printed, so `wait` can return the moment it ends."""
+    d = Path(args.root) / ".omniproof"
+    if not d.is_dir():
+        return _dispatch(args)
+    running, last = d / "running.json", d / "last_output.json"
+    _wjson(running, {"cmd": args.cmd, "started": time.time()})
+    buf = io.StringIO()
+    out, err = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = _Tee(out, buf), _Tee(err, buf)
+    code = 2
+    try:
+        code = _dispatch(args)
+        return code
+    finally:
+        sys.stdout, sys.stderr = out, err
+        _wjson(last, {"cmd": args.cmd, "exit_code": code, "finished": time.time(), "output": buf.getvalue()[-20000:]})
+        try:
+            running.unlink()
+        except OSError:
+            pass
+
+
+class _Tee:
+    def __init__(self, a, b):
+        self.a, self.b = a, b
+
+    def write(self, s):
+        self.b.write(s)
+        return self.a.write(s)
+
+    def flush(self):
+        self.a.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.a, name)
+
+
+def _wjson(path: Path, obj: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _wait(root: Path, max_s: float) -> int:
+    d = root / ".omniproof"
+    running, last = d / "running.json", d / "last_output.json"
+    t0 = time.time()
+    stale_after = 3600.0  # a crashed run never removes its marker: don't wait on it forever
+    # `run` launched in the background a moment ago may not have started yet: give it a few seconds to show up,
+    # instead of returning the previous command's result
+    while not running.exists() and time.time() - t0 < 5:
+        time.sleep(0.25)
+    while running.exists():
+        try:
+            started = json.loads(running.read_text(encoding="utf-8")).get("started", t0)
+        except (OSError, ValueError):
+            started = t0
+        if time.time() - started > stale_after:
+            print("the last start/run looks abandoned (no result after an hour); run it again", file=sys.stderr)
+            return 2
+        if time.time() - t0 >= max_s:
+            print(f"still running ({time.time() - started:.0f}s so far): call `omniproof wait` again", flush=True)
+            return 5
+        time.sleep(1.0)
+    try:
+        res = json.loads(last.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        print("nothing is running and there is no recorded result: run `start` or `run`", file=sys.stderr)
+        return 2
+    when = time.strftime("%H:%M:%S", time.localtime(res.get("finished", 0)))
+    print(f"[result of `{res.get('cmd', '?')}`, finished {when}]")
+    print(res.get("output", "").rstrip())
+    return int(res.get("exit_code", 2))
+
+
+def _dispatch(args) -> int:
     if getattr(args, "request", None) is not None and not args.request.strip():
         print("error: the request is empty", file=sys.stderr)
         return 2
@@ -176,7 +268,7 @@ def main(argv=None) -> int:
             return 0 if not v["errors"] else 2
         if args.cmd == "baseline":
             b = ws.baseline()
-            _out(b if args.json else f"baseline: {b['files']} file(s), tests {b['tests'] or 'not configured'}"
+            _out(b if args.json else f"baseline: {b['files']} file(s), tests {b['tests'] or b.get('tests_note') or 'not configured'}"
                  + (f", exit {b['test_exit']}" if b["test_exit"] is not None else ""), args.json)
             return 0
         if args.cmd == "review":
@@ -220,7 +312,7 @@ def main(argv=None) -> int:
                     + (f"  warn test tag(s) {', '.join(rv['stray_tags'])} match no requirement\n" if rv.get("stray_tags") else "")
                     + f"started: review {'ok' if rv['ok'] else 'weak, accepted'}"
                     + (f" ({rv['warnings']} warning(s))" if rv["warnings"] else "")
-                    + f" · baseline {b['files']} file(s), tests {b['tests'] or 'not configured'}"
+                    + f" · baseline {b['files']} file(s), tests {b['tests'] or b.get('tests_note') or 'not configured'}"
                     + f" · frozen {res['freeze']['hash'][:12]}")
             warn = [x for x in _findings_txt(rv["findings"]) if x.startswith("  warn ")][:4]
             _out("\n".join([head] + warn + [_txt_red(red)]), False)

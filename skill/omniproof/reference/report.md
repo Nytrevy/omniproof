@@ -55,7 +55,8 @@ behaviour; `passed` means the checks could not tell whether the work was done.
 | AUD-UNDISCLOSED-CHANGES | W | files changed but not declared in `claims.files_modified` |
 | AUD-UNSUPPORTED-STATEMENT | W | a statement linked to an unproven requirement |
 | AUD-CLAIMS-UNCHECKED | W | claimed file changes could not be checked (no baseline) |
-| AUD-CONTRACT-NOT-FROZEN | W | criteria could have been written after the fact |
+| AUD-CONTRACT-NOT-FROZEN | B | the contract was never frozen: the criteria could have been written after the fact → `ESCALATE`: the user confirms them, then `freeze --reason "user-approved: …"` |
+| AUD-FROZEN-AFTER-WORK | B | the first freeze happened after non-test files changed since the baseline → the user confirms the criteria (`user-approved:` reason makes it a warning) |
 | AUD-NOT-RED-FIRST | W | the requirement's checks already passed in the red-first run, before the work → make them stricter, or mark it `"preserve": true` if it is about keeping existing behaviour |
 | AUD-OUT-OF-SCOPE | W | files changed outside `scope.paths` → undo them or ask the user; new ideas are follow-ups |
 | AUD-NO-PROGRESS | W | the same blocking findings as the previous run → stop and report to the user (`next_action: ESCALATE`) |

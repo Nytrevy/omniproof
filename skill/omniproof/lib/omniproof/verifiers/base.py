@@ -55,6 +55,9 @@ class VerifyContext:
     runner: SafeRunner
     config: dict
     extra_roots: tuple = ()
+    baseline_cases: dict | None = None   # per-test outcomes before the work (test id -> status), when known
+    baseline_tests: dict | None = None   # the suite's result in the baseline snapshot (counts, cases, notes)
+    regression: dict | None = None       # this run's regression comparison (None before the work: `start`)
 
     def path(self, rel) -> Path:
         return confine(self.root, rel, self.extra_roots)
@@ -168,6 +171,9 @@ class Verifier:
     name: str = ""
     categories: tuple = ()
     description: str = ""
+    # "observed": the verifier inspected the work itself (can prove). "inferred": an opinion, such as a model's
+    # judgement; shown in the report, never counted as proof.
+    evidence_kind: str = "observed"
 
     def check_types(self) -> dict[str, str]:
         out = {}

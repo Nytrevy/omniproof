@@ -10,6 +10,7 @@ Contents: code · calc · research · document · skill · security · none · p
 | type | args | proves |
 |---|---|---|
 | `pytest` | `args` (list), `min_tests`=1, `allow_skipped`=false, `cwd`, `timeout` | tests **executed** and passed (JUnit parsed; 0 tests or skipped tests = fail) |
+| `suite` | none | every test that passed before the work still passes, read from the regression run `run` already does (**no second run of the suite**). Use it for "existing tests keep passing" (`init` drafts it). A test skipped before the work and still skipped is not a failure; `pytest` with no `allow_skipped` counts every skip |
 | `command` | `cmd` (list), `expect_exit`=0, `stdout_contains`, `stdout_not_contains`, `stdout_regex`, `cwd`, `timeout` | a command behaves as expected (e.g. CLI output) |
 | `examples` | `path`, `function`, `cases` = [{`args`, `kwargs`, `expect` or `raises`}], `tolerance`=0, `timeout` | the function meets acceptance examples fixed in the contract, **independent of the agent's tests**. Top-level functions with JSON arguments only: for methods, dates or objects use `pytest` |
 | `mutation` | `source`, `cmd`, `max_mutants`=6, `min_kill_ratio`=0.5, `timeout` (per test run) | the tests catch faults injected into `source`: flipped comparisons and operators, `return None`, changed constants, removed `.lower()`/`.strip()`-style calls, slice bounds ±1, emptied strings |
@@ -81,7 +82,7 @@ The claim is either a literal `claimed` or extracted from the produced file with
 ## Errors and limits (all verifiers)
 - Bad or missing arguments → `error` ("bad arguments: …"). Paths outside the project → `error` (security policy).
 - A file larger than `limits.max_read_bytes` (5 MB) → `unverifiable`: files are never checked truncated.
-- `timeout` in a check can shorten the command timeout, never extend it past `limits.command_timeout_s`.
+- `timeout` in a check can shorten the command timeout, never extend it past `limits.command_timeout_s`. The whole test suite (baseline and `run`) has its own limit, `regression.timeout_s` (default 900 s); when it runs out, `start` says so instead of losing the per-test results silently.
 
 ## none
 `{"verifier": "none", "reason": "tone of voice has no objective check"}`: an honest declaration.
@@ -97,3 +98,13 @@ in the repository.
 | type | args |
 |---|---|
 | `schema` | `path`, `columns` (required headers), `numeric` (columns that must parse as numbers), `min_rows`=1, `delimiter` (auto `,` or `;`) |
+
+### judge (shipped plugin: enable with `{"plugins": ["judge"]}`)
+A model's opinion on a subjective requirement (tone, clarity). Recorded as **inferred** evidence: a PASS leaves the
+requirement UNVERIFIED with the opinion shown; a FAIL marks it FAILED. It can hold work back, never approve it.
+Nothing is called unless you configure `"judge": {"command": [..., "{prompt}" or "{prompt_file}"]}` and allow the
+executable in `runner.allowed_executables`. A hosted model receives the document (secrets are redacted first).
+
+| type | args |
+|---|---|
+| `rubric` | `path`, `rubric`, `command` (else `judge.command`), `timeout` |

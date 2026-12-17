@@ -35,6 +35,7 @@ DEFAULTS: dict = {
     "regression": {
         "command": None,               # e.g. ["python", "-m", "pytest", "-q"]
         "auto": True,                  # no command + Python test files + pytest installed -> run pytest
+        "timeout_s": 900,              # the whole suite may need longer than one check (limits.command_timeout_s)
         "junit_xml": None,             # non-pytest runners: path/glob(s) of the JUnit XML they write
         "env": {},                     # extra environment for the command; "{junit}" = a temp report path
         "strict_api": False,           # removed public Python symbols block VERIFIED when True
@@ -116,6 +117,9 @@ def validate_config(cfg: dict) -> dict:
     if jx is not None and not (isinstance(jx, str) and jx.strip()) and not (
             isinstance(jx, list) and jx and all(isinstance(x, str) and x.strip() for x in jx)):
         raise ValueError("config regression.junit_xml must be null, a path/glob or a list of them")
+    ts = cfg.get("regression", {}).get("timeout_s")
+    if ts is not None and (isinstance(ts, bool) or not isinstance(ts, (int, float)) or ts <= 0):
+        raise ValueError("config regression.timeout_s must be a positive number of seconds")
     env = cfg.get("regression", {}).get("env") or {}
     if not isinstance(env, dict) or not all(isinstance(k, str) and isinstance(v, (str, int, float)) for k, v in env.items()):
         raise ValueError("config regression.env must map variable names to strings")

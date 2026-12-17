@@ -1,0 +1,15 @@
+{
+  "name": "omniproof",
+  "owner": {"name": "OMNIPROOF contributors"},
+  "description": "OMNIPROOF verification skill for Claude Code.",
+  "plugins": [
+    {
+      "name": "omniproof",
+      "source": "./",
+      "description": "Evidence-based verification for AI agents: no task counts as done without proof.",
+      "version": "0.7.0",
+      "category": "development",
+      "tags": ["verification", "testing", "tdd"]
+    }
+  ]
+}

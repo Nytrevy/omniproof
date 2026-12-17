@@ -89,45 +89,47 @@ def mask(source: str) -> list[str]:
     return out
 
 
-def sites(source: str) -> list[tuple[str, int, str]]:
-    """(kind, 1-based line, label) for every mutable spot, in source order. Kind is "op" for operators."""
-    found = []
-    for ln, line in enumerate(mask(source), 1):
-        stripped = line.strip()
-        if not stripped or stripped.startswith(("import ", "export {", "export *", "require(")):
-            continue
-        taken = []
-        for rx, _rep, label in _OPS_RX:
-            for m in rx.finditer(line):
-                if any(a <= m.start() < b for a, b in taken):
-                    continue
-                taken.append((m.start(), m.end()))
-                kind = "call" if label.startswith("drop") else ("return" if label.startswith("return") else "op")
-                found.append((kind, ln, label.format(m.group(1)) if "{0}" in label else label, m.start(), m.end()))
-    found.sort(key=lambda s: (s[1], s[3]))
-    return [(k, ln, label) for k, ln, label, _a, _b in found]
+_SKIP = ("import ", "export {", "export *", "require(")
 
 
-def mutate(source: str, index: int) -> tuple[str, tuple]:
-    """Apply the `index`-th site of `sites(source)`; returns (new source, (label, line))."""
-    masked = mask(source)
+def collect(masked: list[str], ops_rx=None, skip=_SKIP) -> list[tuple]:
+    """(line, start, end, replacement, label) for every operator site on already-masked lines, in source order.
+    Shared by the JS/TS, Go and Rust mutators: only the masking and the operator table differ."""
     found = []
     for ln, line in enumerate(masked, 1):
         stripped = line.strip()
-        if not stripped or stripped.startswith(("import ", "export {", "export *", "require(")):
+        if not stripped or stripped.startswith(skip):
             continue
         taken = []
-        for rx, rep, label in _OPS_RX:
+        for rx, rep, label in ops_rx or _OPS_RX:
             for m in rx.finditer(line):
                 if any(a <= m.start() < b for a, b in taken):
                     continue
                 taken.append((m.start(), m.end()))
                 found.append((ln, m.start(), m.end(), rep, label.format(m.group(1)) if "{0}" in label else label))
     found.sort(key=lambda s: (s[0], s[1]))
-    ln, a, b, rep, label = found[index]
+    return found
+
+
+def kind_of(label: str) -> str:
+    return "call" if label.startswith("drop") else ("return" if label.startswith("return") else "op")
+
+
+def apply(source: str, site: tuple) -> tuple[str, tuple]:
+    ln, a, b, rep, label = site
     lines = source.split("\n")
     lines[ln - 1] = lines[ln - 1][:a] + rep + lines[ln - 1][b:]
     return "\n".join(lines), (label, ln)
+
+
+def sites(source: str) -> list[tuple[str, int, str]]:
+    """(kind, 1-based line, label) for every mutable spot, in source order."""
+    return [(kind_of(label), ln, label) for ln, _a, _b, _r, label in collect(mask(source))]
+
+
+def mutate(source: str, index: int) -> tuple[str, tuple]:
+    """Apply the `index`-th site of `sites(source)`; returns (new source, (label, line))."""
+    return apply(source, collect(mask(source))[index])
 
 
 _EXPORT = re.compile(r"^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|var|interface|type|enum)"
