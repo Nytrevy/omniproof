@@ -1,0 +1,15 @@
+Na loja, implemente cupons e o total do pedido. Regras:
+1. Crie loja/cupons.py com aplicar_cupom(codigo, subtotal, data) que devolve o desconto em reais (2 casas).
+2. Cupons: "BEMVINDO10" dá 10% sem mínimo; "VIP25" dá 25% só com subtotal a partir de 200,00 (inclusive); "NATAL" dá 15% de 2026-12-01 a 2026-12-25, inclusive nas duas datas; "FRETEGRATIS" não dá desconto no subtotal (desconto 0), só zera o frete.
+3. O código do cupom ignora maiúsculas/minúsculas e espaços nas pontas.
+4. Cupom desconhecido, fora da validade ou sem atingir o mínimo → ValueError, com o código normalizado (maiúsculo, sem espaços) na mensagem.
+5. Nenhum cupom percentual dá mais de 100,00 de desconto.
+6. Pedido.total(uf, cupom=None) = subtotal − desconto + frete, arredondado a 2 casas, meio para cima (use Decimal para não errar centavos).
+7. Para o frete, cada unidade de qualquer produto pesa 0,5 kg.
+8. O frete é grátis, sem cupom, quando subtotal − desconto for a partir de 300,00 (inclusive).
+9. Com o cupom FRETEGRATIS o frete é 0 em qualquer UF.
+10. relatorio.linha(pedido) continua igual; crie relatorio.linha_total(pedido, uf, cupom=None) que devolve "cliente;subtotal;desconto;frete;total", com 2 casas e ponto decimal.
+11. Um item com qtd que não seja int positivo (bool não vale) faz subtotal() lançar ValueError.
+12. SKU desconhecido continua lançando KeyError.
+13. Os testes existentes continuam passando.
+14. frete(uf, peso) mantém a assinatura e o comportamento atuais para quem já o usa.
