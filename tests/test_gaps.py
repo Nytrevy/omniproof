@@ -137,7 +137,7 @@ def test_init_draft_gets_runnable_examples_check(tmp_path):
     checks = a["contract_draft"]["requirements"][0]["checks"]
     assert checks == [{"verifier": "code", "type": "examples", "args": {
         "path": "strs.py", "function": "is_palindrome",
-        "cases": [{"args": ["Aba"], "expect": True}, {"args": ["ab"], "expect": False}]}}]
+        "cases": [{"args": ["Aba"], "expect": True}, {"args": ["ab"], "expect": False}]}, "drafted_by": "init"}]
     reg = registry(load_config(tmp_path), tmp_path)
     assert not validate(a["contract_draft"], set(reg), check_type_map(reg))["errors"]
     # the drafted check really runs against an implementation

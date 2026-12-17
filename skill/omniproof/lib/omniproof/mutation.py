@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import ast
 import difflib
+import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
+from . import jsmut
 from .util import write_text as _wt
 
 CMP_SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq,
@@ -268,9 +270,11 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
     root = Path(root).resolve()
     src_path = (root / source_rel).resolve()
     src_path.relative_to(root)  # raises if outside
+    js = jsmut.is_js(source_rel)
+    _sites, _mutate = (jsmut.sites, jsmut.mutate) if js else (sites, mutate)
     try:
         source = src_path.read_text(encoding="utf-8")
-        all_sites = sites(source)
+        all_sites = _sites(source)
     except (UnicodeDecodeError, SyntaxError, ValueError) as e:
         return {"status": "unverifiable", "reason": f"cannot parse {source_rel}: {e}", "file": source_rel}
     lines = changed_lines(baseline_source, source)
@@ -284,6 +288,12 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
         shutil.copytree(root, ws, ignore=shutil.ignore_patterns(*ignore), symlinks=True)  # never follow links out of the project
         runner.allow_root(tmp)
         env = {"PYTHONPATH": str(ws)}
+        nm = root / "node_modules"
+        if js and nm.is_dir() and not (ws / "node_modules").exists():
+            try:  # dependencies are read, never mutated: link instead of copying them
+                os.symlink(nm, ws / "node_modules", target_is_directory=True)
+            except OSError:
+                pass
         cmd = list(test_cmd or [])
         if any("pytest" in str(a) for a in cmd):
             cmd += ["-x", "-q", "-p", "no:cacheprovider"]
@@ -299,7 +309,7 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
         target = ws / source_rel
         results = []
         for idx in chosen:
-            mutated, applied = mutate(source, idx)
+            mutated, applied = _mutate(source, idx)
             _wt(target, mutated)
             killed = False
             if cmd:

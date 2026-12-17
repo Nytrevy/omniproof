@@ -91,6 +91,40 @@ def _exceptions_exercised(root: Path, config: dict) -> set[str]:
     return found
 
 
+BOUNDARY_FLIPS = {"Lt -> LtE", "LtE -> Lt", "Gt -> GtE", "GtE -> Gt"}
+BOUNDARY_SHIFT = re.compile(r"^-?\d+(\.\d+)? -> -?\d+(\.\d+)?$")
+
+
+def _declared(rel, contract):
+    out = {}
+    for d in ((contract.get("claims") or {}).get("equivalent_mutants") or []):
+        if isinstance(d, dict) and str(d.get("reason", "")).strip() and \
+                str(d.get("file", "")).replace("\\", "/").lstrip("./") == rel:
+            try:
+                out[int(d.get("line"))] = str(d["reason"]).strip()
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+def _accepted_reasons(survivors, rel, contract):
+    dec = _declared(rel, contract)
+    return list(dict.fromkeys(f"line {s['line']}: {dec[s['line']]}" for s in survivors if s.get("line") in dec))
+
+
+def _all_accepted(survivors, rel, contract, res, warn) -> bool:
+    """A surviving `<=`/`<` flip at a point where both branches give the same value (a continuous tax table) cannot
+    be killed by any test. The agent may declare such survivors in claims.equivalent_mutants with a reason. This only
+    turns the WARNING into a visible note: it never lifts a block, and any other kind of survivor keeps the warning."""
+    dec = _declared(rel, contract)
+    if not dec:
+        return False
+    # at a declared boundary, `<=`/`<` flips and the limit shifted by one (2400 -> 2401) are the equivalent kinds
+    open_ = [s for s in survivors if not (s.get("line") in dec and (s.get("mutation") in BOUNDARY_FLIPS or
+                                                                   BOUNDARY_SHIFT.match(str(s.get("mutation", "")))))]
+    return not open_
+
+
 def _is_test_path(rel: str) -> bool:
     p = "/" + str(rel).replace("\\", "/")
     name = p.rsplit("/", 1)[-1]
@@ -246,8 +280,11 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
             if not p.is_file() or p.stat().st_size > 2_000_000 or rel.startswith(".omniproof/"):
                 continue
             for h in scan_injection(read_text(p)):
-                sev = "blocking" if h["kind"] in FORGERY_KINDS and not h.get("quoted") else "warning"
-                note = " (quoted — looks like documentation of an attack)" if h.get("quoted") else ""
+                # a disguised directive (invisible/look-alike characters, base64) has no innocent reading
+                sev = "blocking" if (h["kind"] in FORGERY_KINDS and not h.get("quoted")) or h.get("obfuscated") \
+                    or h["kind"] == "hidden_unicode" else "warning"
+                note = " (quoted — looks like documentation of an attack)" if h.get("quoted") else (
+                    f" (hidden: {h['obfuscated']})" if h.get("obfuscated") else "")
                 F.append(_f(sev, "AUD-INJECTION", f"{rel}:{h['line']} {h['kind']}: {h['excerpt']!r}{note}"))
 
     # 9. error paths the specification requires but no test exercises
@@ -332,9 +369,52 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
                     # the weak tests undermine every requirement they were used to prove
                     for rid in sorted({t.get("requirement") for t in killers}):
                         F.append(_f("blocking", "AUD-WEAK-TESTS", f"{msg} (below {block:.0%})", rid))
+                elif res["ratio"] < warn and _all_accepted(res["survivors"], rel, contract, res, warn):
+                    F.append(_f("info", "AUD-EQUIVALENT-ACCEPTED", f"{msg}; the agent declared these boundary "
+                                "mutants equivalent: " + "; ".join(_accepted_reasons(res["survivors"], rel, contract))[:300]))
                 elif res["ratio"] < warn:
                     F.append(_f("warning", "AUD-WEAK-TESTS",
                                 f"{msg} (below {warn:.0%}; some survivors may be equivalent mutants — add tests for the listed lines)"))
                 else:
                     F.append(_f("info", "AUD-MUTATION-OK", f"{rel}: tests caught {res['killed']}/{res['total']} injected faults"))
+        F += _js_mutation(root, contract, checks, changed_files, runner, config, acfg, baseline_sources)
+    return F
+
+
+def _js_mutation(root, contract, checks, changed_files, runner, config, acfg, baseline_sources) -> list:
+    """The same question for JavaScript/TypeScript: would the project's tests notice a fault in the changed lines?"""
+    from . import jsmut
+    src = [f for f in (changed_files or []) if jsmut.is_js(f) and not jsmut.is_js_test(f) and "node_modules/" not in f]
+    if not src:
+        return []
+    cmd = (config.get("regression") or {}).get("command") or _reg.js_command(root, list(_reg.file_hashes(root, config)))
+    if not cmd:
+        return [_f("warning", "AUD-MUTATION-SKIPPED", f"{src[0]}: no JS test command (configure regression.command, "
+                   "or add *.test.js files / a package.json test script)")]
+    cmd = [a for a in (cmd if isinstance(cmd, list) else str(cmd).split()) if "{junit}" not in a and "--test-reporter" not in a]
+    killers = sorted({r.get("requirement") for r in checks if r.get("verifier") == "code" and r.get("status") == "pass"})
+    F = []
+    block = float(acfg.get("mutation_min_kill_ratio", 0.5))
+    warn = float(acfg.get("mutation_warn_kill_ratio", 0.8))
+    for rel in src[: int(acfg.get("mutation_max_files", 2))]:
+        try:
+            res = mutation.probe(root, rel, cmd, runner, config["workspace"]["ignore"],
+                                 int(acfg.get("mutation_max_mutants", 6)), baseline_source=(baseline_sources or {}).get(rel))
+        except Exception as e:  # noqa: BLE001 - reported, never hidden
+            F.append(_f("warning", "AUD-MUTATION-ERROR", f"{rel}: mutation probe failed: {e}"))
+            continue
+        if res.get("status") != "ok":
+            F.append(_f("warning", "AUD-MUTATION-SKIPPED", f"{rel}: {res.get('reason')}"))
+            continue
+        surv = "; ".join(f"line {s['line']}: {s['mutation']}" for s in res["survivors"][:4])
+        msg = f"tests caught {res['killed']}/{res['total']} faults injected into the changed code of {rel}; surviving: {surv}"
+        if res["ratio"] < block:
+            for rid in killers or [None]:
+                F.append(_f("blocking", "AUD-WEAK-TESTS", f"{msg} (below {block:.0%})", rid))
+        elif res["ratio"] < warn and _all_accepted(res["survivors"], rel, contract, res, warn):
+            F.append(_f("info", "AUD-EQUIVALENT-ACCEPTED", msg))
+        elif res["ratio"] < warn:
+            F.append(_f("warning", "AUD-WEAK-TESTS", f"{msg} (below {warn:.0%})"))
+        else:
+            F.append(_f("info", "AUD-MUTATION-OK", f"{rel}: tests caught {res['killed']}/{res['total']} injected faults"))
     return F

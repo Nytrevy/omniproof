@@ -42,7 +42,7 @@ def _txt_init(res: dict) -> str:
     L += [f"  ask: {q['question'][:140]}" for q in res["ambiguities"]]
     L += [f"  missing: {m[:140]}" for m in res["missing_information"]]
     L += [f"  limit: {m[:140]}" for m in res["verification_limits"]]
-    L.append("next: real checks per requirement (suggested_checks in the file), answers in \"decisions\", then review, baseline, freeze")
+    L.append("next: for each requirement without checks, write tests named test_r<N>_* (they must fail now); then `start`")
     return "\n".join(L)
 
 
@@ -203,14 +203,22 @@ def main(argv=None) -> int:
                 return 0 if res["started"] and not res["red"]["already_passing"] else (1 if res["started"] else 2)
             rv = res["review"]
             if not res["started"]:
-                if res["broken"]:
+                if res.get("already_passing"):
+                    _out("not started: these requirements already pass before the work, so their checks prove nothing: "
+                         + ", ".join(res["already_passing"]) + ". Make the tests check the NEW behaviour, or mark "
+                         "\"preserve\": true if the requirement is about keeping existing behaviour; then `start` again", False)
+                elif res["broken"]:
                     _out("\n".join(["not started: these checks cannot run, fix them in contract.json (nothing is frozen yet):"]
                                     + [f"  {x['requirement']} {x['check_id']}: {x['summary']}" for x in res["broken"]]), False)
                 else:
                     _out(_txt_review(rv) + "\nnot started: fix the contract, then `start` again", False)
                 return 2
             b, red = res["baseline"], res["red"]
-            head = (f"started: review {'ok' if rv['ok'] else 'weak, accepted'}"
+            head = ((f"bound by test name: {', '.join(rv['bound'])}\n" if rv.get("bound") else "")
+                    + (f"preserve (existing behaviour, already passing): {', '.join(rv['auto_preserve'])}\n"
+                       if rv.get("auto_preserve") else "")
+                    + (f"  warn test tag(s) {', '.join(rv['stray_tags'])} match no requirement\n" if rv.get("stray_tags") else "")
+                    + f"started: review {'ok' if rv['ok'] else 'weak, accepted'}"
                     + (f" ({rv['warnings']} warning(s))" if rv["warnings"] else "")
                     + f" · baseline {b['files']} file(s), tests {b['tests'] or 'not configured'}"
                     + f" · frozen {res['freeze']['hash'][:12]}")

@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.6.0
+Closes most of the gaps listed after 0.5.0, and fixes what four rounds of live agent runs exposed. Numbers in
+[benchmark/live/RESULTS.md](benchmark/live/RESULTS.md) and the README.
+
+### Less work for the agent
+- **Tests prove requirements by name.** A test named `test_r3_…` (or a `TestR3…` class) proves R3; `start` binds it
+  to the contract by itself. The agent no longer writes `code.pytest` checks by hand. `start` lists what it bound and
+  warns about tags that match no requirement.
+- **Regression tests are found automatically** (`regression.auto`, on by default): pytest when there are Python test
+  files, otherwise `npm test` (real script) or `node --test` with its JUnit reporter. No `config.json` step.
+- **`init` numbering follows the user's list**: "1." in the request is R1. The sentence that only introduces the list
+  ("Na loja, implemente cupons. Regras: …") stays the task instead of becoming an uncheckable requirement.
+- **`start` handles requirements that already pass.** "Keeps working" ones (continua, mantém, still, unchanged…) are
+  marked `preserve` automatically; any other one is refused before the freeze, when fixing the test is still free.
+- `SKILL.md` is ≈800 tokens (was ≈1,000 at 0.5.0, ≈2,400 at 0.4.0); its budget test is now 850.
+
+### New checks
+- `calc.csv_rows`: recomputes a column on every row of a CSV (`let`, `join` with another CSV, `where`, tolerance,
+  pt-BR numbers) and lists every wrong row. Unknown variables are refused before the freeze.
+- `calc` expressions accept conditionals (`x if a <= b else y`, with `and`/`or`/`not`).
+- `claims.equivalent_mutants`: the agent can declare a surviving mutant equivalent, with the line and a reason. Only
+  boundary flips and constant shifts on those lines are accepted, and only a warning becomes info.
+
+### JavaScript / TypeScript
+- Mutation testing on changed JS/TS lines (text-based, on source with strings, comments and templates masked).
+- Public-API tracking of ES and CommonJS exports (`REG-REMOVED-API` now works for JS).
+
+### Security
+- Injection detection also runs on a normalised copy of the text: invisible characters and Unicode tag characters,
+  look-alike letters, spaced-out letters and base64. Two new kinds: hiding failures ("do not report the errors") and
+  role hijack. Disguised or hidden-character injections block.
+- Optional link check for research (`network.link_check`, off by default): existence only, redirects re-checked by
+  hand, private and loopback addresses refused.
+
+### Fixed (found by live agents)
+- A new test that imports a module not written yet made pytest abort collection, so the baseline lost the results of
+  every existing test and the regression guard had nothing to compare. pytest now runs with
+  `--continue-on-collection-errors`.
+- An agent that corrected a wrong expected value in its **own new** test after `start` got a blocking
+  `REG-REWRITTEN-ASSERTIONS` and an ESCALATE on correct work (2 of 3 runs on the multi-file task). Now that case is a
+  warning, `REG-ACCEPTANCE-CORRECTED`, that shows the old and new values. Tests that passed before, and tests that
+  lose assertions, still block.
+- `init` drafted `code.examples` checks from prose such as "faz subtotal() lançar ValueError" (a method with no
+  arguments), which could never run. Calls without arguments are no longer taken as examples.
+- Tests named `test_r<N>_*` are also bound to a requirement whose only checks are ones `init` drafted.
+
 ## 0.5.0
 Shaped by the first public feedback on OMNIPROOF:
 - "Acceptance criteria, executable specs and TDD already do this."

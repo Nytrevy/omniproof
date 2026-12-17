@@ -38,6 +38,7 @@ The claim is either a literal `claimed` or extracted from the produced file with
 | `compound_interest` | `principal`, `rate` (per period, > -100%), `periods` (whole number ≥ 0), `contribution`=0 |
 | `loan_payment` | `principal`, `rate`, `periods` (whole number ≥ 1; Price/PMT installment) |
 | `csv_aggregate` | `path`, `column`, `op` sum/mean/min/max/count/invalid (`invalid` = rows whose value is not a number), `where`, `delimiter`, `locale` |
+| `csv_rows` | `path`, `expr`, `column`, `let`={name: expr, in order}, `join`={`path`, `on`}, `tolerance`=0.005, `where`, `min_rows`=1, `delimiter`, `locale`: every row recomputed (per-row tax, totals, conversions); columns become variables (non-identifier characters → `_`); `join` brings columns from an input CSV by key; expressions accept `x if cond else y`. Example (payroll): `{"calc.csv_rows": {"path": "folha.csv", "join": {"path": "dados/func.csv", "on": "id"}, "let": {"b": "bruto - inss - 190*dependentes", "ir": "round_half_up(max(0 if b <= 2400 else b*0.075 - 180, 0), 2)"}, "expr": "ir", "column": "ir"}}` |
 | `csv_group` | `path`, `group_by`, `column`, `claim_file`, `op`=sum (sum/mean/min/max/count), `order` desc/asc, `tolerance`=0.005, `where`, `delimiter`, `locale`: one check for a whole "total per group" table; each group's line in `claim_file` must show its recomputed value |
 
 ```json

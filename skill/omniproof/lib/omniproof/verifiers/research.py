@@ -163,6 +163,22 @@ class ResearchVerifier(Verifier):
             return CheckResult(FAIL, f"only {n} citation(s) (min {min_citations})", data, fp)
         if bad or local_missing:
             return CheckResult(FAIL, f"invalid citations: placeholder/malformed {bad}, missing local {local_missing}", data, fp)
+        net = (getattr(ctx, "config", None) or {}).get("network") or {}
+        if remote and net.get("link_check"):  # only when the USER enabled it in config.json
+            from ..netcheck import check_url
+            urls = sorted(set(remote))[: int(net.get("max_links", 20))]
+            dead = []
+            for url in urls:
+                ok, detail = check_url(url, float(net.get("timeout_s", 8)))
+                if not ok:
+                    dead.append(f"{url} ({detail})")
+            data["remote_checked"] = len(urls)
+            data["remote_dead"] = dead
+            if dead:
+                return CheckResult(FAIL, f"{len(dead)} remote link(s) do not exist or are refused: " + "; ".join(dead)[:300], data, fp)
+            if len(urls) == len(set(remote)):
+                return CheckResult(PASS, f"{n} citation(s); {len(urls)} remote link(s) exist (existence only, not content)",
+                                   data, fp)
         if remote and not args.get("allow_remote_unverified", False):
             return CheckResult(UNVERIFIABLE, f"{len(set(remote))} remote URL(s) not fetched (offline): existence and content unverified",
                                data, fp)

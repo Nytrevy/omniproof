@@ -1,6 +1,8 @@
 """Orchestration: baseline -> freeze -> run (verify + regression + audit) -> report -> check-report."""
 from __future__ import annotations
 
+import re
+
 import platform
 import sys
 import time
@@ -8,7 +10,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from . import __version__
-from . import auditor, contract as C, quality, regression, report
+from . import auditor, binding, contract as C, quality, regression, report
 from .config import load_config
 from .evidence import OBSERVED, Ledger
 from .requirements import analyze
@@ -35,6 +37,11 @@ def _redact_data(obj):
     if isinstance(obj, list):
         return [_redact_data(v) for v in obj]
     return obj
+
+
+PRESERVE_RX = re.compile(
+    r"(?i)\b(continua\w*|mant[eé]m|manter|mantenha|preserv\w*|still|keeps?|kept|unchanged|existing|existentes?|"
+    r"como hoje|as before|n[aã]o (muda|quebr|alter)\w*|continue\w*)\b")
 
 
 def _is_test_file(rel: str) -> bool:
@@ -281,10 +288,25 @@ class Workspace:
             res.append((req, cid, rec))
         return res
 
+    def _bind_tests(self):
+        """Tests named test_r<N>_* become the checks of requirement R<N> (only where it has none yet)."""
+        if self.lock_path.exists():
+            return [], []
+        raw = read_json(self.contract_path)
+        if not isinstance(raw, dict):
+            return [], []
+        tagged = binding.find(self.root, regression.file_hashes(self.root, self.config))
+        bound = binding.bind(raw, tagged)
+        if bound:
+            write_json(self.contract_path, raw)
+        return bound, binding.unknown_tags(raw, tagged)
+
     def start(self, accept_weak: str = "") -> dict:
         """review + baseline + red + freeze in one call. The checks run BEFORE the freeze, so a check that cannot run
         (bad arguments, refused command) is fixed for free instead of needing the user's approval to change later."""
+        bound, stray = self._bind_tests()
         rv = self.review()
+        rv["bound"], rv["stray_tags"] = bound, stray
         if not rv["ok"] and not accept_weak:
             return {"started": False, "review": rv, "broken": []}
         b = self.baseline()
@@ -294,6 +316,30 @@ class Workspace:
                   if rec["status"] == ERROR and (rec["summary"].startswith(("bad arguments", "refused by security policy")))]
         if broken:
             return {"started": False, "review": rv, "baseline": b, "broken": broken}
+        # requirements whose checks already pass: "keeps working" ones are preserve by nature; any other one would
+        # prove nothing, and is reported BEFORE the freeze, when fixing it costs nothing
+        passing = {}
+        for req, _cid, rec in pending:
+            passing.setdefault(req["id"], True)
+            passing[req["id"]] = passing[req["id"]] and rec["status"] == "pass"
+        raw = read_json(self.contract_path)
+        auto, early = [], []
+        for r in raw.get("requirements", []):
+            if not passing.get(r.get("id")) or r.get("preserve"):
+                continue
+            if PRESERVE_RX.search(str(r.get("text", ""))):
+                r["preserve"] = True
+                auto.append(r["id"])
+            else:
+                early.append(r["id"])
+        if early and not accept_weak:
+            return {"started": False, "review": rv, "baseline": b, "broken": [], "already_passing": early}
+        if auto:
+            write_json(self.contract_path, raw)
+            contract = C.load(self.contract_path)
+            pending = [(next(r for r in contract["requirements"] if r["id"] == req["id"]), cid, rec)
+                       for req, cid, rec in pending]
+        rv["auto_preserve"] = auto
         fr = self.freeze("initial freeze", accept_weak)
         return {"started": True, "review": rv, "baseline": b, "freeze": fr, "red": self.red(_pending=pending)}
 

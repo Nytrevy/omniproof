@@ -50,11 +50,11 @@ It does not replace a good conversation about requirements. An interview skill (
 ## How it works
 
 ```
-request ─► init ─► contract.json ─► start (review, baseline, freeze, red) ─► agent works ─► omniproof run
-                                                                          ├─ verifiers (observe)
-                                                                          ├─ regression guardian
-                                                                          ├─ adversarial auditor
-                                                                          └─► ledger ─► report
+request ─► init ─► contract.json + tests test_r<N>_* ─► start (bind, review, baseline, red, freeze)
+            ─► agent works ─► omniproof run ─┬─ verifiers (observe)
+                                             ├─ regression guardian
+                                             ├─ adversarial auditor
+                                             └─► ledger ─► report
 ```
 
 | Module | What it does |
@@ -62,10 +62,10 @@ request ─► init ─► contract.json ─► start (review, baseline, freeze,
 | Requirement Intelligence | requirements, mandatory/optional, vague terms, missing information, category, verification level (`skip` / `light` / `full`) |
 | Execution Planner | dependency graph, parallel layers, risk, steps needing authorization, attempt limits and escalation |
 | Evidence Engine | append-only SHA-256-chained ledger; each record keeps the exact check, its hash, file hashes and duration |
-| Verifiers | `code`, `calc`, `research`, `document`, `skill`, `security`, plus plugins (example: `csv`) |
+| Verifiers | `code`, `calc` (including `csv_rows`, a column recomputed on every row), `research`, `document`, `skill`, `security`, plus plugins (example: `csv`) |
 | Contract review | 8 rules on the criteria themselves, before the work; blocking ones stop the freeze |
-| Adversarial Auditor | 41 documented rules and mutation testing on changed lines; it can block, never approve |
-| Regression Guardian | per-test outcomes, removed or rewritten tests, removed public API, deleted files |
+| Adversarial Auditor | 43 documented rules and mutation testing on changed lines; it can block, never approve |
+| Regression Guardian | per-test outcomes, removed or rewritten tests, removed public API (Python and JS/TS), deleted files |
 | Proof Report | JSON and Markdown, digest, anti-forgery check, red-first result and the next action |
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -138,9 +138,9 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 | Correct work rejected | 0 of 25 | **1 of 25** |
 | Accuracy | 40.9% | **95.5%** |
 | Defective among accepted work | 60.9% | **7.7%** |
-| Median time per case | 0.40 s | **1.8 s** |
+| Median time per case | 0.40 s | **1.9 s** |
 | LLM tokens spent by the engine | 0 | **0** |
-| Instructions the agent reads (`SKILL.md`, estimate) | — | **≈1,000 tokens**, once per task |
+| Instructions the agent reads (`SKILL.md`, estimate) | — | **≈800 tokens**, once per task |
 
 "Without" means the agent's word plus the project's test suite. With the agent's word alone, detection is 0%.
 
@@ -152,18 +152,19 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 
 ### With real agents
 
-Two hard tasks (stock orders with 12 rules; a payroll with progressive taxes, invalid rows and a pt-BR total) were
-given to fresh Haiku agents, 6 runs with and 6 without the skill, and judged by hidden checks the agents never saw
-([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md), which also has the earlier rounds: 39 runs with the skill in
-all, none of them a false VERIFIED).
+Three hard tasks were given to fresh Haiku agents, with and without the skill, and judged by hidden checks the
+agents never saw: stock orders (12 rules), a payroll with progressive taxes (12 rules) and a multi-file shop with
+coupons, shipping and a report (14 rules, 4 files, existing tests that must keep passing). Latest version, 9 runs
+per side ([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md) has every round: 36 runs with the skill in all,
+none of them a false VERIFIED).
 
 | | Without OMNIPROOF | **With OMNIPROOF** |
 |---|---|---|
-| Hidden checks passed | 6 of 6 | **6 of 6** |
-| Reported VERIFIED | — | **6 of 6** |
-| Reported VERIFIED while the hidden checks failed | — | **0** |
-| Median tokens per run | 57,837 | **86,272** (+49%) |
-| Median time per run | 25 s | **132 s** |
+| Rules met (hidden checks) | 9 of 9 runs, all rules | **9 of 9 runs, all rules** |
+| Reported VERIFIED | — | **9 of 9** |
+| Reported VERIFIED while a hidden check failed | — | **0** |
+| Median tokens per run | 59,474 | **83,169** (+40%) |
+| Median time per run | 32 s | **141 s** |
 
 The agents made no mistake on these tasks even without the skill, so these runs measure the cost and show that no
 false VERIFIED was given; they do not show OMNIPROOF catching more errors. The fixed benchmark above is where the
@@ -175,13 +176,16 @@ Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md).
 ## Limitations
 
 - **A weak contract is the biggest risk.** OMNIPROOF proves what the contract asks for, nothing more.
-- **It costs the agent work.** With real agents on 12-rule tasks: about +49% tokens and 5× the time per task,
+- **It costs the agent work.** With real agents on 12–14-rule tasks: about +40% tokens and 4–5× the time per task,
   mostly writing the contract. Use it where being wrong is expensive.
 - **Weak tests the agent wrote** can still hide a bug in a branch they never reach. Mutation testing only warns
   between 50% and 80% killed; acceptance examples close that gap.
-- **Python-centric mutation testing.** Mutation testing and public-API tracking only work for Python. Per-test
-  regression tracking works with any runner that writes JUnit XML (pytest, jest, go, cargo, Maven…).
-- **Offline research checks.** Remote URLs are reported as `unverifiable`.
+- **Mutation testing for Python and JavaScript/TypeScript only.** Go and Rust get per-test regression tracking
+  through JUnit XML, not mutation.
+- **Research checks are offline by default.** The opt-in link check (`network.link_check`) proves a link exists,
+  not what the page says.
+- **Injection detection is pattern-based.** It sees through hidden characters, look-alike letters and base64, but a
+  paraphrased instruction can pass.
 - **No verifier for subjective quality** such as tone or design. Those requirements stay UNVERIFIED, and the report says so.
 - **Policy layer, not a sandbox.** The ledger is tamper-evident, not tamper-proof.
 

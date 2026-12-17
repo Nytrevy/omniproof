@@ -40,8 +40,22 @@ def _int_arg(v, name, minimum=None) -> int:
     return n
 
 
+def _names(expr) -> set:
+    try:
+        tree = ast.parse(str(expr), mode="eval")
+    except SyntaxError as e:
+        raise ArgError(f"invalid expression {str(expr)[:60]!r}: {e.msg}") from None
+    funcs = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and id(n) not in funcs}
+
+
+_CMP = {ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge,
+        ast.Eq: operator.eq, ast.NotEq: operator.ne}
+
+
 def safe_eval(expr: str, variables: dict | None = None) -> Decimal:
-    """Evaluate +-*/ ** % // abs round round_half_up min max sum sqrt over Decimals. No names except provided variables.
+    """Evaluate +-*/ ** % // abs round round_half_up min max sum sqrt and `x if cond else y` over Decimals.
+    No names except provided variables.
 
     Arithmetic errors (division by zero, overflow, invalid powers) become ArgError, never a crash."""
     if variables is not None and not isinstance(variables, dict):
@@ -56,6 +70,25 @@ def safe_eval(expr: str, variables: dict | None = None) -> Decimal:
         raise ArgError(f"invalid expression: {e.msg}") from None
     if sum(1 for _ in ast.walk(tree)) > MAX_EXPR_NODES:
         raise ArgError(f"expression has more than {MAX_EXPR_NODES} elements")
+
+    def truth(n) -> bool:
+        if isinstance(n, ast.Compare):
+            left = ev(n.left)
+            for op, right_n in zip(n.ops, n.comparators):
+                fn = _CMP.get(type(op))
+                if fn is None:
+                    raise ArgError(f"comparison {type(op).__name__} not allowed")
+                right = ev(right_n)
+                if not fn(left, right):
+                    return False
+                left = right
+            return True
+        if isinstance(n, ast.BoolOp):
+            vals = (truth(v) for v in n.values)
+            return all(vals) if isinstance(n.op, ast.And) else any(vals)
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+            return not truth(n.operand)
+        raise ArgError("a condition must be a comparison (<, <=, >, >=, ==, !=), and/or/not")
 
     def ev(n):
         if isinstance(n, ast.Expression):
@@ -80,6 +113,8 @@ def safe_eval(expr: str, variables: dict | None = None) -> Decimal:
             if fn is None:
                 raise ArgError(f"operator {type(n.op).__name__} not allowed")
             return fn(left, right)
+        if isinstance(n, ast.IfExp):  # tax tables: "0 if b <= 2400 else b*0.075 - 180"
+            return ev(n.body) if truth(n.test) else ev(n.orelse)
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
             v = ev(n.operand)
             return -v if isinstance(n.op, ast.USub) else v
@@ -116,7 +151,7 @@ def safe_eval(expr: str, variables: dict | None = None) -> Decimal:
 def _fmt(x: Decimal, places: int = 10) -> str:
     """Readable Decimal: at most `places` decimals, any magnitude (quantize alone overflows the context above ~1e18)."""
     try:
-        return str(x.quantize(Decimal(1).scaleb(-places)).normalize())
+        return format(x.quantize(Decimal(1).scaleb(-places)).normalize(), "f")  # 2600, never 2.6E+3
     except DecimalException:
         return f"{x:.{places}g}" if x.adjusted() < 28 else f"{x:.6E}"
 
@@ -331,3 +366,85 @@ class CalcVerifier(Verifier):
             return CheckResult(FAIL, f"{len(bad)} problem(s): " + "; ".join(bad)[:400], data, fp)
         return CheckResult(PASS, f"{len(want)} group {op}(s) of {column} by {group_by} match{' in ' + order + ' order' if order else ''}",
                            data, fp)
+
+    def check_csv_rows(self, args, ctx):
+        """Every row of a CSV recomputed: `expr` over the row's columns must equal `column` (per-row tax, totals,
+        conversions). args: path, expr, column, let={name: expr} (evaluated in order, may use earlier names),
+        join={"path", "on"} (columns from an input CSV, matched by key), tolerance=0.005, where, min_rows=1,
+        delimiter, locale. Column names become variables (non-identifier characters -> _)."""
+        path, expr, column = need(args, "path", "expr", "column")
+        let = args.get("let") or {}
+        if not isinstance(let, dict):
+            raise ArgError("let must be an object {name: expression}")
+        tol = _d(args.get("tolerance", "0.005"), "tolerance")
+        min_rows = _int_arg(args.get("min_rows", 1), "min_rows", 1)
+        locale = args.get("locale", "auto")
+        p = ctx.path(path)
+        if not p.is_file():
+            return CheckResult(FAIL, f"{path} does not exist")
+        files = [p]
+
+        def table(fp, delim=None):
+            text = ctx.read(fp)
+            d = delim or (";" if text.splitlines()[0].count(";") > text.splitlines()[0].count(",") else ",") if text.strip() else ","
+            rd = csv.DictReader(io.StringIO(text), delimiter=d)
+            return list(rd), [h for h in (rd.fieldnames or []) if h is not None]
+
+        rows, header = table(p, args.get("delimiter"))
+        if column not in header:
+            return CheckResult(ERROR, f"column {column!r} not in {header}", files=ctx.fingerprint(files))
+        extra, jhead = {}, []
+        join = args.get("join")
+        if join is not None:
+            if not isinstance(join, dict) or not join.get("path") or not join.get("on"):
+                raise ArgError("join must be {\"path\": \"input.csv\", \"on\": \"key column\"}")
+            jp = ctx.path(join["path"])
+            if not jp.is_file():
+                return CheckResult(FAIL, f"{join['path']} does not exist")
+            files.append(jp)
+            jrows, jhead = table(jp, join.get("delimiter"))
+            if join["on"] not in jhead or join["on"] not in header:
+                return CheckResult(ERROR, f"join column {join['on']!r} must be in both files", files=ctx.fingerprint(files))
+            extra = {str(r.get(join["on"], "")).strip(): r for r in jrows}
+        ident = lambda name: re.sub(r"\W", "_", str(name).strip()) or "_"  # noqa: E731
+        # unknown names are a contract bug, reported before any row is read (and before the freeze, by `start`)
+        known = {ident(h) for h in header} | ({ident(h) for h in jhead} if join is not None else set())
+        for name, sub in list(let.items()) + [("", expr)]:
+            used = _names(sub)
+            missing = sorted(used - known)
+            if missing:
+                raise ArgError(f"unknown variable(s) {missing} in {sub[:60]!r}: columns are {sorted(known)[:12]}")
+            if name:
+                known.add(ident(name))
+        where = args.get("where") or {}
+        rows = [r for r in rows if all(str(r.get(k, "")).strip() == str(v) for k, v in where.items())]
+        if len(rows) < min_rows:
+            return CheckResult(FAIL, f"{len(rows)} row(s), expected at least {min_rows}", files=ctx.fingerprint(files))
+        bad, checked = [], 0
+        for i, r in enumerate(rows, 2):
+            merged = dict(extra.get(str(r.get(join["on"], "")).strip(), {})) if join else {}
+            if join and not merged:
+                bad.append(f"line {i}: key {r.get(join['on'])!r} not in {join['path']}")
+                continue
+            merged.update(r)
+            env = {}
+            for k, v in merged.items():
+                n = parse_number(v, locale) if v not in (None, "") else None
+                if n is not None and k is not None:
+                    env[ident(k)] = n
+            try:
+                for name, sub in let.items():
+                    env[ident(name)] = safe_eval(sub, env)
+                want = safe_eval(expr, env)
+            except ArgError as e:  # an empty or non-numeric cell in this row
+                bad.append(f"line {i}: {e}")
+                continue
+            got = parse_number(r.get(column), locale)
+            checked += 1
+            if got is None or abs(got - want) > tol:
+                bad.append(f"line {i}: {column} is {r.get(column)!r}, recomputed {_fmt(want)}")
+        fp = ctx.fingerprint(files)
+        data = {"rows": len(rows), "checked": checked, "column": column, "expr": expr}
+        if bad:
+            return CheckResult(FAIL, f"{len(bad)} of {len(rows)} row(s) wrong: " + "; ".join(bad[:5])[:400], data, fp)
+        return CheckResult(PASS, f"{checked} row(s): {column} = {expr[:60]} on every row", data, fp)

@@ -41,11 +41,12 @@ behaviour; `passed` means the checks could not tell whether the work was done.
 | AUD-CONTRACT-LOCK-MISMATCH | B | contract.lock.json disagrees with the freezes recorded in the ledger (edited by hand) |
 | AUD-CONTRACT-LOCK-CORRUPT | B | contract.lock.json is not valid JSON |
 | AUD-LEDGER-INTEGRITY | B | the evidence ledger was edited → evidence untrustworthy; start a clean verification |
-| AUD-INJECTION | B/W | text that tries to steer the agent or verifier (B when it forges a verdict outside quotes) → report it to the user |
+| AUD-INJECTION | B/W | text that tries to steer the agent or verifier: override, verdict forgery, hiding failures, role hijack, exfiltration. Text is also scanned after undoing disguises (invisible characters, Unicode tag characters, look-alike letters, s-p-a-c-e-d letters, base64). B when it forges a verdict outside quotes or is disguised → report it to the user |
 | REG-BROKEN-TESTS | B | tests that passed in the baseline now fail → you broke existing behaviour |
 | REG-REMOVED-TESTS | B | tests that passed in the baseline no longer exist |
 | REG-SKIPPED-TESTS | B | tests that passed in the baseline are now skipped |
 | REG-COMMAND-FAILS | B | the regression command passed before and fails now |
+| REG-ACCEPTANCE-CORRECTED | W | the agent changed an expected value in its own NEW test after `start` (the test failed before the work, no assertion was lost) → the user checks the old and new values shown |
 | REG-REWRITTEN-ASSERTIONS | B | a pre-existing test lost or changed an assertion → restore it, or list it in `allowed_test_edits` before freezing (only if the user asked for the change) |
 | REG-AUTHORIZED-TEST-EDITS | W | assertions changed in tests the frozen contract allows to change |
 | REG-MODIFIED-TESTS | I (W for old baselines) | pre-existing tests edited, every previous assertion kept |
@@ -64,6 +65,7 @@ behaviour; `passed` means the checks could not tell whether the work was done.
 | RPT-NO-AUDIT | B | the adversarial audit did not run, so nothing can be VERIFIED |
 | REG-NO-BASELINE / REG-NO-TEST-BASELINE | I | regressions were not measured (also listed as a limitation) |
 | AUD-MUTATION-OK | I | mutation probe result |
+| AUD-EQUIVALENT-ACCEPTED | I | the only survivors are `<`/`<=` (or `>`/`>=`) flips the agent declared equivalent in `claims.equivalent_mutants` (`file`, `line`, `reason`), e.g. a continuous tax table where both branches give the same value at the limit. Only turns the weak-tests warning into this note; it never lifts a block |
 | AUD-UNLINKED-STATEMENT | I | an agent statement not linked to any requirement (recorded, unverified) |
 
 ## Contract review rules (`omniproof review`, and at `freeze`)

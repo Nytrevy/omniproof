@@ -93,7 +93,7 @@ def test_cli_review_exit_codes(project, capsys):
     assert main(["--root", str(ws.root), "review"]) == 2
     assert capsys.readouterr().out.splitlines()[:2] == [
         "review: BLOCKED (1 blocking, 0 warning(s))",
-        "  BLOCKING Q-NO-CHECK [R1]: mandatory requirement has no check: it can never be VERIFIED"]
+        "  BLOCKING Q-NO-CHECK [R1]: mandatory requirement has no check: write a test named test_r1_... (or add a check)"]
     assert main(["--root", str(ws.root), "--json", "review"]) == 2
     assert json.loads(capsys.readouterr().out)["findings"][0]["rule"] == "Q-NO-CHECK"
     ws.contract_path.write_text(json.dumps(contract([{"id": "R1", "text": "implement sub", "checks": [SUB]}])))
@@ -356,11 +356,13 @@ def test_numbered_rules_are_one_requirement_each_even_on_one_line():
     req = ("No x.py, crie f(). Regras: 1. Até 1.500,00 → 7,5%; de 1.500,01 a 2.800,00 → 9%. "
            "2. Um SKU repetido tem as quantidades somadas. 3. Pedido vazio retorna {}.")
     for text in (req, req.replace("Regras: ", "Regras:\n").replace(". 2.", ".\n2.").replace(". 3.", ".\n3.")):
-        texts = [r["text"] for r in analyze(text)["requirements"]]
-        assert len(texts) == 4, texts
-        assert texts[1].startswith("Até 1.500,00") and "2.800,00 → 9%" in texts[1]
-        assert texts[2].startswith("Um SKU repetido")  # no action verb, still a rule
-        assert not any(t.rstrip(":") == "Regras" for t in texts)
+        by_id = {r["id"]: r["text"] for r in analyze(text)["requirements"]}
+        assert len(by_id) == 4, by_id
+        # the user's rule numbers are kept (R1 = rule 1); the intro sentence comes after them
+        assert by_id["R1"].startswith("Até 1.500,00") and "2.800,00 → 9%" in by_id["R1"]
+        assert by_id["R2"].startswith("Um SKU repetido")  # no action verb, still a rule
+        assert by_id["R4"].startswith("No x.py")
+        assert not any(t.rstrip(":") == "Regras" for t in by_id.values())
 
 
 def test_triage_counts_requirements_like_init(capsys):

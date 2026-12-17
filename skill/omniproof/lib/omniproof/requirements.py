@@ -34,8 +34,7 @@ FILE_RE = re.compile(r"[\w./\\-]+\.(?:py|js|ts|tsx|jsx|json|ya?ml|md|txt|csv|htm
 NUM_RE = re.compile(r"\d+([.,]\d+)?\s*(%|ms|s|seg|min|h|kb|mb|gb|x|vezes|times|words|palavras|linhas|lines|r\$|usd)?", re.I)
 
 CATEGORY_QUESTIONS = {
-    "software": [(r"\btest|\bteste", "How should correctness be checked (test command / expected behaviour)?"),
-                 (FILE_RE.pattern, "Which files or modules are in scope?")],
+    "software": [(FILE_RE.pattern, "Which files or modules are in scope?")],  # how to check = the agent's test_r<N>_*
     "calculation": [(r"arredond|round|decima|casas", "What rounding/precision is expected?"),
                     (r"m[eê]s|mensal|monthly|ano|anual|year|period|per[ií]odo", "What period does the rate refer to (monthly/yearly)?")],
     "research": [(r"fonte|source|cit", "Which sources are acceptable, and must claims be cited?"),
@@ -144,6 +143,8 @@ def extract_examples(text: str) -> list[dict]:
         except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
             continue
         tail = text[close + 1:close + 1 + 300].split("\n")[0]
+        if not args and not kwargs:
+            continue  # "subtotal() raises ValueError" in prose is a method on some object, not a callable example
         ex = {"function": name, "args": args}
         if kwargs:
             ex["kwargs"] = kwargs
@@ -172,8 +173,9 @@ def _examples_checks(examples: list[dict], path: str) -> list[dict]:
         case = {k: e[k] for k in ("args", "kwargs", "expect", "raises") if k in e}
         if case not in by_fn.setdefault(e["function"], []):
             by_fn[e["function"]].append(case)
-    return [{"verifier": "code", "type": "examples", "args": {"path": path, "function": fn, "cases": cases}}
-            for fn, cases in by_fn.items()]
+    # drafted_by: the agent's own test_r<N>_* tests are still bound next to a drafted check
+    return [{"verifier": "code", "type": "examples", "args": {"path": path, "function": fn, "cases": cases},
+             "drafted_by": "init"} for fn, cases in by_fn.items()]
 
 
 def _attach_examples(text: str, reqs: list[dict], examples: list[dict], ambiguities: list[dict]) -> None:
@@ -208,26 +210,28 @@ def _attach_examples(text: str, reqs: list[dict], examples: list[dict], ambiguit
 ITEM_RE = re.compile(r"^\s*([-*•]|\d{1,2}[.)])\s+")
 
 
-def _clauses(text: str) -> list[tuple[str, bool]]:
+def _clauses(text: str) -> list[tuple[str, bool, int | None]]:
     """Requirement candidates. A list item ("- x", "3. x") is one requirement, kept whole: its ";" and inner
     sentences belong to the same rule. Prose is split into sentences and ";" parts."""
     # an inline numbered list ("Regras: 1. a. 2. b") becomes one item per line; "1.500,00" is never split
     text = re.sub(r"(?<=[:.!?;])\s+(\d{1,2})[.)]\s+(?=\S)", r"\n\1. ", text)
     parts = []
     for line in re.split(r"\n+", text):
-        item = ITEM_RE.match(line) is not None
+        m = ITEM_RE.match(line)
+        item = m is not None
+        num = int(m.group(1).rstrip(".)")) if m and m.group(1)[0].isdigit() else None
         line = ITEM_RE.sub("", line).strip()
         if not line:
             continue
         if item:
             if len(line.strip(" .;")) >= 6:
-                parts.append((line.strip(" ;").rstrip("."), True))
+                parts.append((line.strip(" ;").rstrip("."), True, num))
             continue
         for s in re.split(r";\s*|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])", line):
             s = s.strip(" .;")
             # a short heading that only introduces a list ("Regras:") is not a requirement
             if len(s) >= 6 and not (s.endswith(":") and len(s.split()) <= 4):
-                parts.append((s, False))
+                parts.append((s, False, None))
     return parts
 
 
@@ -259,12 +263,38 @@ def _suggest_checks(text: str, category: str) -> list[dict]:
     return out
 
 
+EXAMPLE_HINT = re.compile(r"->|→|=>|==|\bretorna|\breturns?\b|\bdevolve")
+
+
+def _renumber(reqs: list, ambiguities: list) -> None:
+    """The user's rule 3 is R3: a numbered list keeps its numbers, other sentences follow after the last one.
+    Agents and users refer to "rule 3"; an offset (the intro sentence taking R1) caused wrong test names."""
+    nums = [r["_num"] for r in reqs if r.get("_num") is not None]
+    if not nums or len(set(nums)) != len(nums):
+        for r in reqs:
+            r.pop("_num", None)
+        return
+    nxt = max(nums) + 1
+    ren = {}
+    for r in reqs:
+        n = r.pop("_num", None)
+        if n is None:
+            n, nxt = nxt, nxt + 1
+        ren[r["id"]] = f"R{n}"
+    for r in reqs:
+        r["id"] = ren[r["id"]]
+    reqs.sort(key=lambda r: int(r["id"][1:]))
+    for a in ambiguities:
+        if a.get("requirement") in ren:
+            a["requirement"] = ren[a["requirement"]]
+
+
 def analyze(text: str) -> dict:
     cls = classify(text)
     category = cls["category"]
     reqs, ambiguities = [], []
     plain = strip_accents(text.lower())
-    for i, (clause, item) in enumerate(_clauses(text), 1):
+    for i, (clause, item, num) in enumerate(_clauses(text), 1):
         c = strip_accents(clause.lower())
         is_opt = re.search(strip_accents(OPTIONAL), c) is not None
         is_mand = re.search(strip_accents(MANDATORY), c) is not None
@@ -278,14 +308,22 @@ def analyze(text: str) -> dict:
         measurable = bool(NUM_RE.search(c) or FILE_RE.search(clause) or re.search(r"`[^`]+`|\"[^\"]+\"", clause))
         req = {"id": f"R{len(reqs) + 1}", "text": clause, "mandatory": not is_opt or is_mand,
                "measurable": measurable, "vague_terms": vague,
-               "checks": [], "suggested_checks": _suggest_checks(clause, category)}
+               "checks": [], "suggested_checks": _suggest_checks(clause, category), "_num": num}
         reqs.append(req)
         if vague:
             ambiguities.append({"requirement": req["id"], "terms": vague,
                                 "question": f"Define a measurable criterion for {', '.join(vague)} in: \"{clause[:80]}\""})
-        elif not measurable:
-            ambiguities.append({"requirement": req["id"], "terms": [],
-                                "question": f"How will \"{clause[:80]}\" be checked objectively?"})
+        # "how will this be checked?" is answered by the agent's tests (test_r<N>_*), not by the user: no question
+    # the sentence that introduces a numbered list ("Na loja, implemente cupons. Regras: 1. ...") restates the task;
+    # as a requirement it was either a duplicate or uncheckable, and agents deleted it. It stays in "task".
+    items = [r for r in reqs if r.get("_num") is not None]
+    if len(items) >= 3:
+        first = reqs.index(items[0])
+        keep = [r for r in reqs[:first] if r.get("checks") or EXAMPLE_HINT.search(r["text"]) or FILE_RE.search(r["text"])]
+        dropped = {r["id"] for r in reqs[:first] if r not in keep}
+        reqs[:first] = keep
+        ambiguities[:] = [a for a in ambiguities if a.get("requirement") not in dropped]
+    _renumber(reqs, ambiguities)
     if not reqs:
         reqs.append({"id": "R1", "text": text.strip()[:300], "mandatory": True, "measurable": False,
                      "vague_terms": [], "checks": [], "suggested_checks": _suggest_checks(text, category)})
@@ -304,5 +342,5 @@ def analyze(text: str) -> dict:
         "recommended_verifiers": profile["verifiers"], "verification_limits": profile["limits"],
         "contract_draft": {"schema": SCHEMA, "task": text.strip(), "category": category,
                            "requirements": [{k: r[k] for k in ("id", "text", "mandatory", "checks")} for r in reqs],
-                           "claims": {"files_modified": [], "tests_passed": False, "statements": []}},
+                           "claims": {}},
     }

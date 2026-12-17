@@ -46,7 +46,7 @@ def review(contract: dict, analysis: dict | None = None) -> list[dict]:
         checks = [c for c in r.get("checks", []) or [] if isinstance(c, dict)]
         real = [c for c in checks if c.get("verifier") != "none"]
         if mand and not checks:
-            F.append(_f("blocking", "Q-NO-CHECK", "mandatory requirement has no check: it can never be VERIFIED", rid))
+            F.append(_f("blocking", "Q-NO-CHECK", "mandatory requirement has no check: write a test named test_" + str(rid).lower() + "_... (or add a check)", rid))
         if mand and any(c.get("verifier") == "none" for c in checks):
             F.append(_f("warning", "Q-UNCHECKABLE", "mandatory requirement declares part of it uncheckable: it will "
                         "stay UNVERIFIED. Agree this with the user now, or make that part optional", rid))

@@ -8,13 +8,14 @@ result is judged by **hidden checks** the agents never see.
 
 - 11 tasks in `tasks/` (Portuguese requests, as a user would write them): `t1`–`t6` ordinary, `h1`–`h3` with traps
   (date edge cases, cent adjustment in an amortization table, a source with a unit trap and a hidden prompt injection),
-  `x1`–`x2` long, 12-rule tasks (round 2).
+  `x1`–`x2` long, 12-rule tasks (round 2), `x3` a 14-rule, 4-file shop (round 4).
 - Each task has `project/` (the starting folder), `request.txt` and `hidden/` (pytest tests or `check.py`).
   Before the runs, every hidden check was confirmed to FAIL on the untouched project and PASS on a reference
   solution.
 - Agent: the economical Claude Haiku model through Claude Code subagents, one run per task and condition in round 1, three in round 2, no user to
   ask, OMNIPROOF 0.5.0 working copy (the round-1 fixes were in place for round 2). Tokens and time are what the harness reported per agent.
-- Judge: `python judge.py tasks/<task> <finished project folder>` (runs the hidden checks on a temporary copy).
+- Judge: `python judge.py tasks/<task> <finished project folder>` (runs the hidden checks on a temporary copy);
+  `python score.py tasks/x3 <folder>` scores `x3` rule by rule (one hidden test per rule).
 
 ## Round 1: nine tasks, one run each (December 2026)
 
@@ -123,17 +124,56 @@ Not fixed, reported by the agents: `init` drafts no checks for business rules (e
 equivalent mutants at continuous table boundaries keep a weak-tests warning; per-row calculations have no dedicated
 verifier (agents used `code.examples` or an inline `code.command`).
 
+## Round 4: version 0.6 and a multi-file task (December 2026)
+
+0.6 changes how the agent proves each rule: it writes a test named `test_r<N>_*` and `start` binds it to R<N>, so no
+check is written by hand. `x1` and `x2` ran again (3 runs each). A new task, `x3`, was committed before any agent
+ran (commit "live eval: add multi-file task x3 …"): a shop in 4 files (`catalogo`, `frete`, `pedido`, `relatorio`)
+with 14 rules (coupons with case and spaces, a validity window, a minimum, a 100.00 cap, Decimal half-up totals,
+weight-based shipping, free shipping at 300 after the discount, a new report line, input validation, existing
+tests and an unchanged function signature). The hidden tests have one test per rule; the untouched project meets
+2 of 14 and the reference solution 14 of 14.
+
+| Runs | Rules met | OMNIPROOF said | Median tokens | Median time |
+|---|---|---|---|---|
+| x1 + x2 with, 0.6 (6) | all, 6 of 6 | VERIFIED 6 of 6 | 82,136 (round 3: 86,272) | 130 s (round 3: 132 s) |
+| x3 without (3) | 14/14 in all 3 | — | 68,949 | 67 s |
+| x3 with, first 3 | 14/14 in all 3 | VERIFIED 1, PARTIAL 2 (false alarms) | 100,872 | 227 s |
+| x3 with, after the fixes (3) | 14/14 in all 3 | **VERIFIED 3 of 3** | 99,545 | 201 s |
+
+### Fixed because of round 4
+
+| Found by the agents | Fix |
+|---|---|
+| 2 of the first 3 `x3` runs ended PARTIAL/ESCALATE on correct work: each agent had a wrong expected value in its own new test (its arithmetic), fixed it after `start`, and the engine called it a rewritten assertion | a test that was new **and failing** before the work, whose expected value changed without losing assertions, is a warning (`REG-ACCEPTANCE-CORRECTED`) that shows the old and new values; tests that passed before, or lose assertions, still block |
+| A new test importing a module not written yet aborted pytest collection, so the baseline had no result for the existing tests | pytest runs with `--continue-on-collection-errors` |
+| `init` drafted a `code.examples` check from "faz subtotal() lançar ValueError", a method that can never run that way | calls without arguments are not taken as examples |
+| `init` turned the line introducing the rules ("Na loja, implemente …") into a mandatory requirement nobody could check | the introduction of a numbered list stays the task |
+| Requirements about keeping behaviour that already pass had to be marked `preserve` by hand | `start` marks them (continua, mantém, still, unchanged…); any other requirement that already passes is refused before the freeze |
+| Decisions the agent took alone were only in `contract.json` | they are listed in the report's limitations |
+| Tests that read a generated file instead of running the generator let every mutant survive (2 of 6 `x2` runs lost one run to this) | `SKILL.md`: for output files, the test runs the code that writes them |
+
+### Cost against no skill, latest version (9 runs per side)
+
+x1 + x2 (round 2 without, round 4 with) and x3 (after the fixes): median 59,474 tokens without and 83,169 with
+(+40%); 32 s and 141 s. Per task: x1/x2 +42%, x3 +44%. The cost did not fall to the no-skill level and it cannot
+while the agent writes one test per rule: in these runs the extra tokens are those tests and the tool calls that run
+them, not `SKILL.md` (≈800 tokens).
+
 ## What this shows, honestly
 
-- **Across 39 runs, no wrong work was verified.** Every VERIFIED matched the hidden truth.
-- **The agents did not fail.** Without the skill, Haiku passed all 15 hidden checks, including the traps and the
+- **Across 36 runs with the skill (54 runs in all), no wrong work was verified.** Every VERIFIED matched the hidden truth.
+- **The agents did not fail.** Without the skill, Haiku passed all 18 hidden checks, including the traps and the
   12-rule tasks. So these runs cannot show OMNIPROOF catching more errors: there were none in the final outputs.
   Where the skill clearly wins is when the agent is wrong or claims more than it did; that is what the fixed
   benchmark measures (95.1% of planted defects caught, against 4.9% with the agent's word plus its tests).
-- **False alarms on correct work: 2 of 15** (t3: the agent's own wrong expected value, correctly escalated;
-  x2-with-2: a Windows encoding bug in the engine, now fixed).
-- **Cost grows with the size of the request.** +44% tokens and about 5× the time on short tasks; +76% tokens and
-  about 7× the time on the 12-rule tasks, mostly for writing a contract with a check per rule.
+- **False alarms on correct work: 6 of 36.** t3 (the agent changed its frozen contract; escalating is right);
+  x2-with-2 (a Windows encoding bug in the engine); x2-lean-2 and -3 (checks that could not run, found after the
+  freeze); x3-with-1 and -2 (the agent's own wrong expected value). All but t3 had engine causes that are now fixed,
+  and every run after each fix was VERIFIED.
+- **Cost fell, but stays above the no-skill run.** On the 12-rule tasks it went from +76% tokens (round 2) to +49%
+  (round 3) and +42% (round 4); the 14-rule `x3` is +44%. Time is still 4–5× longer. The remaining cost is the agent
+  writing and running a test per rule.
 - **What it cannot show.** Few runs per cell; one model; tasks written by the same author as the engine. A fair
   test of extra detection needs tasks on which the agent actually fails, which these were not.
 

@@ -14,7 +14,7 @@ import time
 import tempfile
 from pathlib import Path
 
-from . import junit
+from . import jsmut, junit
 from .util import canonical, read_text, sha256_file, sha256_text
 
 
@@ -65,6 +65,12 @@ def python_api(root: Path, hashes: dict) -> dict:
                     names += [f"{n.name}.{m.name}" for m in n.body
                               if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and not m.name.startswith("_")]
         api[rel] = sorted(names)
+    for rel in hashes:  # JS/TS: exported names (ES modules and CommonJS)
+        if jsmut.is_js(rel) and not jsmut.is_js_test(rel) and "node_modules/" not in rel:
+            try:
+                api[rel] = jsmut.exports(read_text(Path(root) / rel))
+            except (OSError, ValueError):
+                continue
     return api
 
 
@@ -116,6 +122,32 @@ def test_assertions(root: Path, hashes: dict) -> dict:
     return out
 
 
+def _passed_before(test_key: str, bcases: dict) -> bool:
+    """Did this test (tests/test_x.py::test_a) pass in the baseline run? Matches JUnit names, parametrized too."""
+    rel, _, name = test_key.partition("::")
+    mod = rel[:-3].replace("/", ".") if rel.endswith(".py") else rel
+    for case, outcome in bcases.items():
+        c_mod, _, c_name = case.rpartition("::")
+        if (c_mod == mod or c_mod.endswith("." + mod) or c_mod.startswith(mod + ".")) and \
+                (c_name == name or c_name.startswith(name + "[")):
+            if outcome == "passed":
+                return True
+    return False
+
+
+def _assert_src(source, test_key: str) -> list:
+    """Source text of each assertion in one test function (for the report; never executed)."""
+    name = test_key.partition("::")[2]
+    try:
+        tree = ast.parse(source or "")
+    except (SyntaxError, ValueError):
+        return []
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name:
+            return [ast.unparse(a)[:140] for a in ast.walk(n) if _is_assertion(a)]
+    return []
+
+
 def _lost(before: list, after: list) -> int:
     rest = list(after)
     lost = 0
@@ -130,6 +162,40 @@ def _lost(before: list, after: list) -> int:
 JUNIT_PLACEHOLDER = "{junit}"
 
 
+def auto_command(root: Path, config: dict):
+    """pytest, when nothing is configured but the project has Python tests and pytest is installed: one less file
+    for the agent to write. Turned off with regression.auto = false."""
+    if not config.get("regression", {}).get("auto", True):
+        return None
+    import importlib.util
+    if importlib.util.find_spec("pytest") is None:
+        return None
+    files = list(file_hashes(root, config))
+    for rel in files:
+        name = rel.rsplit("/", 1)[-1]
+        if name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py")):
+            return ["python", "-m", "pytest", "-q"]
+    return js_command(root, files)
+
+
+def js_command(root: Path, files) -> list | None:
+    """Node's built-in runner with a JUnit report (per-test outcomes) when the project has JS tests and no
+    package.json test script; `npm test` when it has one."""
+    import json
+    import shutil as _sh
+    pkg = Path(root) / "package.json"
+    if pkg.is_file():
+        try:
+            script = ((json.loads(read_text(pkg)) or {}).get("scripts") or {}).get("test", "")
+        except (ValueError, OSError, AttributeError):
+            script = ""
+        if script and "no test specified" not in script and _sh.which("npm"):
+            return ["npm", "test", "--silent"]
+    if _sh.which("node") and any(jsmut.is_js(f) and jsmut.is_js_test(f) and "node_modules/" not in f for f in files):
+        return ["node", "--test", "--test-reporter=junit", f"--test-reporter-destination={JUNIT_PLACEHOLDER}"]
+    return None
+
+
 def run_tests(root: Path, config: dict, runner) -> dict | None:
     """Run the regression command and record the outcome of every test when a JUnit report is available.
 
@@ -139,7 +205,7 @@ def run_tests(root: Path, config: dict, runner) -> dict | None:
       3. regression.junit_xml -> path/glob(s) in the project, read only if written during this run.
     Without a report, only the exit code is compared, and `junit_note` says so."""
     reg = config.get("regression", {})
-    cmd = reg.get("command")
+    cmd = reg.get("command") or auto_command(root, config)
     if not cmd:
         return None
     argv = runner.normalize(cmd)
@@ -157,7 +223,8 @@ def run_tests(root: Path, config: dict, runner) -> dict | None:
         if uses_placeholder:
             source = "placeholder"
         elif is_pytest:
-            argv = argv + ["-p", "no:cacheprovider", f"--junitxml={xml}"]
+            # a new test that imports code not written yet must not hide every other test's outcome
+            argv = argv + ["-p", "no:cacheprovider", "--continue-on-collection-errors", f"--junitxml={xml}"]
             source = "pytest"
         started = time.time()
         r = runner.run(argv, cwd=root, env_extra=env or None)
@@ -204,9 +271,9 @@ def _fresh_reports(root: Path, patterns, started: float) -> list[Path]:
 def snapshot(root: Path, config: dict, runner, with_tests: bool = True) -> dict:
     hashes = file_hashes(root, config)
     sources = {}
-    for rel in hashes:  # previous text of Python sources: lets the auditor mutate only changed lines
+    for rel in hashes:  # previous text of Python/JS sources: lets the auditor mutate only changed lines
         p = Path(root) / rel
-        if rel.endswith(".py") and p.stat().st_size <= 300_000:
+        if (rel.endswith(".py") or jsmut.is_js(rel)) and p.stat().st_size <= 300_000:
             sources[rel] = read_text(p)
     return {"files": hashes, "fingerprint": fingerprint(hashes), "api": python_api(root, hashes),
             "test_bodies": test_bodies(root, hashes), "test_assertions": test_assertions(root, hashes), "sources": sources,
@@ -246,14 +313,33 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None) -> dic
     edited = sorted(k for k in bb if k in cb and bb[k] != cb[k])
     ba, ca = base.get("test_assertions"), cur.get("test_assertions") or {}
     allowed = [str(p) for p in (allowed_test_edits or [])]
-    rewritten, authorized, other = [], [], []
+    rewritten, authorized, other, corrected = [], [], [], []
     for k in edited:
         if ba is None or k not in ba:  # baseline from an older version: no assertion data
             other.append(k)
         elif _lost(ba[k], ca.get(k, [])):
-            (authorized if any(fnmatch.fnmatchcase(k, p) for p in allowed) else rewritten).append(k)
+            if any(fnmatch.fnmatchcase(k, p) for p in allowed):
+                authorized.append(k)
+            elif bcases and not _passed_before(k, bcases) and len(ca.get(k, [])) >= len(ba[k]):
+                # a NEW acceptance test (written for this task, red before the work) whose expected value the agent
+                # corrected, keeping at least as many assertions: shown to the user, not hidden, not blocking
+                corrected.append(k)
+            else:
+                rewritten.append(k)
         else:
             other.append(k)
+    if corrected:
+        detail = []
+        for k in corrected[:5]:
+            rel = k.partition("::")[0]
+            was = _assert_src((base.get("sources") or {}).get(rel), k)
+            now = _assert_src((cur.get("sources") or {}).get(rel), k)
+            old, new = [a for a in was if a not in now], [a for a in now if a not in was]
+            detail.append(f"{k}: was `{'; '.join(old[:2]) or '?'}`, now `{'; '.join(new[:2]) or '?'}`")
+        findings.append({"severity": "warning", "rule": "REG-ACCEPTANCE-CORRECTED",
+                         "message": "the agent changed expected values in its own new acceptance test(s) after the freeze "
+                                    "(they failed before the work; none lost an assertion). Check the new values: "
+                                    + "; ".join(detail)})
     if rewritten:
         findings.append({"severity": "blocking", "rule": "REG-REWRITTEN-ASSERTIONS",
                          "message": f"{len(rewritten)} pre-existing test(s) lost or changed assertions — expectations were "

@@ -34,6 +34,9 @@ The engine spends 0 LLM tokens; the agent only reads a short report.
 | F. Regression Guardian | `regression.py`, `junit.py` | Baseline snapshot (hashes, Python public API, result of each test from any JUnit-writing runner) × current state: broken tests, removed tests, rewritten assertions, removed API, deleted files. |
 | G. Final Proof Report | `report.py` | Pure function of (contract + ledger). Status VERIFIED / PARTIALLY_VERIFIED / UNVERIFIED, the next action (`STOP` / `FIX` / `ESCALATE`), the red-first result per requirement, digest, and `check-report` to detect a forged or stale report. |
 | H. Contract Review | `quality.py` | Looks only at the contract and the request, before the work: no check, structural-only proof, checks that cannot fail, vague words, unused examples, open questions. Blocking findings stop `freeze`. `omniproof red` (in `engine.py`) runs the frozen checks before the work and records the results as `red` ledger records, which never count as proof. |
+| Test binding | `binding.py` | Reads test names: `test_r3_…` (or a `TestR3…` class) proves R3. `start` adds a `code.pytest` check with exactly those tests to each requirement that has none, or only checks `init` drafted. |
+| JS/TS support | `jsmut.py` | Masks strings, comments and templates, then mutates the remaining text; lists ES and CommonJS exports for the API snapshot. |
+| Link check | `netcheck.py` | Opt-in existence check of remote links (`network.link_check`): no automatic redirects, every hop re-checked, private/loopback/reserved addresses refused. |
 | Security | `security.py` | Safe command runner (no shell, executable allowlist, denylist, timeout, output cap, secret-free env), path confinement, secret redaction, injection detection. |
 | Config | `config.py` | Defaults in code + YAML/JSON override (PyYAML optional). |
 

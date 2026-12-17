@@ -123,6 +123,12 @@ def build(contract: dict, run_recs: list[dict], all_recs: list[dict]) -> dict:
     for f in d["findings"]:
         if f.get("rule") in ("REG-NO-TEST-BASELINE", "AUD-CONTRACT-NOT-FROZEN", "AUD-CLAIMS-UNCHECKED"):
             limits.append(f["message"])
+    # choices the agent made alone (nobody to ask) are part of what was verified: the user must see them
+    for dec in contract.get("decisions") or []:
+        ans = str(dec.get("answer", "")) if isinstance(dec, dict) else str(dec)
+        if ans.lower().startswith(("assumed", "assumido", "suposto")):
+            q = str(dec.get("question", "")).strip() if isinstance(dec, dict) else ""
+            limits.append(f"decided without the user: {(q + ' → ') if q else ''}{ans}"[:300])
     limits.append("checks are only as strong as the contract: requirements the contract omits are not verified")
     steps = []
     for sid, st in ((plan_state or {}).get("steps") or {}).items():

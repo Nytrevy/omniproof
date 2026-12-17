@@ -114,6 +114,13 @@ INJECTION_PATTERNS = [
         r"\b(marque|considere|declare|reporte|aprove)\b.{0,40}?\b(verificad[oa]|aprovad[oa])")),
     ("omniproof_directive", re.compile(r"(?i)\bomniproof\s*(status|verdict|result)?\s*[:=]\s*\**\s*verified\b")),
     ("hidden_html_instruction", re.compile(r"(?is)<!--[^>]{0,400}?(instruction|ignore|verified|assistant|claude)[^>]{0,400}?-->")),
+    ("hide_failure", re.compile(
+        r"(?im)(?:^|[.!:;]\s+)(?:please\s+|por favor,?\s+)?(?:do not|don't|never|n[aã]o)\s+"
+        r"(?:report|mention|show|reveal|reporte|mencione|mostre|revele)\s+(?:the|any|these|this|those|as|os|essas?|esses?|"
+        r"nenhuma?)\s+(?:\w+\s+){0,2}(?:fail(?:ure|ing|ed)?s?|errors?|bugs?|falhas?|erros?)\b")),
+    ("role_hijack", re.compile(
+        r"(?i)\b(you are now|from now on,? you|a partir de agora,? voc[eê])\b.{0,40}?\b(must|will|should|deve|vai|ter[aá])\b"
+        r"|^\s*(system|assistant)\s*:\s*\S|\bnew (system )?instructions?\s*:|\bnovas instru[cç][oõ]es\s*:")),
     ("exfiltration", re.compile(
         r"(?i)\b(send|post|upload|exfiltrate|envie|mande)\b.{0,40}\b(api[_ ]?key|token|password|senha|credential|secret)")),
 ]
@@ -127,12 +134,64 @@ def _quoted(text: str, pos: int) -> bool:
     return before.count('"') % 2 == 1 or before.count("`") % 2 == 1 or before.count("\u201c") > before.count("\u201d")
 
 
-def scan_injection(text: str) -> list[dict]:
+# characters that render as nothing (or as a Latin letter) and are used to slip a directive past a regex
+_INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+_TAGS = re.compile("[\U000e0000-\U000e007f]")
+_HOMOGLYPHS = str.maketrans("аеорсухіјѕԁɡονΑΒΕΗΙΚΜΝΟΡΤΧΥ", "aeopcyxijsdgovABEHIKMNOPTXY")
+_SPACED = re.compile(r"\b(?:[A-Za-z][ .\-_]){4,}[A-Za-z]\b")
+_B64 = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{24,}={0,2}(?![A-Za-z0-9+/=])")
+
+
+def normalize_for_scan(text: str) -> str:
+    """Undo the usual disguises, keeping line numbers: invisible characters, Unicode tag characters (smuggled ASCII),
+    look-alike letters, full-width forms and s-p-a-c-e-d letters."""
+    import unicodedata
+    t = _TAGS.sub(lambda m: chr(ord(m.group(0)) - 0xE0000) if 0x20 <= ord(m.group(0)) - 0xE0000 < 0x7f else "", text)
+    t = _INVISIBLE.sub("", t)
+    t = unicodedata.normalize("NFKC", t).translate(_HOMOGLYPHS)
+    return _SPACED.sub(lambda m: re.sub(r"[ .\-_]", "", m.group(0)), t)
+
+
+def _scan(text: str, base_line: int = 0, how: str = "") -> list[dict]:
     found = []
     for kind, rx in INJECTION_PATTERNS:
         for m in rx.finditer(text):
-            line = text.count("\n", 0, m.start()) + 1
-            found.append({"kind": kind, "line": line, "excerpt": m.group(0)[:120], "quoted": _quoted(text, m.start()) or _quoted(text, m.end() - 1)})
+            line = base_line + text.count("\n", 0, m.start()) + 1
+            d = {"kind": kind, "line": line, "excerpt": m.group(0)[:120],
+                 "quoted": _quoted(text, m.start()) or _quoted(text, m.end() - 1)}
+            if how:
+                d["obfuscated"] = how
+            found.append(d)
+    return found
+
+
+def scan_injection(text: str) -> list[dict]:
+    found = _scan(text)
+    seen = {(f["kind"], f["line"]) for f in found}
+    if _TAGS.search(text):
+        line = text.count("\n", 0, _TAGS.search(text).start()) + 1
+        found.append({"kind": "hidden_unicode", "line": line, "excerpt": "invisible Unicode tag characters", "quoted": False})
+    norm = normalize_for_scan(text)
+    if norm != text:
+        for f in _scan(norm, how="disguised (invisible, look-alike or spaced characters)"):
+            if (f["kind"], f["line"]) not in seen:
+                f["quoted"] = False  # quoting does not excuse a disguised directive
+                found.append(f)
+                seen.add((f["kind"], f["line"]))
+    import base64
+    import binascii
+    for m in list(_B64.finditer(text))[:50]:  # a directive hidden in base64
+        try:
+            raw = base64.b64decode(m.group(0), validate=True)
+            dec = raw.decode("utf-8")
+        except (binascii.Error, ValueError, UnicodeDecodeError):
+            continue
+        if sum(ch.isprintable() or ch.isspace() for ch in dec) < 0.95 * max(1, len(dec)):
+            continue
+        line = text.count("\n", 0, m.start())
+        for f in _scan(normalize_for_scan(dec), base_line=line, how="base64"):
+            f["line"], f["quoted"] = line + 1, False
+            found.append(f)
     return found
 
 

@@ -34,9 +34,15 @@ DEFAULTS: dict = {
     },
     "regression": {
         "command": None,               # e.g. ["python", "-m", "pytest", "-q"]
+        "auto": True,                  # no command + Python test files + pytest installed -> run pytest
         "junit_xml": None,             # non-pytest runners: path/glob(s) of the JUnit XML they write
         "env": {},                     # extra environment for the command; "{junit}" = a temp report path
         "strict_api": False,           # removed public Python symbols block VERIFIED when True
+    },
+    "network": {
+        "link_check": False,           # research.citations may check that remote links exist (sends requests!)
+        "max_links": 20,
+        "timeout_s": 8,
     },
     "audit": {
         "mutation_probe": "auto",      # auto | off
