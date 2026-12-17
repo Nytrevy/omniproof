@@ -84,15 +84,15 @@
     "omniproof_unproven_completion_rate": 0.0,
     "self_report_unproven_completion_rate": 1.0,
     "cost": {
-      "median_time_setup_s": 0.429,
-      "median_time_run_s": 1.396,
-      "median_time_naive_s": 0.824,
-      "total_time_omniproof_s": 279.8,
-      "total_time_naive_s": 27.58,
+      "median_time_setup_s": 0.44,
+      "median_time_run_s": 1.434,
+      "median_time_naive_s": 0.852,
+      "total_time_omniproof_s": 289.87,
+      "total_time_naive_s": 28.55,
       "median_subprocesses_omniproof": 2.5,
       "median_subprocesses_naive": 0.5,
       "llm_tokens_spent_by_engine": 0,
-      "est_tokens_skill_md_once": 850,
+      "est_tokens_skill_md_once": 849,
       "est_median_tokens_contract_written": 193.5,
       "est_median_tokens_run_output_read": 58.0,
       "est_median_tokens_full_report": 393.5
@@ -125,8 +125,8 @@
       ]
     }
   ],
-  "median_time_with_s": 1.84,
-  "median_time_without_tests_s": 0.4,
+  "median_time_with_s": 1.9,
+  "median_time_without_tests_s": 0.41,
   "median_commands_with": 2.5,
   "max_commands_with": 12
 }

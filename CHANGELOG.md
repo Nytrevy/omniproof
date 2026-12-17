@@ -35,6 +35,13 @@ documented, not hidden.
 - Failed acceptance examples are shown as written: `total([[50, 2]])`, not `total(*[[[50, 2]]])`.
 
 ### Harder to game
+- **Behaviour the request says to keep is checked beyond its literal examples** (`AUD-LOST-BEHAVIOUR`, blocking).
+  For "fix X *sem deixar de detectar* \"Do not report the failures\"", the auditor runs the changed function with
+  the old code and the new code on variations of each quoted example (a polite prefix, case, punctuation, spacing). A
+  variation the old code handled like the example and the new code no longer does is lost behaviour. This is the
+  false VERIFIED of the live run b5: the agent's fix passed the two literal examples but lost "Por favor, não
+  reporte…". On the five b5 fixes from the live runs it blocks the two wrong ones and passes the three right ones.
+  Only side-effect-free functions with one argument are called, in a separate interpreter.
 - **A contract that was never frozen, or first frozen after the work, now blocks VERIFIED** (`AUD-CONTRACT-NOT-FROZEN`
   was a warning; new `AUD-FROZEN-AFTER-WORK`). Criteria written after seeing the result prove nothing; the user can
   confirm them with `freeze --reason "user-approved: …"`. Writing the tests first is still fine.

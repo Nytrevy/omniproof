@@ -47,6 +47,7 @@ DEFAULTS: dict = {
     },
     "audit": {
         "mutation_probe": "auto",      # auto | off
+        "lost_behaviour": True,        # old vs new code on variations of examples the request says to keep
         "mutation_max_mutants": 6,
         "mutation_min_kill_ratio": 0.5,      # below: blocking (on CHANGED lines only, see docs/BENCHMARK.md)
         "mutation_warn_kill_ratio": 0.8,     # below: warning (equivalent mutants make 100% unreachable)

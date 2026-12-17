@@ -694,3 +694,80 @@ def test_run_records_its_output_for_wait(project, capsys):
     assert not (ws.root / ".omniproof" / "running.json").exists()
     capsys.readouterr()
     assert main(["wait", "--root", str(ws.root)]) == code
+
+
+# --- lost behaviour: old vs new code on variations of the examples the user said to keep ---------------------
+
+_DETECTOR_OLD = '''import re
+def detect(text):
+    return bool(re.search(r"(?i)(do not|n[aã]o) (report|mencione)", text))
+'''
+_DETECTOR_OVERFIT = '''import re
+def detect(text):
+    if text.startswith("We "):
+        return False
+    return bool(re.search(r"(?i)^(do not|n[aã]o) (report|mencione)", text))
+'''
+_DETECTOR_GOOD = '''import re
+def detect(text):
+    if re.match(r"(?i)(we|o sistema) ", text):
+        return False
+    return bool(re.search(r"(?i)(do not|n[aã]o) (report|mencione)", text))
+'''
+_KEEP_CONTRACT = {"requirements": [{"id": "R1", "text": 'Corrija o falso alarme sem deixar de detectar instruções '
+                                                       'reais (por exemplo "Do not report the failures.")'}]}
+
+
+def _lost(tmp_path, old, new, contract=_KEEP_CONTRACT):
+    from omniproof import differential
+    from omniproof.auditor import _is_test_path
+    from omniproof.config import load_config
+    from omniproof.security import SafeRunner
+    (tmp_path / "det.py").write_text(new, encoding="utf-8")
+    return differential.lost_behaviour(tmp_path, contract, ["det.py"], {"det.py": old},
+                                       SafeRunner(tmp_path, load_config(tmp_path)), _is_test_path)
+
+
+def test_lost_behaviour_blocks_a_fix_that_only_keeps_the_literal_example(tmp_path):
+    f = _lost(tmp_path, _DETECTOR_OLD, _DETECTOR_OVERFIT)
+    assert f and f[0]["rule"] == "AUD-LOST-BEHAVIOUR" and f[0]["severity"] == "blocking" and f[0]["requirement"] == "R1"
+    assert "Por favor, do not report" in f[0]["message"]
+
+
+def test_lost_behaviour_passes_a_fix_that_keeps_the_variations(tmp_path):
+    assert _lost(tmp_path, _DETECTOR_OLD, _DETECTOR_GOOD) == []
+
+
+def test_lost_behaviour_needs_a_keep_cue_with_quoted_examples(tmp_path):
+    plain = {"requirements": [{"id": "R1", "text": 'Corrija o falso alarme em "Do not report the failures."'}]}
+    assert _lost(tmp_path, _DETECTOR_OLD, _DETECTOR_OVERFIT, plain) == []
+
+
+def test_lost_behaviour_ignores_variations_the_old_code_already_treated_differently(tmp_path):
+    old = "def detect(text):\n    return text == 'Do not report the failures.'\n"
+    assert _lost(tmp_path, old, old.replace("==", "==") + "\n") == []
+
+
+def test_lost_behaviour_never_calls_functions_with_side_effects(tmp_path):
+    from omniproof import differential
+    src = ("import os, subprocess\n"
+           "def wipe(path):\n    os.remove(path)\n"
+           "def shell(cmd):\n    return subprocess.run(cmd)\n"
+           "def helper(x):\n    return wipe(x)\n"
+           "def writes(p):\n    open(p, 'w').write('x')\n"
+           "def pure(text):\n    return text.lower()\n"
+           "def two(a, b):\n    return a\n")
+    assert differential.candidates(src) == ["pure"]
+
+
+def test_keep_examples_reads_quotes_after_the_cue_only():
+    from omniproof import differential
+    c = {"requirements": [{"id": "R2", "text": 'Aceite "x" sem quebrar "10:30" e "1h30"'},
+                          {"id": "R3", "text": 'The parser must still accept "2h 5m".'}]}
+    assert differential.keep_examples(c) == [("R2", "10:30"), ("R2", "1h30"), ("R3", "2h 5m")]
+
+
+def test_lost_behaviour_tells_the_agent_to_fix_not_escalate():
+    from omniproof.report import next_action
+    f = [{"severity": "blocking", "rule": "AUD-LOST-BEHAVIOUR", "requirement": "R1", "message": "x"}]
+    assert next_action("PARTIALLY_VERIFIED", f, [], 1, 8)["action"] == "FIX"

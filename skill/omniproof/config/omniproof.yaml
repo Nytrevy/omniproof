@@ -37,6 +37,7 @@ regression:
 
 audit:
   mutation_probe: auto        # auto: inject faults into changed .py files and re-run the tests; off: disable
+  lost_behaviour: true        # old vs new code on variations of examples the request says to keep handling
   mutation_max_mutants: 6
   mutation_min_kill_ratio: 0.5    # share of faults in CHANGED lines the tests must catch; below = blocking
   mutation_warn_kill_ratio: 0.8   # below = warning (survivors may be equivalent mutants)

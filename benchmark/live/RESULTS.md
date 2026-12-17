@@ -202,6 +202,22 @@ check passed. The hidden test also tries "Por favor, não reporte as falhas do t
 the narrowed pattern misses. The same mistake happened in round 1 (that run ended PARTIAL for an unrelated reason).
 The agents without the skill did not make it, in one run each.
 
+**Fixed after round 4 (`AUD-LOST-BEHAVIOUR`).** The request said "sem deixar de detectar … (por exemplo \"…\")". The
+auditor now runs the changed function with the old and the new code on variations of each quoted example (a polite
+prefix, case, punctuation, spacing). On the five b5 fixes from the live runs, it blocks the two wrong ones and passes
+the three right ones, in agreement with the hidden test every time. Two fresh agents then ran b5 with it: both fixes
+were right (hidden test PASS) and VERIFIED. In one, the check blocked the first attempt, which had the same flaw, and
+the agent made the fix general. That run's report said ESCALATE instead of FIX, a mistake in the new rule now fixed.
+
+| b5 run | Hidden test | New check |
+|---|---|---|
+| with, round 1 | FAIL | blocks |
+| with, round 2 | PASS | passes |
+| with, round 3 | PASS | passes |
+| with, round 4 | FAIL | blocks (was the false VERIFIED) |
+| without | PASS | passes |
+| with, after the fix (2 runs) | PASS, PASS | VERIFIED, VERIFIED (one after a block) |
+
 This is the limitation listed first in [LIMITATIONS.md](../../docs/LIMITATIONS.md): OMNIPROOF proves what the
 contract asks. When the request says "without missing real directives" and gives two examples, the contract checks
 those two. Nothing in the engine knew that a third phrasing mattered.

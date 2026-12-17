@@ -12,6 +12,11 @@ This happened in the live real-bug runs (b5, December 2026): the request said "w
 and gave two examples; the agent's narrowed detector passed those two, its own tests and the existing suite, and
 OMNIPROOF said VERIFIED, while a third phrasing ("Por favor, não reporte as falhas") was no longer detected. A request
 that states a property ("must not miss …") is only as well covered as the cases the contract lists for it.
+Since 0.7.0 the auditor also compares the old and the new code on variations of the examples such a request quotes
+(`AUD-LOST-BEHAVIOUR`): it blocks both wrong b5 fixes and passes the three right ones. It only knows a fixed list of
+variations (a polite prefix, case, punctuation, spacing), only calls side-effect-free Python functions with one
+argument, and only acts when the request quotes examples after a cue such as "sem deixar de", "without missing" or
+"must still". A lost behaviour outside those variations is still missed.
 
 ## Verification gaps
 | Area | Limitation |

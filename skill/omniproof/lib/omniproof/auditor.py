@@ -10,7 +10,7 @@ import ast
 import re
 from pathlib import Path
 
-from . import mutation, regression as _reg
+from . import differential, mutation, regression as _reg
 from .contract import contract_hash, weakening
 from .evidence import counts_as_proof
 from .security import FORGERY_KINDS, is_trivial_command, scan_injection
@@ -386,6 +386,9 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
                 else:
                     F.append(_f("info", "AUD-MUTATION-OK", f"{rel}: tests caught {res['killed']}/{res['total']} injected faults"))
         F += _js_mutation(root, contract, checks, changed_files, runner, config, acfg, baseline_sources)
+    # behaviour the request says to keep: old vs new code on variations of its quoted examples
+    if runner is not None and changed_files and baseline_sources and acfg.get("lost_behaviour", True):
+        F += differential.lost_behaviour(root, contract, changed_files, baseline_sources, runner, _is_test_path)
     return F
 
 

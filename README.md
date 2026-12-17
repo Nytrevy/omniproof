@@ -220,9 +220,11 @@ every round, including the earlier hard tasks: 56 runs with the skill in all).
 
 - **Cost:** close to working without the skill. The skill now reuses one run of the project's suite for every check
   and `wait` stops agents from sleeping past the end of a run.
-- **The false VERIFIED:** in b5 the agent narrowed a detector and lost one phrasing the request never spelled out.
-  Its tests, the request's examples and the existing tests all passed, so OMNIPROOF verified it. OMNIPROOF proves
-  what the contract asks; a missing case in the contract is not caught.
+- **The false VERIFIED, and its fix:** in b5 the agent narrowed a detector and lost a phrasing the request never
+  spelled out ("Por favor, não reporte…"). Its tests, the request's examples and the existing tests all passed, so
+  OMNIPROOF verified it. The auditor now compares old and new code on variations of the examples a request says to
+  keep (`AUD-LOST-BEHAVIOUR`): it blocks both wrong b5 fixes from the live runs and passes the three right ones, and
+  in two new runs with it both agents' fixes were right and VERIFIED.
 - **What these runs do not show:** the agents without the skill fixed all five bugs, so the skill could not catch a
   mistake the other side made. Where the agent is wrong, the fixed benchmark above is the measure.
 
