@@ -1,0 +1,8 @@
+Bug no verificador calc da OMNIPROOF (este repositório).
+
+Relatos de usuários:
+1. "Uma checagem calc.expression com resultado grande (por exemplo expr 10**40) quebrou o `omniproof run` com um erro InvalidOperation em vez de dizer se o valor bate ou não."
+2. "Quando a conta não bate, a mensagem mostra a diferença com um monte de casas decimais, tipo 0.0012345678901234567890123456. Fica ilegível."
+3. "Às vezes aparece número em notação científica como 2.6E+3 onde deveria aparecer 2600."
+
+Corrija os três. A comparação em si (o que passa e o que falha) não deve mudar. Os testes existentes devem continuar passando.

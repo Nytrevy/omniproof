@@ -1,0 +1,5 @@
+Bug no acompanhamento de API para JavaScript da OMNIPROOF (este repositório).
+
+Um usuário relatou: "Meu módulo Node exporta assim: `module.exports = { total, desconto: calcularDesconto };`. Removi a função desconto e a OMNIPROOF não acusou REG-REMOVED-API. Olhando a foto de antes, ela registrou o nome `calcularDesconto` em vez de `desconto`, que é o nome que quem usa o módulo enxerga."
+
+Corrija para que os nomes exportados sejam os nomes públicos. Os testes existentes devem continuar passando.

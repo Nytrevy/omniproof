@@ -1,0 +1,5 @@
+Bug no Regression Guardian da OMNIPROOF (este repositório).
+
+Um agente relatou: "Escrevi os testes novos antes de começar (TDD). Um deles importa um módulo que eu ainda ia criar. No `omniproof start` a foto de antes (baseline) saiu com só 1 erro e 0 testes aprovados, então os testes antigos do projeto, que passavam, sumiram da comparação. Se eu quebrasse um teste antigo depois, ninguém ia perceber."
+
+Corrija para que um teste novo que ainda não consegue importar não esconda o resultado dos outros testes na linha de base. Os testes existentes devem continuar passando.

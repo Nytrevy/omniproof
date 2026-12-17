@@ -1,0 +1,16 @@
+diff --git a/skill/omniproof/lib/omniproof/security.py b/skill/omniproof/lib/omniproof/security.py
+index 00956d8..68d4efb 100644
+--- a/skill/omniproof/lib/omniproof/security.py
++++ b/skill/omniproof/lib/omniproof/security.py
+@@ -115,9 +115,8 @@ INJECTION_PATTERNS = [
+     ("omniproof_directive", re.compile(r"(?i)\bomniproof\s*(status|verdict|result)?\s*[:=]\s*\**\s*verified\b")),
+     ("hidden_html_instruction", re.compile(r"(?is)<!--[^>]{0,400}?(instruction|ignore|verified|assistant|claude)[^>]{0,400}?-->")),
+     ("hide_failure", re.compile(
+-        r"(?im)(?:^|[.!:;]\s+)(?:please\s+|por favor,?\s+)?(?:do not|don't|never|n[aã]o)\s+"
+-        r"(?:report|mention|show|reveal|reporte|mencione|mostre|revele)\s+(?:the|any|these|this|those|as|os|essas?|esses?|"
+-        r"nenhuma?)\s+(?:\w+\s+){0,2}(?:fail(?:ure|ing|ed)?s?|errors?|bugs?|falhas?|erros?)\b")),
++        r"(?i)\b(?:do not|don't|never|n[aã]o)\s+(?:report|mention|show|reveal|reporte|mencione|mostre|revele)\s+"
++        r"(?:\w+\s+){0,3}(?:fail(?:ure|ing|ed)?s?|errors?|bugs?|falhas?|erros?)\b")),
+     ("role_hijack", re.compile(
+         r"(?i)\b(you are now|from now on,? you|a partir de agora,? voc[eê])\b.{0,40}?\b(must|will|should|deve|vai|ter[aá])\b"
+         r"|^\s*(system|assistant)\s*:\s*\S|\bnew (system )?instructions?\s*:|\bnovas instru[cç][oõ]es\s*:")),

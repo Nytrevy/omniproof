@@ -1,0 +1,5 @@
+Bug na verificação code.examples da OMNIPROOF (este repositório).
+
+Um usuário relatou: "Corrigi uma função em calc.py, rodei `omniproof run` e o code.examples continuou reprovando como se o código fosse o antigo. Eu tinha editado o arquivo duas vezes bem rápido, e o arquivo ficou com o mesmo tamanho. Depois disso apareceu uma pasta __pycache__ no meu projeto, que eu não tinha antes."
+
+Corrija para que o code.examples sempre teste o conteúdo atual do arquivo e não deixe arquivos de cache no projeto do usuário. Os testes existentes devem continuar passando.

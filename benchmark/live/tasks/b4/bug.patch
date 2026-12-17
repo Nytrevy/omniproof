@@ -1,0 +1,37 @@
+diff --git a/skill/omniproof/lib/omniproof/regression.py b/skill/omniproof/lib/omniproof/regression.py
+index 8d706da..3d39b13 100644
+--- a/skill/omniproof/lib/omniproof/regression.py
++++ b/skill/omniproof/lib/omniproof/regression.py
+@@ -223,8 +223,7 @@ def run_tests(root: Path, config: dict, runner) -> dict | None:
+         if uses_placeholder:
+             source = "placeholder"
+         elif is_pytest:
+-            # a new test that imports code not written yet must not hide every other test's outcome
+-            argv = argv + ["-p", "no:cacheprovider", "--continue-on-collection-errors", f"--junitxml={xml}"]
++            argv = argv + ["-p", "no:cacheprovider", f"--junitxml={xml}"]
+             source = "pytest"
+         started = time.time()
+         r = runner.run(argv, cwd=root, env_extra=env or None)
+diff --git a/tests/test_v06.py b/tests/test_v06.py
+index bde239f..dc34acb 100644
+--- a/tests/test_v06.py
++++ b/tests/test_v06.py
+@@ -278,18 +278,6 @@ def test_zero_arg_call_in_prose_is_not_an_example():
+     assert extract_examples("Um item inválido faz subtotal() lançar ValueError.") == []
+ 
+ 
+-def test_regression_baseline_survives_a_test_that_cannot_import_yet(tmp_path):
+-    from omniproof import regression
+-    from omniproof.config import load_config
+-    write_files(tmp_path, {"m.py": "def f():\n    return 1\n",
+-                           "tests/test_old.py": "import sys, os\nsys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))\n"
+-                                                "from m import f\n\ndef test_f():\n    assert f() == 1\n",
+-                           "tests/test_new.py": "from nao_existe import g\n\ndef test_r1_g():\n    assert g() == 2\n"})
+-    snap = regression.snapshot(tmp_path, load_config(tmp_path), _runner(tmp_path))
+-    t = snap["tests"]["counts"]
+-    assert t["passed"] == 1 and t["error"] >= 1
+-
+-
+ def _corrected_case(tmp_path, old_line, new_line, old_passes):
+     from omniproof import regression
+     from omniproof.config import load_config
