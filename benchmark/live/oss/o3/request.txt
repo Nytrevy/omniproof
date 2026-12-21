@@ -1,0 +1,5 @@
+Bug no peekable deste projeto (more-itertools).
+
+Fatiar um peekable com passo negativo e sem o fim, como p[5::-1], lê o iterável inteiro para a memória, quando só precisava dos 6 primeiros itens. Com um iterável infinito, como peekable(itertools.count())[4::-2], o programa trava.
+
+Corrija para que ele leia só o que a fatia precisa. O resultado das fatias não pode mudar em nenhum caso, e os itens lidos continuam disponíveis depois no next(). Os testes existentes devem continuar passando.

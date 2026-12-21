@@ -1,0 +1,10 @@
+Bug nas listas deste projeto (mistune, conversor de Markdown).
+
+mistune.html("-\nfoo") coloca o "foo" dentro do item da lista. Pelo CommonMark, um item vazio não tem parágrafo para continuar, então uma linha sem recuo logo depois dele termina a lista e começa um parágrafo novo:
+
+<ul>
+<li></li>
+</ul>
+<p>foo</p>
+
+Vale para qualquer item vazio, em qualquer tipo de lista, também dentro de outros blocos. Corrija. Os testes existentes devem continuar passando.

@@ -1,0 +1,5 @@
+Bug na função intword() deste projeto (humanize).
+
+humanize.intword(10**24 - 1) devolve "1000.0 sextillion", mas deveria devolver "1.0 septillion", do mesmo jeito que intword(10**9 - 1) já devolve "1.0 billion". Só acontece com números muito grandes, e também com outros formatos (por exemplo "%.0f"). Um valor abaixo de um decillion nunca deveria aparecer com 1000 ou mais na frente da unidade.
+
+Corrija. O intervalo entre decillion e googol, que não tem unidade própria, deve continuar como está: intword(10**36) é "1000.0 decillion". Os testes existentes devem continuar passando.

@@ -1,0 +1,5 @@
+Bug no plural deste projeto (inflect).
+
+Com inflect.engine(), plural("Old technology") devolve "Old technologys". O certo é "Old technologies". plural_noun() tem o mesmo problema. Só acontece quando o texto começa com letra maiúscula.
+
+Corrija sem quebrar o plural de nomes próprios, que continuam ganhando só um "s", como "Mary" -> "Marys". Os testes existentes devem continuar passando.

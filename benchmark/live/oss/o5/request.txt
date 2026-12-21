@@ -1,0 +1,5 @@
+Bug no plural deste projeto (inflect).
+
+Com p = inflect.engine(), p.plural_noun("brother-in-law") devolve "brothers" e perde o "-in-law". O certo é "brothers-in-law". No modo clássico (p.classical(all=True)) o certo é "brethren-in-law", já que o plural clássico de "brother" é "brethren".
+
+Corrija para qualquer palavra composta com esse formato em que o primeiro termo tem um plural moderno e um clássico. Os testes existentes devem continuar passando.
