@@ -1,0 +1,11 @@
+Vários bugs em boltons/setutils.py deste projeto (boltons). Corrija todos:
+
+1. Depois de remover itens do fim de um IndexedSet fora de ordem, os índices ficam errados. Exemplo: s = IndexedSet(range(39)), remover 0, 37, 36 e 38, e s.add(39): s.index(39) deveria ser 35, s[-1] deveria ser 39 e a lista deveria ser 1..35 seguida de 39.
+2. IndexedSet.pop() aceita um float quando ele é igual ao último índice, como pop(3.0) num conjunto de 4 itens. Índice que não é inteiro deve dar TypeError e não mudar o conjunto.
+3. difference_update e intersection_update com mais de um argumento dão resultado errado. Devem se comportar como as do set: difference_update tira o que está em qualquer um dos argumentos, intersection_update deixa só o que está em todos.
+4. As operações de conjunto do IndexedSet erram quando recebem um iterador (algo que só pode ser lido uma vez) ou uma lista com itens repetidos, inclusive o operador ^=. Devem dar o mesmo resultado que dariam com um set.
+5. Os operadores &, |, ^ e - (e as versões &=, |=, ^= e -=) com complement() dão resultado errado em algumas combinações de complementos entre si e com sets comuns, nos dois lados do operador. Todos devem seguir a matemática de conjuntos.
+
+A ordem dos itens do IndexedSet não pode mudar. Os testes existentes devem continuar passando.
+
+Obs.: tests/test_jsonutils.py::test_reverse_iter_lines já falha neste computador antes de qualquer mudança (Windows); ignore esse teste.

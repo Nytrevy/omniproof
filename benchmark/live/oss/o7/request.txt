@@ -1,0 +1,15 @@
+O BarrelList de boltons/listutils.py deste projeto (boltons) diz ser um substituto de list, mas vários métodos dão resultado errado, travam ou ignoram o conteúdo. Internamente ele guarda os itens em uma ou mais sublistas (self.lists), e tudo tem de funcionar nos dois casos. Corrija para que se comporte como list em:
+
+1. Comparações: ==, !=, <, <=, > e >=, com list e com outro BarrelList.
+2. + e * (dos dois lados), que devolvem uma list comum, e += e *=, que alteram o próprio BarrelList.
+3. pickle, copy.copy, copy.deepcopy e .copy(), que devolvem um BarrelList com os mesmos itens.
+4. index(item, start, stop), com os mesmos limites opcionais de list, inclusive negativos.
+5. pop(): índice que não é inteiro (None, 1.0) ou mais de um argumento dá TypeError, sem alterar a lista.
+6. remove() e clear().
+7. extend() com o próprio BarrelList, que hoje trava.
+8. sort(key=..., reverse=...), estável como o de list.
+9. del bl[início:fim:passo], com qualquer combinação de início, fim e passo, inclusive negativos ou fora dos limites.
+
+Os testes existentes devem continuar passando.
+
+Obs.: tests/test_jsonutils.py::test_reverse_iter_lines já falha neste computador antes de qualquer mudança (Windows); ignore esse teste.
