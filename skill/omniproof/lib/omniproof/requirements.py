@@ -30,6 +30,19 @@ VAGUE = ["fast", "quick", "quickly", "efficient", "good", "better", "best", "nic
          "simples", "moderno", "limpo", "adequado", "adequada", "razoavel", "otimizar", "otimizado",
          "conforme necessario", "se necessario", "alguns", "algumas", "varios", "varias", "muitos", "poucos",
          "alta qualidade", "profissional", "completo", "completa", "bonito", "bonita"]
+# "optional parameters" describes the interface, it does not make the requirement optional (matched without accents)
+OPTIONAL_THING = r"\b(limites?|argumentos?|parametros?|campos?|colunas?|chaves?|itens|valor(es)?) opciona(l|is)\b|" \
+                 r"\boptional (arguments?|args?|parameters?|params?|fields?|columns?|keys?|keywords?|bounds?|limits?|values?)\b"
+# sentences that introduce the work or set something aside, not something to prove (matched without accents):
+# "Bug nas listas deste projeto (x)", "Obs.: test_y ja falha antes", "ignore esse teste"
+TITLE = re.compile(r"^((varios|alguns|several|some|multiple|two|three|dois|tres)\s+)?(bugs?|erros?|problemas?|issues?|errors?|problems?)\s+"
+                   r"(em|no|na|nos|nas|do|da|dos|das|in|with|of)\s+[^\"'`=:;0-9]{1,110}$")
+TITLE_NOT = re.compile(r"\b(que|quando|se|when|if|that|which|devolv\w+|retorn\w+|returns?|gives?|da|mostr\w+|shows?|trav\w+|falh\w+|fails?|"
+                       r"crash\w*|perd\w+|loses?|ignor\w+|nao|not|aparec\w+|fica\w*|sai|soma\w*|calcul\w+)\b(?!\s+\w+\s+projeto)")
+ASIDE = re.compile(r"^((obs|observacao|nota|note|ps)\b.{0,160}\b(ja falha\w*|already fail\w*)\b.*|"
+                   r"(pode )?(ignorar?|ignore)\s+(esse|este|esta|essa|isso|that|this|it)(\s+(testes?|tests?|falhas?|failures?))?)$")
+QUANTITY = {"some", "several", "many", "few", "alguns", "algumas", "varios", "varias", "muitos", "poucos"}
+SYMPTOM = re.compile(r"\b(errad\w+|erram?|bugs?|trava\w*|falha\w*|incorret\w+|quebra\w*|wrong|incorrect\w*|broken|breaks?|crash\w*|hangs?|fails?)\b")
 FILE_RE = re.compile(r"[\w./\\-]+\.(?:py|js|ts|tsx|jsx|json|ya?ml|md|txt|csv|html|css|go|rs|java|rb|sh|ps1|sql|toml|ini|xlsx|docx|pdf)\b")
 NUM_RE = re.compile(r"\d+([.,]\d+)?\s*(%|ms|s|seg|min|h|kb|mb|gb|x|vezes|times|words|palavras|linhas|lines|r\$|usd)?", re.I)
 
@@ -37,7 +50,8 @@ NUM_RE = re.compile(r"\d+([.,]\d+)?\s*(%|ms|s|seg|min|h|kb|mb|gb|x|vezes|times|w
 WHEN = {"What period does the rate refer to (monthly/yearly)?": r"\bjuros?\b|\btaxa\b|interest|\brate\b|\bcdi\b|selic|rendimento|yield"}
 
 CATEGORY_QUESTIONS = {
-    "software": [(FILE_RE.pattern, "Which files or modules are in scope?")],  # how to check = the agent's test_r<N>_*
+    # software asks nothing by default: the report lists every changed file, and how to check is the agent's test_r<N>_*
+    "software": [],
     "calculation": [(r"arredond|round|decima|casas", "What rounding/precision is expected?"),
                     (r"m[eê]s|mensal|monthly|ano|anual|year|period|per[ií]odo", "What period does the rate refer to (monthly/yearly)?")],
     "research": [(r"fonte|source|cit", "Which sources are acceptable, and must claims be cited?"),
@@ -311,12 +325,15 @@ def _renumber(reqs: list, ambiguities: list) -> None:
 def analyze(text: str) -> dict:
     cls = classify(text)
     category = cls["category"]
-    reqs, ambiguities = [], []
+    reqs, ambiguities, context = [], [], []
     plain = strip_accents(text.lower())
     for i, (clause, item, num) in enumerate(_clauses(text), 1):
         c = strip_accents(clause.lower())
-        is_opt = re.search(strip_accents(OPTIONAL), c) is not None
+        is_opt = re.search(strip_accents(OPTIONAL), re.sub(OPTIONAL_THING, "", c)) is not None
         is_mand = re.search(strip_accents(MANDATORY), c) is not None
+        if not item and not is_mand and (ASIDE.match(c) or (TITLE.match(c) and not TITLE_NOT.search(c.split(" ", 2)[-1]))):
+            context.append(clause)  # shown by `init`, never dropped in silence; it also stays in "task"
+            continue
         has_action = re.search(strip_accents(ACTION), c) is not None
         # a clause with no verb we know is still kept when it states something checkable (a number, a file, a
         # quoted value, "=" or a column list): dropping it would silently lose a requirement
@@ -324,6 +341,8 @@ def analyze(text: str) -> dict:
         if not (item or has_action or is_mand or is_opt or constraint):  # a list item is always a rule
             continue
         vague = sorted({v for v in VAGUE if re.search(r"(?<![\w-])" + re.escape(v) + r"s?(?![\w-])", c)})
+        if SYMPTOM.search(c):  # "wrong in some cases" describes the bug; "support some formats" is a vague request
+            vague = [v for v in vague if v not in QUANTITY]
         measurable = bool(NUM_RE.search(c) or FILE_RE.search(clause) or re.search(r"`[^`]+`|\"[^\"]+\"", clause))
         req = {"id": f"R{len(reqs) + 1}", "text": clause, "mandatory": not is_opt or is_mand,
                "measurable": measurable, "vague_terms": vague,
@@ -382,7 +401,7 @@ def analyze(text: str) -> dict:
     profile = PROFILES.get(category, PROFILES["general"])
     return {
         "category": category, "classification": cls, "triage": tri,
-        "requirements": reqs, "ambiguities": ambiguities, "missing_information": questions,
+        "requirements": reqs, "ambiguities": ambiguities, "missing_information": questions, "context": context,
         "examples": [{k: v for k, v in e.items() if k != "pos"} for e in examples],
         "recommended_verifiers": profile["verifiers"], "verification_limits": profile["limits"],
         "contract_draft": {"schema": SCHEMA, "task": text.strip(), "category": category,

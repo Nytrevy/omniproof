@@ -15,6 +15,7 @@ DEFAULTS: dict = {
         "max_verify_runs": 8,          # budget of `omniproof run` per contract (anti infinite fix loops)
         "max_step_attempts": 3,        # per plan step before escalating to the user
         "command_timeout_s": 300,
+        "max_memory_mb": 0,            # per command and its children, Windows only; 0 = a quarter of the RAM
         "max_output_bytes": 200_000,
         "max_file_bytes_hashed": 20_000_000,
         "max_read_bytes": 5_000_000,   # files larger than this are `unverifiable`, never checked truncated
@@ -36,6 +37,8 @@ DEFAULTS: dict = {
         "command": None,               # e.g. ["python", "-m", "pytest", "-q"]
         "auto": True,                  # no command + Python test files + pytest installed -> run pytest
         "timeout_s": 900,              # the whole suite may need longer than one check (limits.command_timeout_s)
+        "fail_fast": True,             # `run`: skip the suite while a mandatory check is failing (cannot be VERIFIED)
+        "select": "all",               # all | affected (only test files that import the changed code; pytest)
         "junit_xml": None,             # non-pytest runners: path/glob(s) of the JUnit XML they write
         "env": {},                     # extra environment for the command; "{junit}" = a temp report path
         "strict_api": False,           # removed public Python symbols block VERIFIED when True
@@ -51,6 +54,7 @@ DEFAULTS: dict = {
         "mutation_max_mutants": 6,
         "mutation_min_kill_ratio": 0.5,      # below: blocking (on CHANGED lines only, see docs/BENCHMARK.md)
         "mutation_warn_kill_ratio": 0.8,     # below: warning (equivalent mutants make 100% unreachable)
+        "mutation_workers": 3,         # mutants tested at the same time, each in its own copy (1 = one by one)
         "mutation_max_files": 2,
         "injection_scan": True,
         "structural_only_is_blocking": True,
@@ -99,7 +103,7 @@ def validate_config(cfg: dict) -> dict:
             n = float(v)
         except (TypeError, ValueError):
             raise ValueError(f"config limits.{k} must be a positive number, got {v!r}") from None
-        if n <= 0:
+        if n < 0 or (n == 0 and k != "max_memory_mb"):  # 0 = automatic
             raise ValueError(f"config limits.{k} must be > 0, got {v!r}")
         cfg["limits"][k] = int(n) if n == int(n) else n
     for k in ("allowed_executables", "git_readonly_subcommands", "extra_deny_patterns"):
@@ -121,6 +125,8 @@ def validate_config(cfg: dict) -> dict:
     ts = cfg.get("regression", {}).get("timeout_s")
     if ts is not None and (isinstance(ts, bool) or not isinstance(ts, (int, float)) or ts <= 0):
         raise ValueError("config regression.timeout_s must be a positive number of seconds")
+    if cfg.get("regression", {}).get("select", "all") not in ("all", "affected"):
+        raise ValueError("config regression.select must be 'all' or 'affected'")
     env = cfg.get("regression", {}).get("env") or {}
     if not isinstance(env, dict) or not all(isinstance(k, str) and isinstance(v, (str, int, float)) for k, v in env.items()):
         raise ValueError("config regression.env must map variable names to strings")

@@ -181,18 +181,30 @@ class Workspace:
                            "max_verify_runs": limit,
                            "environment": {"omniproof": __version__, "python": platform.python_version(),
                                            "platform": sys.platform}}})
-        # the regression snapshot runs the whole suite once; `code.suite` checks reuse it instead of running it again
+        # cheap checks first. The project's suite can take minutes: when a mandatory check already failed the verdict
+        # cannot be VERIFIED, so the suite waits for the next run. When it does run, it runs once: `code.suite` reads
+        # that result instead of running it again.
         base = read_json(self.baseline_path)
-        cmp, changed = None, []
-        if base:
-            cur = regression.snapshot(self.root, self.config, self.runner, with_tests=base.get("tests") is not None)
-            cmp = regression.compare(base, cur, self.config, contract.get("allowed_test_edits"))
-            changed = cmp["changed"] + cmp["added"]
         bt = (base or {}).get("tests") or {}
         ctx = VerifyContext(self.root, self.runner, self.config, baseline_cases=bt.get("cases"),
-                            baseline_tests=bt or None, regression=cmp or {"findings": []})
-        for req, cid, chk in self._checks(contract):
-            rec = self._execute(chk, ctx)
+                            baseline_tests=bt or None, regression={"findings": []})
+        todo = list(self._checks(contract))
+        is_suite = lambda chk: (chk.get("verifier"), chk.get("type")) == ("code", "suite")
+        done = {cid: self._execute(chk, ctx) for _, cid, chk in todo if not is_suite(chk)}
+        failed = [cid for req, cid, chk in todo if req.get("mandatory", True) and cid in done
+                  and done[cid]["status"] != "pass"]
+        cmp, changed = None, []
+        if base:
+            want = base.get("tests") is not None
+            skip = want and bool(failed) and bool(self.config["regression"].get("fail_fast", True))
+            cur = regression.snapshot(self.root, self.config, self.runner, with_tests=want and not skip, base=base)
+            cmp = regression.compare(base, cur, self.config, contract.get("allowed_test_edits"), tests_skipped=skip)
+            if skip:
+                cmp["suite_skipped"] = failed[:10]
+            changed = cmp["changed"] + cmp["added"]
+        ctx.regression = cmp or {"findings": []}
+        for req, cid, chk in todo:
+            rec = done.get(cid) or self._execute(chk, ctx)
             kind = OBSERVED if rec.pop("evidence_kind", OBSERVED) == OBSERVED else INFERRED
             L.append({"type": "check", "kind": kind, "source": f"verifier:{rec.pop('verifier_name')}", "run": run_id,
                       "requirement": req["id"], "check_id": cid, **rec})

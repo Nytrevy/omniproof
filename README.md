@@ -154,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: Nytrevy/omniproof@v0.7.0
+      - uses: Nytrevy/omniproof@v0.8.0
         with:
           install: pip install -e .      # your project's test dependencies
           fail-on: PARTIALLY_VERIFIED    # or UNVERIFIED, or never
@@ -191,9 +191,9 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 | Correct work rejected | 0 of 25 | **1 of 25** |
 | Accuracy | 40.9% | **95.5%** |
 | Defective among accepted work | 60.9% | **7.7%** |
-| Median time per case | 0.40 s | **1.9 s** |
+| Median time per case | 0.41 s | **1.5 s** |
 | LLM tokens spent by the engine | 0 | **0** |
-| Instructions the agent reads (`SKILL.md`, estimate) | — | **≈800 tokens**, once per task |
+| Instructions the agent reads (`SKILL.md`, estimate) | — | **≈850 tokens**, once per task |
 
 "Without" means the agent's word plus the project's test suite. With the agent's word alone, detection is 0%.
 
@@ -205,28 +205,27 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 
 ### With real agents
 
-Five bugs that really existed in OMNIPROOF were put back into a copy of the repository (103 files, a 4.5-minute test
-suite). Fresh Haiku agents got the user's bug report, with and without the skill, and were judged by hidden tests
-they never saw. Latest version, one run per bug and side ([benchmark/live/RESULTS.md](benchmark/live/RESULTS.md) has
-every round, including the earlier hard tasks: 56 runs with the skill in all).
+Seven tasks built from real fixing commits of five open source projects (humanize, inflect, more-itertools, mistune,
+boltons). Fresh Haiku agents got the code as it was before the fix and a user-like request, with and without the skill.
+The judge is the maintainers' own test suite, which the agents never saw.
 
 | | Without OMNIPROOF | **With OMNIPROOF** |
 |---|---|---|
-| Bugs fixed (hidden tests) | 5 of 5 | **4 of 5** |
-| Reported VERIFIED | — | 5 of 5 |
-| Reported VERIFIED while a hidden test failed | — | **1** (b5) |
-| Median tokens per run | 81,058 | **85,901** (+6%) |
-| Median time per run | 564 s | **664 s** (1.2×) |
+| Tasks solved (maintainers' tests) | 9 of 9 runs | **9 of 9 runs** |
+| Reported VERIFIED while a test failed | — | **0** |
+| One bug per request: median tokens | 70,026 | **83,660** (+19%) |
+| One bug per request: median time | 56 s | **141 s** (2.5×) |
+| 5–9 items per request: median tokens | 119,401 | **127,291** (+7%) |
+| 5–9 items per request: median time | 195 s | **296 s** (1.5×) |
 
-- **Cost:** close to working without the skill. The skill now reuses one run of the project's suite for every check
-  and `wait` stops agents from sleeping past the end of a run.
-- **The false VERIFIED, and its fix:** in b5 the agent narrowed a detector and lost a phrasing the request never
-  spelled out ("Por favor, não reporte…"). Its tests, the request's examples and the existing tests all passed, so
-  OMNIPROOF verified it. The auditor now compares old and new code on variations of the examples a request says to
-  keep (`AUD-LOST-BEHAVIOUR`): it blocks both wrong b5 fixes from the live runs and passes the three right ones, and
-  in two new runs with it both agents' fixes were right and VERIFIED.
-- **What these runs do not show:** the agents without the skill fixed all five bugs, so the skill could not catch a
-  mistake the other side made. Where the agent is wrong, the fixed benchmark above is the measure.
+- **What this does not show:** the agents also solved everything without the skill, so it had no mistake to catch. Where
+  the agent is wrong, the fixed benchmark above is the measure.
+- **Not in the table:** an earlier run in which the skill wrongly blocked correct work, one that was correct but
+  costlier, and one stopped because a test ate the machine's memory. The two problems are fixed.
+- **OMNIPROOF has been wrong once in the other direction:** in an earlier round it said VERIFIED for a fix that had lost
+  a case the request only implied. A new check (`AUD-LOST-BEHAVIOUR`) blocks that fix.
+
+Every round, with its failures: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md).
 
 Method, per-set results and threats to validity: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md). Reproduce with `python benchmark/run_benchmark.py`.
@@ -234,8 +233,8 @@ Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md).
 ## Limitations
 
 - **A weak contract is the biggest risk.** OMNIPROOF proves what the contract asks for, nothing more.
-- **It costs the agent work.** With real agents on 12–14-rule tasks: about +40% tokens and 4–5× the time per task,
-  mostly writing the contract. Use it where being wrong is expensive.
+- **It costs the agent work:** +7% to +19% tokens and 1.5× to 2.5× the time in the latest live runs, and more on small
+  tasks with many rules. Use it where being wrong is expensive.
 - **Weak tests the agent wrote** can still hide a bug in a branch they never reach. Mutation testing only warns
   between 50% and 80% killed; acceptance examples close that gap.
 - **Mutation testing for Python and JavaScript/TypeScript only.** Go and Rust get per-test regression tracking

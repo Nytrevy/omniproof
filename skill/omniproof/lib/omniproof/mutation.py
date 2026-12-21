@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from . import clike, jsmut
 from .util import write_text as _wt
@@ -101,7 +102,13 @@ class _Mutator(ast.NodeTransformer):
         return node
 
     def visit_Subscript(self, node):
-        node.value = self.visit(node.value)
+        v = node.value
+        if (isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and v.func.attr == "split" and len(v.args) == 2
+                and _int_value(v.args[1]) is not None and _int_value(node.slice) == 0):
+            v.func = self.visit(v.func)  # s.split(x, 1)[0]: a larger maxsplit gives the same first part
+            v.args[0] = self.visit(v.args[0])
+        else:
+            node.value = self.visit(node.value)
         if isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):
             return node  # d["key"]: a lookup key, not logic
         node.slice = self.visit(node.slice)
@@ -238,7 +245,23 @@ def changed_lines(old: str | None, new: str) -> set[int] | None:
     return out
 
 
-LOW_PRIORITY = ("const", "str")  # constants are used only when logic mutations do not fill the budget
+LOW_PRIORITY = ("const", "str", "kept")  # constants are used only when logic mutations do not fill the budget
+
+
+def _new_constants_first(all_sites: list, old: str, new: str) -> list:
+    """A constant that the edit only carried over (`f(x, 2)` -> `g(f(x, 2))`) is not the work's logic: such sites are
+    marked "kept" and used only when the changed lines offer nothing else."""
+    a, b = old.splitlines(), new.splitlines()
+    before: dict[int, str] = {}
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "replace":
+            before.update(dict.fromkeys(range(j1 + 1, j2 + 1), "\n".join(a[i1:i2])))
+    out = []
+    for s in all_sites:
+        value = s[2].split(" -> ")[0] if s[0] == "const" else None
+        kept = value and re.search(rf"(?<![\w.]){re.escape(value)}(?![\w.])", before.get(s[1], ""))
+        out.append(("kept",) + tuple(s[1:]) if kept else s)
+    return out
 
 
 def choose(all_sites: list, limit: int, lines: set[int] | None = None) -> list[int]:
@@ -253,6 +276,8 @@ def choose(all_sites: list, limit: int, lines: set[int] | None = None) -> list[i
         ranked += [i for i in idx if all_sites[i][0] == "const"]
     if len(ranked) < limit:
         ranked += [i for i in idx if all_sites[i][0] == "str"]
+    if not ranked:
+        ranked = [i for i in idx if all_sites[i][0] == "kept"]
     if len(ranked) <= limit:
         return ranked
     step = len(ranked) / limit
@@ -260,11 +285,14 @@ def choose(all_sites: list, limit: int, lines: set[int] | None = None) -> list[i
 
 
 def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_mutants: int = 6,
-          timeout: float | None = None, baseline_source: str | None = None, extra_check=None) -> dict:
+          timeout: float | None = None, baseline_source: str | None = None, extra_check=None,
+          fallback_cmd=None, workers: int = 1) -> dict:
     """Mutate `source_rel` (only lines changed since `baseline_source`, when given) and re-run the tests.
 
     `test_cmd` may be None when `extra_check` is given. `extra_check(workspace_copy) -> bool` returns True when it
-    detects a fault (the contract's acceptance examples): a mutant is killed by the tests OR by it."""
+    detects a fault (the contract's acceptance examples): a mutant is killed by the tests OR by it.
+    `workers` mutants run at the same time, each in its own copy of the project.
+    `fallback_cmd` replaces `test_cmd` when that one does not pass on the unmodified copy."""
     if not test_cmd and extra_check is None:
         raise ValueError("nothing to run against the mutants")
     root = Path(root).resolve()
@@ -283,10 +311,13 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
     except (UnicodeDecodeError, SyntaxError, ValueError) as e:
         return {"status": "unverifiable", "reason": f"cannot parse {source_rel}: {e}", "file": source_rel}
     lines = changed_lines(baseline_source, source)
+    if lines is not None:
+        all_sites = _new_constants_first(all_sites, baseline_source, source)
     chosen = choose(all_sites, max_mutants, lines)
     if not chosen:
         where = "changed lines of " if lines is not None else ""
         return {"status": "unverifiable", "reason": f"no mutable logic in {where}source", "file": source_rel}
+    workers = max(1, min(int(workers), len(chosen), (os.cpu_count() or 2) // 2 or 1))
     tmp = Path(tempfile.mkdtemp(prefix="omniproof-mut-"))
     try:
         ws = tmp / "ws"
@@ -299,32 +330,48 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
                 os.symlink(nm, ws / "node_modules", target_is_directory=True)
             except OSError:
                 pass
-        cmd = list(test_cmd or [])
-        if any("pytest" in str(a) for a in cmd):
-            cmd += ["-x", "-q", "-p", "no:cacheprovider"]
+        def full(c):
+            return list(c) + (["-x", "-q", "-p", "no:cacheprovider"] if any("pytest" in str(a) for a in c) else [])
+
+        cmd = full(test_cmd or [])
         per_timeout = 30.0
         if cmd:
             base = runner.run(cmd, cwd=ws, timeout=timeout, env_extra=env)
+            if base.exit_code != 0 and fallback_cmd:
+                cmd = full(fallback_cmd)
+                base = runner.run(cmd, cwd=ws, timeout=timeout, env_extra=env)
             if base.exit_code != 0:
                 return {"status": "error", "reason": "tests do not pass on the unmodified copy",
                         "file": source_rel, "exit_code": base.exit_code}
-            per_timeout = max(10.0, base.duration_s * 3 + 5)
+            per_timeout = max(10.0, base.duration_s * (3 if workers == 1 else 6) + 5)
         if extra_check is not None and extra_check(ws):
             return {"status": "error", "reason": "acceptance examples do not pass on the unmodified copy", "file": source_rel}
-        target = ws / source_rel
-        results = []
-        for idx in chosen:
+
+        def try_one(idx, space):
             mutated, applied = _mutate(source, idx)
-            _wt(target, mutated)
+            _wt(space / source_rel, mutated)
             killed = False
             if cmd:
-                r = runner.run(cmd, cwd=ws, timeout=per_timeout, env_extra=env)
+                r = runner.run(cmd, cwd=space, timeout=per_timeout, env_extra={**env, "PYTHONPATH": str(space)})
                 killed = r.timed_out or r.exit_code != 0
             if not killed and extra_check is not None:
-                killed = bool(extra_check(ws))
-            results.append({"mutation": applied[0] if applied else "?", "line": applied[1] if applied else 0,
-                            "killed": killed})
-        _wt(target, source)
+                killed = bool(extra_check(space))
+            return {"mutation": applied[0] if applied else "?", "line": applied[1] if applied else 0, "killed": killed}
+
+        # one worker, one private copy of the project (made before any mutant is written): mutants never see each other
+        spaces = [ws] + [tmp / f"ws{k}" for k in range(1, workers)]
+        for space in spaces[1:]:
+            shutil.copytree(ws, space, symlinks=True)
+
+        def work(k):
+            return [(i, try_one(chosen[i], spaces[k])) for i in range(k, len(chosen), workers)]
+
+        if workers == 1:
+            done = work(0)
+        else:
+            with ThreadPoolExecutor(workers) as pool:
+                done = [x for part in pool.map(work, range(workers)) for x in part]
+        results = [r for _i, r in sorted(done, key=lambda x: x[0])]
         killed = sum(1 for r in results if r["killed"])
         return {"status": "ok", "file": source_rel, "sites": len(all_sites), "scope": "changed lines" if lines is not None else "whole file",
                 "total": len(results),

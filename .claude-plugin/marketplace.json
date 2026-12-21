@@ -7,7 +7,7 @@
       "name": "omniproof",
       "source": "./",
       "description": "Evidence-based verification for AI agents: no task counts as done without proof.",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "category": "development",
       "tags": ["verification", "testing", "tdd"]
     }

@@ -57,6 +57,9 @@ behaviour; `passed` means the checks could not tell whether the work was done.
 | AUD-CLAIMS-UNCHECKED | W | claimed file changes could not be checked (no baseline) |
 | AUD-CONTRACT-NOT-FROZEN | B | the contract was never frozen: the criteria could have been written after the fact → `ESCALATE`: the user confirms them, then `freeze --reason "user-approved: …"` |
 | AUD-LOST-BEHAVIOUR | B | the request says to keep handling quoted examples ("sem deixar de detectar \"…\"", "must still accept \"…\""); the changed function still handles the example but not variations of it (polite prefix, case, punctuation, spacing) that the old code handled the same way → generalise the fix |
+| AUD-BEHAVIOUR-CHANGED | W | a call written in the existing tests still gives the same result, but a variation of it (case, spacing) that used to give that result no longer does → tell the user, unless the request asked for it |
+| REG-SUITE-SKIPPED | I | a mandatory check already failed, so `run` left the project's suite for the next run (`regression.fail_fast`) |
+| REG-AFFECTED-ONLY | W | `regression.select: affected`: tests that do not import the changed code kept their result from before the work |
 | AUD-LOST-BEHAVIOUR-SKIPPED | W | the old and new code could not be compared (an error while preparing the copies) |
 | AUD-FROZEN-AFTER-WORK | B | the first freeze happened after non-test files changed since the baseline → the user confirms the criteria (`user-approved:` reason makes it a warning) |
 | AUD-NOT-RED-FIRST | W | the requirement's checks already passed in the red-first run, before the work → make them stricter, or mark it `"preserve": true` if it is about keeping existing behaviour |
@@ -82,7 +85,7 @@ These look at the contract before any work. Blocking ones stop the freeze unless
 | Q-TRIVIAL-CHECK | B | a command that cannot fail (`echo`, `true`) → use a real check |
 | Q-UNCHECKABLE | W | mandatory requirement with a `none` check: it will stay UNVERIFIED → agree it with the user now |
 | Q-VAGUE | W | vague words ("fast", "robust", "completo") → replace them with a number or an observable result |
-| Q-EXAMPLES-UNUSED | W | the request has `fn(x) -> y` examples that no `code.examples` check uses → add them |
+| Q-EXAMPLES-UNUSED | W | the request has `fn(x) -> y` examples that no `code.examples` check uses and no requirement is bound to a test → add them |
 | Q-OPEN-QUESTIONS | W | `init` found open questions and the contract has no `decisions` → ask the user, record the answers |
 | Q-ERROR-PATH | I | the requirement says "raises X" → add an example with `"raises"` or plan a test that asserts it |
 

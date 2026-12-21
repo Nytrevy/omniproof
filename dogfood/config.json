@@ -1,1 +1,1 @@
-{"audit": {"mutation_probe": "off"}}
+{"audit": {"mutation_probe": "off"}, "limits": {"command_timeout_s": 900}}

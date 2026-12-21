@@ -167,6 +167,8 @@ class CodeVerifier(Verifier):
             c = bt["counts"]
             return CheckResult(PASS, f"baseline recorded: {c.get('passed', 0)} passing test(s)", {"counts": c})
         cmp = ctx.regression
+        if cmp.get("suite_skipped"):
+            return CheckResult(ERROR, "not run yet: fix the failing checks first, the suite runs once they pass", {})
         bad = [f for f in cmp.get("findings") or [] if f.get("rule") in
                ("REG-BROKEN-TESTS", "REG-REMOVED-TESTS", "REG-SKIPPED-TESTS", "REG-COMMAND-FAILS")]
         data = {"tests_before": cmp.get("tests_before"), "tests_after": cmp.get("tests_after")}
@@ -309,7 +311,8 @@ class CodeVerifier(Verifier):
         argv = ctx.runner.normalize(cmd)
         ctx.runner.check_policy(argv)
         res = mutation.probe(ctx.root, source, argv, ctx.runner, ctx.config["workspace"]["ignore"], max_mutants,
-                             opt_float(args, "timeout", minimum=0.001))
+                             opt_float(args, "timeout", minimum=0.001),
+                             workers=int((ctx.config.get("audit") or {}).get("mutation_workers", 3)))
         fp = ctx.fingerprint([ctx.path(source)])
         if res["status"] == "unverifiable":
             return CheckResult(UNVERIFIABLE, res["reason"], res, fp)

@@ -329,7 +329,7 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
         src = [f for f in (changed_files or []) if f.endswith(".py") and not Path(f).name.startswith("test_")
                and "/tests/" not in f"/{f}" and f not in already and Path(f).name != "conftest.py"]
         if (test_checks or example_checks) and src:
-            cmd = None
+            cmd = wide = None
             if test_checks:
                 # every passing pytest check's targets together: one narrow check (a single test node) must not
                 # make the whole suite look weak. Plain pytest command, without junit/quiet flags.
@@ -350,6 +350,13 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
                         break
                     targets += [a for a in pos if a not in targets]
                 cmd = ["python", "-m", "pytest"] + targets
+                # tests written after the freeze count too: the whole files the frozen tests live in, plus every
+                # test file added or changed by the work. The frozen selection is the fallback if those do not pass.
+                files = [t.split("::")[0] for t in targets]
+                files += [f for f in changed_files if f.endswith(".py") and _is_test_path(f)
+                          and Path(f).name != "conftest.py" and (root / f).is_file()]
+                files = list(dict.fromkeys(f.replace("\\", "/") for f in files))
+                wide = ["python", "-m", "pytest"] + files if targets and set(files) != set(targets) else None
             for rel in src[: int(acfg.get("mutation_max_files", 2))]:
                 # the contract's acceptance examples for this file are tests too: a mutant they reject is killed
                 ex = [(r.get("check") or {}).get("args") or {} for r in example_checks]
@@ -358,10 +365,12 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
                 if not cmd and not ex:
                     continue
                 try:
-                    res = mutation.probe(root, rel, cmd, runner, config["workspace"]["ignore"],
+                    res = mutation.probe(root, rel, wide or cmd, runner, config["workspace"]["ignore"],
                                          int(acfg.get("mutation_max_mutants", 6)),
                                          baseline_source=(baseline_sources or {}).get(rel),
-                                         extra_check=_examples_killer(ex, runner, config) if ex else None)
+                                         extra_check=_examples_killer(ex, runner, config) if ex else None,
+                                         fallback_cmd=cmd if wide else None,
+                                         workers=int(acfg.get("mutation_workers", 3)))
                 except Exception as e:  # noqa: BLE001 - reported, never hidden
                     F.append(_f("warning", "AUD-MUTATION-ERROR", f"{rel}: mutation probe failed: {e}"))
                     continue
@@ -422,7 +431,8 @@ def _other_lang_mutation(root, contract, checks, src, kind, runner, config, acfg
     for rel in src[: int(acfg.get("mutation_max_files", 2))]:
         try:
             res = mutation.probe(root, rel, cmd, runner, config["workspace"]["ignore"],
-                                 int(acfg.get("mutation_max_mutants", 6)), baseline_source=(baseline_sources or {}).get(rel))
+                                 int(acfg.get("mutation_max_mutants", 6)), baseline_source=(baseline_sources or {}).get(rel),
+                                 workers=int(acfg.get("mutation_workers", 3)))
         except Exception as e:  # noqa: BLE001 - reported, never hidden
             F.append(_f("warning", "AUD-MUTATION-ERROR", f"{rel}: mutation probe failed: {e}"))
             continue

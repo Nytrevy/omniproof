@@ -14,8 +14,23 @@ import time
 import tempfile
 from pathlib import Path
 
-from . import clike, jsmut, junit
+from . import clike, impact, jsmut, junit
 from .util import canonical, read_text, sha256_file, sha256_text
+
+
+# output an agent saved from this tool (`run > run1.txt`), at the project root: not part of the work
+_SCRATCH = re.compile(r"(?i)^(omniproof[-_.]?)?(start|run|red|wait|init|baseline|freeze)[-_.]?\d*[-_.]?(out|output|log)?\.(log|out|txt)$")
+
+
+def is_scratch(root: Path, rel: str) -> bool:
+    if "/" in rel or not _SCRATCH.match(rel):
+        return False
+    try:
+        with open(Path(root) / rel, encoding="utf-8", errors="replace") as fh:
+            head = fh.read(4000)
+    except OSError:
+        return False
+    return not head.strip() or "OMNIPROOF" in head or "omniproof" in head
 
 
 def walk(root: Path, ignore: list[str]):
@@ -35,6 +50,8 @@ def file_hashes(root: Path, config: dict) -> dict:
     out = {}
     for p in walk(root, config["workspace"]["ignore"]):
         rel = p.relative_to(root).as_posix()
+        if is_scratch(root, rel):
+            continue
         try:
             size = p.stat().st_size
             out[rel] = sha256_file(p) if size <= cap else f"size:{size}"
@@ -202,7 +219,7 @@ def js_command(root: Path, files) -> list | None:
     return None
 
 
-def run_tests(root: Path, config: dict, runner) -> dict | None:
+def run_tests(root: Path, config: dict, runner, only: list | None = None) -> dict | None:
     """Run the regression command and record the outcome of every test when a JUnit report is available.
 
     Where the report comes from, in order:
@@ -225,6 +242,8 @@ def run_tests(root: Path, config: dict, runner) -> dict | None:
             JUNIT_PLACEHOLDER in str(v) for v in (reg.get("env") or {}).values())
         argv = [a.replace(JUNIT_PLACEHOLDER, str(xml)) for a in argv]
         is_pytest = any("pytest" in a for a in argv)
+        if only and is_pytest:
+            argv = argv + list(only)
         source = None
         if uses_placeholder:
             source = "placeholder"
@@ -277,7 +296,38 @@ def _fresh_reports(root: Path, patterns, started: float) -> list[Path]:
     return out
 
 
-def snapshot(root: Path, config: dict, runner, with_tests: bool = True) -> dict:
+def _run_affected(root, config, runner, hashes, base) -> dict | None:
+    """regression.select = affected: only the test files the change can reach; the others keep their baseline result."""
+    bt = (base or {}).get("tests") or {}
+    reg = config.get("regression", {})
+    cmd = reg.get("command") or auto_command(root, config)
+    argv = cmd.split() if isinstance(cmd, str) else list(cmd or [])
+    if (reg.get("select") != "affected" or not bt.get("cases")
+            or [a for a in argv if a not in ("-q", "-v", "-x")] not in (["python", "-m", "pytest"], ["pytest"])):
+        return None  # only for a plain pytest command: with its own paths or options we can't narrow it safely
+    old = base.get("files") or {}
+    changed = [f for f in hashes if hashes[f] != old.get(f)]
+    only = impact.affected_tests(root, hashes, changed, [f for f in old if f not in hashes])
+    if only is None:
+        return None
+    mods = {f[:-3].replace("/", ".") for f in only}
+    ran = lambda case: any(case.split("::")[0] == m or case.split("::")[0].startswith(m + ".") for m in mods)
+    kept = {k: v for k, v in bt["cases"].items() if not ran(k)}
+    if only:
+        res = run_tests(root, config, runner, only)
+        if not res or not res.get("cases"):
+            return None
+    else:
+        res = {"argv": argv, "exit_code": 0, "duration_s": 0.0, "cases": {}}
+    cases = {**kept, **res["cases"]}
+    counts = {}
+    for v in cases.values():
+        counts[v] = counts.get(v, 0) + 1
+    res.update(cases=cases, counts=counts, not_rerun=len(kept))
+    return res
+
+
+def snapshot(root: Path, config: dict, runner, with_tests: bool = True, base: dict | None = None) -> dict:
     hashes = file_hashes(root, config)
     sources = {}
     for rel in hashes:  # previous text of Python/JS sources: lets the auditor mutate only changed lines
@@ -286,10 +336,11 @@ def snapshot(root: Path, config: dict, runner, with_tests: bool = True) -> dict:
             sources[rel] = read_text(p)
     return {"files": hashes, "fingerprint": fingerprint(hashes), "api": python_api(root, hashes),
             "test_bodies": test_bodies(root, hashes), "test_assertions": test_assertions(root, hashes), "sources": sources,
-            "tests": run_tests(root, config, runner) if with_tests else None}
+            "tests": ((base and _run_affected(root, config, runner, hashes, base)) or run_tests(root, config, runner))
+            if with_tests else None}
 
 
-def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None) -> dict:
+def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None, tests_skipped: bool = False) -> dict:
     bf, cf = base.get("files", {}), cur.get("files", {})
     changed = sorted(k for k in cf if k in bf and bf[k] != cf[k])
     added = sorted(k for k in cf if k not in bf)
@@ -297,6 +348,9 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None) -> dic
     findings = []
     bt, ct = base.get("tests") or {}, cur.get("tests") or {}
     bcases, ccases = bt.get("cases") or {}, ct.get("cases") or {}
+    before_cases = bcases  # still tells which edited tests are new, even when the suite does not run this time
+    if tests_skipped:
+        bt, bcases, ccases = {}, {}, {}
     broken = sorted(k for k, v in bcases.items() if v == "passed" and ccases.get(k) in ("failed", "error"))
     vanished = sorted(k for k, v in bcases.items() if v == "passed" and k not in ccases) if ccases or bcases else []
     # a module that fails to import shows up as one error case named after the module: its tests are broken, not removed
@@ -329,7 +383,7 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None) -> dic
         elif _lost(ba[k], ca.get(k, [])):
             if any(fnmatch.fnmatchcase(k, p) for p in allowed):
                 authorized.append(k)
-            elif bcases and not _passed_before(k, bcases) and len(ca.get(k, [])) >= len(ba[k]):
+            elif before_cases and not _passed_before(k, before_cases) and len(ca.get(k, [])) >= len(ba[k]):
                 # a NEW acceptance test (written for this task, red before the work) whose expected value the agent
                 # corrected, keeping at least as many assertions: shown to the user, not hidden, not blocking
                 corrected.append(k)
@@ -373,7 +427,15 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None) -> dic
                          "message": f"public symbols removed: {removed_api}"})
     if deleted:
         findings.append({"severity": "warning", "rule": "REG-DELETED-FILES", "message": f"files deleted: {deleted[:20]}"})
-    if not bt:
+    if ct.get("not_rerun"):
+        findings.append({"severity": "warning", "rule": "REG-AFFECTED-ONLY",
+                         "message": f"regression.select=affected: {ct['not_rerun']} test(s) in files that do not import "
+                                    "the changed code were not run again; their result is the one from before the work"})
+    if tests_skipped:
+        findings.append({"severity": "info", "rule": "REG-SUITE-SKIPPED",
+                         "message": "the project's suite was not run this time: a mandatory check already failed, so the "
+                                    "result could not be VERIFIED. It runs as soon as those checks pass"})
+    elif not bt:
         findings.append({"severity": "info", "rule": "REG-NO-TEST-BASELINE",
                          "message": "no regression command configured: behaviour regressions were not measured"})
     return {"changed": changed, "added": added, "deleted": deleted, "broken_tests": broken,

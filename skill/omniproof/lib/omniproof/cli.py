@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 import io
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, winjob
 from .classifier import triage
 from .engine import BudgetExceeded, ContractError, Workspace
 from .evidence import ASSUMED, CLAIMED, INFERRED
@@ -41,6 +42,7 @@ def _txt_init(res: dict) -> str:
         extra = [f"checks: {', '.join(c['verifier'] + '.' + c['type'] for c in r.get('checks', []))}"] if r.get("checks") else []
         extra += [f"vague: {', '.join(r['vague_terms'])}"] if r.get("vague_terms") else []
         L.append(f"  {r['id']} {'M' if r['mandatory'] else 'o'} {r['text'][:110]}" + (f"  ({'; '.join(extra)})" if extra else ""))
+    L += [f"  context, not a requirement: {c[:110]}" for c in res.get("context") or []]
     L += [f"  ask: {q['question'][:140]}" for q in res["ambiguities"]]
     L += [f"  missing: {m[:140]}" for m in res["missing_information"]]
     L += [f"  limit: {m[:140]}" for m in res["verification_limits"]]
@@ -126,7 +128,7 @@ def main(argv=None) -> int:
     st = sub.add_parser("start", parents=[common], help="review + baseline + freeze + red in one step, before the work")
     st.add_argument("--accept-weak", default="", help="freeze despite blocking review findings; say what the user agreed to")
     sub.add_parser("run", parents=[common], help="verify + regression + adversarial audit + report")
-    sub.add_parser("report", parents=[common], help="print the last report")
+    sub.add_parser("report", aliases=["status"], parents=[common], help="print the last report")
     w = sub.add_parser("wait", parents=[common], help="wait for a `start`/`run` running in the background; returns "
                                                      "as soon as it ends (exit = its exit code) or after --max seconds (exit 5)")
     w.add_argument("--max", type=float, default=150.0)
@@ -165,7 +167,7 @@ def _tracked(args) -> int:
     if not d.is_dir():
         return _dispatch(args)
     running, last = d / "running.json", d / "last_output.json"
-    _wjson(running, {"cmd": args.cmd, "started": time.time()})
+    _wjson(running, {"cmd": args.cmd, "started": time.time(), "pid": os.getpid()})
     buf = io.StringIO()
     out, err = sys.stdout, sys.stderr
     sys.stdout, sys.stderr = _Tee(out, buf), _Tee(err, buf)
@@ -214,9 +216,15 @@ def _wait(root: Path, max_s: float) -> int:
         time.sleep(0.25)
     while running.exists():
         try:
-            started = json.loads(running.read_text(encoding="utf-8")).get("started", t0)
+            mark = json.loads(running.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            started = t0
+            mark = {}
+        started = mark.get("started", t0)
+        if mark.get("pid") and not winjob.pid_alive(mark["pid"]) and running.exists():
+            print(f"the last `{mark.get('cmd', 'run')}` was stopped before it finished (killed or timed out by the tool "
+                  "that launched it); run it again", file=sys.stderr)
+            running.unlink(missing_ok=True)
+            return 2
         if time.time() - started > stale_after:
             print("the last start/run looks abandoned (no result after an hour); run it again", file=sys.stderr)
             return 2
@@ -298,7 +306,9 @@ def _dispatch(args) -> int:
                 if res.get("already_passing"):
                     _out("not started: these requirements already pass before the work, so their checks prove nothing: "
                          + ", ".join(res["already_passing"]) + ". Make the tests check the NEW behaviour, or mark "
-                         "\"preserve\": true if the requirement is about keeping existing behaviour; then `start` again", False)
+                         "\"preserve\": true if the requirement is about keeping existing behaviour; then `start` again. "
+                         "If you already changed the code, set the change aside (git stash or a copy), `start` on the original, "
+                         "then put it back", False)
                 elif res["broken"]:
                     _out("\n".join(["not started: these checks cannot run, fix them in contract.json (nothing is frozen yet):"]
                                     + [f"  {x['requirement']} {x['check_id']}: {x['summary']}" for x in res["broken"]]), False)
@@ -313,6 +323,8 @@ def _dispatch(args) -> int:
                     + f"started: review {'ok' if rv['ok'] else 'weak, accepted'}"
                     + (f" ({rv['warnings']} warning(s))" if rv["warnings"] else "")
                     + f" · baseline {b['files']} file(s), tests {b['tests'] or b.get('tests_note') or 'not configured'}"
+                    + (" (failures include your new tests, as they should)" if rv.get("bound") and any(
+                        v for k, v in (b["tests"] or {}).items() if k in ("failed", "failure", "error", "errors")) else "")
                     + f" · frozen {res['freeze']['hash'][:12]}")
             warn = [x for x in _findings_txt(rv["findings"]) if x.startswith("  warn ")][:4]
             _out("\n".join([head] + warn + [_txt_red(red)]), False)
@@ -325,7 +337,7 @@ def _dispatch(args) -> int:
             rep = ws.run()
             _out(rep if args.json else _short_report(rep), args.json)
             return EXIT[rep["status"]]
-        if args.cmd == "report":
+        if args.cmd in ("report", "status"):
             rep = read_json(ws.report_json)
             if not rep or rep.get("status") not in EXIT:
                 print("no report yet: run `omniproof run`")

@@ -771,3 +771,210 @@ def test_lost_behaviour_tells_the_agent_to_fix_not_escalate():
     from omniproof.report import next_action
     f = [{"severity": "blocking", "rule": "AUD-LOST-BEHAVIOUR", "requirement": "R1", "message": "x"}]
     assert next_action("PARTIALLY_VERIFIED", f, [], 1, 8)["action"] == "FIX"
+
+
+def test_behaviour_changed_warns_from_the_projects_own_test_calls(tmp_path):
+    from omniproof import differential
+    from omniproof.auditor import _is_test_path
+    from omniproof.config import load_config
+    from omniproof.security import SafeRunner
+    old = "def same(a, b, strict=False):\n    return a.lower() == b\n"
+    new = "def same(a, b, strict=False):\n    return a == b\n"
+    (tmp_path / "m.py").write_text(new, encoding="utf-8")
+    src = {"m.py": old, "tests/test_m.py": "from m import same\ndef test_a():\n    assert same('abc', 'abc', strict=True)\n"}
+    f = differential.lost_behaviour(tmp_path, {"requirements": []}, ["m.py"], src,
+                                    SafeRunner(tmp_path, load_config(tmp_path)), _is_test_path)
+    assert [x["rule"] for x in f] == ["AUD-BEHAVIOUR-CHANGED"] and f[0]["severity"] == "warning" and "'ABC'" in f[0]["message"]
+
+
+# --- the suite: only when it can matter, only what can change ------------------------------------------------
+
+def _suite_project(project, extra_cfg=None):
+    write = {"a.py": "def f():\n    return 1\n", "b.py": "def g():\n    return 2\n",
+             "tests/conftest.py": "import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).parents[1]))\n",
+             "tests/test_a.py": "from a import f\ndef test_f():\n    assert f() in (1, 5)\n",
+             "tests/test_b.py": "from b import g\ndef test_g():\n    assert g() == 2\n"}
+    if extra_cfg:
+        write[".omniproof/config.json"] = json.dumps(extra_cfg)
+    return project(write, contract([
+        {"id": "R1", "text": "f is 5", "checks": [{"verifier": "code", "type": "examples", "args": {
+            "path": "a.py", "function": "f", "cases": [{"args": [], "expect": 5}]}}]},
+        {"id": "R2", "text": "existing tests still pass", "preserve": True,
+         "checks": [{"verifier": "code", "type": "suite", "args": {}}]}]))
+
+
+def test_suite_waits_while_a_mandatory_check_fails_then_runs(project):
+    ws = _suite_project(project)
+    ws.baseline()
+    ws.freeze("initial")
+    rep = ws.run()
+    rules = {f["rule"] for f in rep["findings"]} if "findings" in rep else set(json.dumps(rep).split('"'))
+    assert rep["status"] != "VERIFIED" and "REG-SUITE-SKIPPED" in rules and "REG-REMOVED-TESTS" not in rules
+    (ws.root / "a.py").write_text("def f():\n    return 5\n", encoding="utf-8")
+    rep = ws.run()
+    assert rep["status"] == "VERIFIED" and "REG-SUITE-SKIPPED" not in json.dumps(rep["audit_findings"])
+
+
+def test_suite_broken_by_the_fix_is_still_caught_after_the_cheap_checks_pass(project):
+    ws = _suite_project(project)
+    ws.baseline()
+    ws.freeze("initial")
+    (ws.root / "a.py").write_text("def f():\n    return 5\n", encoding="utf-8")
+    (ws.root / "b.py").write_text("def g():\n    return 3\n", encoding="utf-8")
+    rep = ws.run()
+    assert rep["status"] != "VERIFIED" and "REG-BROKEN-TESTS" in json.dumps(rep)
+
+
+def test_affected_only_runs_the_tests_that_import_the_change(project):
+    ws = _suite_project(project, {"regression": {"select": "affected"}})
+    ws.baseline()
+    ws.freeze("initial")
+    (ws.root / "a.py").write_text("def f():\n    return 5\n", encoding="utf-8")
+    rep = ws.run()
+    assert rep["status"] == "VERIFIED" and "REG-AFFECTED-ONLY" in json.dumps(rep)
+    (ws.root / "b.py").write_text("def g():\n    return 3\n", encoding="utf-8")
+    assert "REG-BROKEN-TESTS" in json.dumps(ws.run())
+
+
+def test_impact_graph_follows_imports_and_gives_up_when_unsure(tmp_path):
+    from omniproof.impact import affected_tests
+    files = {"pkg/__init__.py": "", "pkg/core.py": "X = 1\n", "pkg/api.py": "from .core import X\n", "other.py": "",
+             "tests/test_api.py": "from pkg.api import X\n", "tests/test_other.py": "import other\n",
+             "tests/test_dyn.py": "import importlib\nimportlib.import_module('pkg')\n"}
+    write_files(tmp_path, files)
+    names = list(files)
+    assert affected_tests(tmp_path, names, ["pkg/core.py"], []) == ["tests/test_api.py", "tests/test_dyn.py"]
+    assert affected_tests(tmp_path, names, ["pkg/__init__.py"], []) is None
+    assert affected_tests(tmp_path, names, ["data.json"], []) is None
+    assert affected_tests(tmp_path, names, ["other.py"], ["pkg/gone.py"]) is None
+
+
+def test_saved_tool_output_is_not_part_of_the_work(tmp_path):
+    from omniproof.regression import is_scratch
+    write_files(tmp_path, {"run1.txt": "OMNIPROOF VERIFIED\n", "run.txt": "the marathon plan\n", "docs/run1.txt": "OMNIPROOF"})
+    assert is_scratch(tmp_path, "run1.txt")
+    assert not is_scratch(tmp_path, "run.txt") and not is_scratch(tmp_path, "docs/run1.txt")
+
+
+def test_split_first_part_has_no_equivalent_mutant():
+    from omniproof import mutation
+    src = "def key(s):\n    return s.split(':', 1)[0]\n"
+    import ast
+    m = mutation._Mutator(-1) if mutation._Mutator.__init__.__code__.co_argcount > 1 else mutation._Mutator()
+    m.visit(ast.parse(src))
+    assert not any("1 -> 2" in str(s) for s in m.sites)
+
+
+def test_software_requests_do_not_ask_which_files():
+    from omniproof.requirements import analyze
+    assert analyze("Corrija o bug do carrinho: o total ignora o cupom.")["missing_information"] == []
+
+
+# ------------------------------------------------------------------ tests added after the freeze kill mutants too
+_SIGN = "def sign(x):\n    if x > 0:\n        return 'pos'\n    if x < 0:\n        return 'neg'\n    return 'zero'\n"
+
+
+def test_tests_written_after_start_count_in_the_mutation_probe(project, capsys):
+    ws = project({"app.py": "def sign(x):\n    return 'pos'\n",
+                  "tests/test_sign.py": "from app import sign\n\ndef test_r1_negative():\n    assert sign(-1) == 'neg'\n"},
+                 contract([{"id": "R1", "text": "sign(-1) is neg", "checks": []}]))
+    assert main(["--root", str(ws.root), "start"]) == 0
+    capsys.readouterr()
+    write_files(ws.root, {"app.py": _SIGN})
+    assert "AUD-WEAK-TESTS" in rules(ws.run()["audit_findings"])
+    write_files(ws.root, {"tests/test_more.py": (
+        "from app import sign\n\ndef test_r1_all():\n    assert [sign(v) for v in (2, 1, 0, -1, -2)] == "
+        "['pos', 'pos', 'zero', 'neg', 'neg']\n")})
+    rep = ws.run()
+    assert "AUD-WEAK-TESTS" not in rules(rep["audit_findings"], "blocking"), rep["audit_findings"]
+    assert rep["status"] == "VERIFIED"
+
+
+def test_probe_falls_back_when_the_wider_tests_do_not_pass(project):
+    from omniproof import mutation
+    ws = project({"app.py": _SIGN, "tests/test_bad.py": "def test_b():\n    assert False\n",
+                  "tests/test_ok.py": "from app import sign\n\ndef test_a():\n"
+                                      "    assert [sign(v) for v in (1, 0, -1)] == ['pos', 'zero', 'neg']\n"})
+
+    def probe(**k):
+        return mutation.probe(ws.root, "app.py", ["python", "-m", "pytest", "tests"], ws.runner, [], **k)
+    assert probe()["status"] == "error"
+    assert probe(fallback_cmd=["python", "-m", "pytest", "tests/test_ok.py"])["status"] == "ok"
+
+
+def test_constants_the_edit_only_carried_over_are_not_mutated():
+    from omniproof import mutation
+    old = "def f(x):\n    return g(x, 2)\n"
+    new = "def f(x):\n    return h(g(x, 2)) + 3\n"
+    kinds = {(k, d) for k, _l, d in mutation._new_constants_first(mutation.sites(new), old, new)}
+    assert ("kept", "2 -> 3") in kinds and ("const", "3 -> 4") in kinds
+
+
+# ------------------------------------------------------------------ titles and asides are context, shown and never lost
+@pytest.mark.parametrize("text, first, context", [
+    ("Bug nas listas deste projeto (mistune).\nf(1) deve devolver 2.", "f(1) deve devolver 2", 1),
+    ("Obs.: tests/a.py::t já falha neste computador; ignore esse teste. O total deve ser 3.", "O total deve ser 3", 2),
+    ("Several bugs in the parser. Fix parse('a') so it returns 1.", "Fix parse('a')", 1),
+    ("Bug na função soma que devolve 5.", "Bug na função soma", 0),
+    ("Erro no cálculo do frete quando o CEP é vazio. Corrija.", "Erro no cálculo", 0),
+    ("Bug in the export: totals are wrong", "Bug in the export", 0)])
+def test_titles_and_asides_are_context(text, first, context):
+    from omniproof.requirements import analyze
+    a = analyze(text)
+    assert a["requirements"][0]["text"].startswith(first) and len(a["context"]) == context
+    assert a["contract_draft"]["task"] == text
+
+
+def test_optional_parameters_do_not_make_the_requirement_optional():
+    from omniproof.requirements import analyze
+    a = analyze("1. index(item, start, stop), com os mesmos limites opcionais de list\n2. sort(key)\n3. if possible, add a logo")
+    assert [r["mandatory"] for r in a["requirements"]] == [True, True, False]
+
+
+# ------------------------------------------------------------------ a runaway command cannot take the machine down
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="the memory cap uses Windows job objects")
+def test_memory_cap_turns_a_runaway_test_into_a_failure(project):
+    ws = project({"hog.py": "xs = []\ntry:\n    while True:\n        xs.append(bytearray(8_000_000))\n"
+                            "except MemoryError:\n    n = len(xs)\n    del xs\n    print('stopped', n * 8 < 420)\n"}, contract([]))
+    ws.runner.cfg = {**ws.runner.cfg, "limits": {**ws.runner.cfg["limits"], "max_memory_mb": 400}}
+    r = ws.runner.run(["python", "hog.py"], timeout=60)
+    assert r.exit_code == 0 and "stopped True" in r.stdout
+
+
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="the memory cap uses Windows job objects")
+def test_processes_left_behind_end_with_the_command(project):
+    import time
+    ws = project({"late.py": "import time, pathlib\ntime.sleep(4)\npathlib.Path('late.txt').write_text('x')\n",
+                  "go.py": "import subprocess, sys\nsubprocess.Popen([sys.executable, 'late.py'])\n"}, contract([]))
+    assert ws.runner.run(["python", "go.py"], timeout=60).exit_code == 0
+    time.sleep(5)
+    assert not (ws.root / "late.txt").exists()
+
+
+def test_wait_says_at_once_when_the_run_was_killed(tmp_path, capsys):
+    import os
+    import subprocess
+    import sys
+    import time
+    from omniproof.winjob import pid_alive
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    assert pid_alive(os.getpid()) and not pid_alive(p.pid)
+    d = tmp_path / ".omniproof"
+    d.mkdir()
+    (d / "running.json").write_text(json.dumps({"cmd": "start", "started": time.time(), "pid": p.pid}), encoding="utf-8")
+    t0 = time.time()
+    assert main(["wait", "--max", "30", "--root", str(tmp_path)]) == 2
+    assert time.time() - t0 < 5 and "stopped before it finished" in capsys.readouterr().err
+
+
+def test_parallel_mutants_give_the_same_verdict_as_one_by_one(project):
+    from omniproof import mutation
+    ws = project({"app.py": _SIGN, "tests/test_weak.py": (
+        "from app import sign\n\ndef test_a():\n    assert sign(5) == 'pos'\n    assert sign(-5) == 'neg'\n")})
+
+    def probe(n):
+        return mutation.probe(ws.root, "app.py", ["python", "-m", "pytest", "tests"], ws.runner, [], workers=n)
+    one, three = probe(1), probe(3)
+    assert one["mutants"] == three["mutants"] and 0 < one["killed"] < one["total"]
+    assert (ws.root / "app.py").read_text(encoding="utf-8") == _SIGN

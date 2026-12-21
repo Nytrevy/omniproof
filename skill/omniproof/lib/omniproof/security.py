@@ -15,6 +15,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import winjob
+
 
 class PolicyError(Exception):
     """Raised when an action violates OMNIPROOF's security policy."""
@@ -299,11 +301,20 @@ class SafeRunner:
         start = time.perf_counter()
         # output goes to temp files, not pipes: memory stays bounded, and a grandchild process that keeps a
         # pipe open after the timeout cannot hang the verifier
+        job = None
+        if winjob.available():
+            mb = float(limits.get("max_memory_mb") or 0)
+            job = winjob.Job(int(mb * 1024 * 1024) if mb else winjob.default_cap())
         with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
             try:
                 proc = subprocess.Popen(real, cwd=str(cwd), env=scrub_env(env_extra), stdin=subprocess.DEVNULL,
-                                        stdout=fo, stderr=fe, shell=False)
+                                        stdout=fo, stderr=fe, shell=False,
+                                        creationflags=winjob.CREATE_SUSPENDED if job else 0)
+                if job:
+                    job.start(proc)
             except (FileNotFoundError, PermissionError, OSError) as e:
+                if job:
+                    job.close()
                 return RunResult(argv, 127, "", f"cannot execute {argv[0]}: {e}", time.perf_counter() - start)
             timed_out = False
             try:
@@ -315,6 +326,9 @@ class SafeRunner:
                     proc.wait(timeout=10)
                 except subprocess.TimeoutExpired:  # pragma: no cover - process refuses to die
                     pass
+            finally:
+                if job:
+                    job.close()  # also ends processes the command left running
             dur = time.perf_counter() - start
             out, o_trunc = _tail_bytes(fo, cap)
             err, e_trunc = _tail_bytes(fe, cap)

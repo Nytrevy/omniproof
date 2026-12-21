@@ -5,6 +5,7 @@ limits:
   max_verify_runs: 8          # `omniproof run` budget per project: stops endless fix loops
   max_step_attempts: 3        # failed attempts per plan step before "escalate" to the user
   command_timeout_s: 300      # per command executed by a verifier
+  max_memory_mb: 0            # memory cap per command and its children (Windows only); 0 = a quarter of the RAM, at least 2048
   max_output_bytes: 200000    # stdout/stderr kept per command (tail)
   max_file_bytes_hashed: 20000000
   max_read_bytes: 5000000     # larger files are reported `unverifiable`, never checked truncated
@@ -25,6 +26,8 @@ regression:
   junit_xml: null             # other runners: path/glob(s) of the JUnit XML they write, read only if fresh
   env: {}                     # extra environment for the command; "{junit}" anywhere = a temporary report path
   strict_api: false           # true: removing a public Python function/class blocks VERIFIED
+  fail_fast: true             # `run`: leave the suite for later while a mandatory check is failing
+  select: all                 # all | affected: `run` re-runs only the pytest files that import the changed code
   timeout_s: 900              # the whole test suite (baseline and run) may take longer than one check
   # Per-test tracking for other runners (each needs a JUnit reporter; add its executable to allowed_executables):
   #   jest:   command: [npx, jest, --ci, --reporters=default, --reporters=jest-junit]
@@ -42,6 +45,7 @@ audit:
   mutation_min_kill_ratio: 0.5    # share of faults in CHANGED lines the tests must catch; below = blocking
   mutation_warn_kill_ratio: 0.8   # below = warning (survivors may be equivalent mutants)
   mutation_max_files: 2
+  mutation_workers: 3         # mutants tested at once, each in its own copy; use 1 if tests share a port or a database
   injection_scan: true
   structural_only_is_blocking: true
 

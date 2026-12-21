@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.8.0
+First live test on bugs from **other people's projects** (humanize, inflect, more-itertools, mistune, boltons), judged
+by the maintainers' own tests. Numbers in [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md). It produced one wrong
+block on correct work, fixed here.
+
+### Fewer wrong blocks and wasted rounds
+- **Tests written after `start` now count in mutation testing.** The probe ran only the tests frozen at `start`, while
+  `SKILL.md` tells agents to put new cases in new tests: a correct fix with good new tests was blocked as "weak tests"
+  and ended in ESCALATE. The probe now runs the whole files of the frozen tests plus every test file the work added or
+  changed, and falls back to the frozen tests if those do not pass.
+- **Constants the edit only carried over are not mutated** (`f(x, 2)` wrapped in `g(...)`), nor is the `1` in
+  `s.split(x, 1)[0]`.
+- **`init`: titles and asides are context, not requirements** ("Bug nas listas deste projeto", "Obs.: test_y já falha
+  antes; ignore esse teste"). They are printed as context and stay in the task.
+- **`init`: "optional parameters" no longer makes a mandatory rule optional**, and "wrong in some cases" is no longer
+  reported as vague. Software requests no longer get "Which files are in scope?".
+- `Q-EXAMPLES-UNUSED` is quiet when tests cover the requirements; `start` says that new tests are among the failures.
+- Command output saved in the project root (`run1.txt`) is not an out-of-scope change.
+
+### Less time
+- **Fail fast:** `run` skips the project's suite while a mandatory check is failing (`regression.fail_fast`, on).
+  VERIFIED still always needs the suite.
+- **`regression.select: affected`** (off): `run` re-runs only the pytest files that import the changed code, and the
+  whole suite when it cannot tell.
+- **Mutants run in parallel**, 3 at a time, each in its own copy of the project (`audit.mutation_workers`; use 1 if the
+  tests share a port, a database or a fixed file outside the project).
+- **`wait` notices a dead run.** If the `start`/`run` it waits for was killed, it says so at once (exit 2) instead of
+  waiting up to an hour.
+- `omniproof status` is an alias of `report`.
+
+### Safety
+- **Memory cap for every command (Windows)**, `limits.max_memory_mb` (default: a quarter of the RAM, at least 2 GB), and no process left
+  behind when a command ends or times out. In a live run, a test reproducing an endless `extend` was still allocating
+  in a thread after 5 minutes, at 15 GB. It now gets a MemoryError and the run goes on. Linux and macOS: not capped yet.
+
+### Wider checks
+- **`AUD-BEHAVIOUR-CHANGED`** (warning): old vs new code on variations of the literal calls in the project's own tests,
+  with any number of arguments, even when the request says nothing about keeping behaviour.
+
+### Tried and dropped
+- A broader prompt-injection detector. It noticed 28 of the 30 paraphrases it was tuned on, but only 6 of 40 new ones,
+  so it was removed. The measurement stays in `benchmark/injection/`: the current detector notices 2 of 70.
+
 ## 0.7.0
 Faster for agents, more ways to adopt it, more languages, and the first live test on real bugs (OMNIPROOF's own past
 bugs, reintroduced). Numbers in [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md). That test also produced the

@@ -222,7 +222,40 @@ This is the limitation listed first in [LIMITATIONS.md](../../docs/LIMITATIONS.m
 contract asks. When the request says "without missing real directives" and gives two examples, the contract checks
 those two. Nothing in the engine knew that a third phrasing mattered.
 
+## Round 6: bugs from other projects (December 2026)
+
+Seven tasks from five open source Python projects, taken from real fixing commits (`oss/o1`-`o7`: request and upstream
+commit, committed before any agent ran; nothing of the upstream code is stored here). The agent gets the project as it
+was before the fix and a user-like request. The judge is **the maintainers' own test suite at the fixing commit**
+(`oss/judge.py`); before the runs it failed on every untouched project and passed on every upstream fix. Raw numbers:
+[usage_o.txt](usage_o.txt) (run, tokens, tool calls, seconds).
+
+| Tasks | Runs | Fixed (maintainers' tests) | OMNIPROOF said | Median tokens | Median time |
+|---|---|---|---|---|---|
+| o1-o5, one bug each, without | 5 | 5 of 5 | - | 70,026 | 56 s |
+| o1-o5, with (latest run per task) | 5 | 5 of 5 | VERIFIED 5 | 83,660 (+19%) | 141 s (2.5x) |
+| o6-o7, 5 and 9 items per request, without | 4 | 4 of 4 | - | 119,401 | 195 s |
+| o6-o7, with | 4 | 4 of 4 | VERIFIED 4 | 127,291 (+7%) | 296 s (1.5x) |
+
+"Latest run per task" leaves out two earlier runs with the skill, and one run is not in the table at all:
+
+- **o5, first run: correct work was blocked** (PARTIALLY_VERIFIED, ESCALATE). The agent added good tests after `start`,
+  as `SKILL.md` says, and the mutation probe ignored them. Fixed; replaying that same work gives VERIFIED, and so did a
+  new run (104,088 to 88,739 tokens).
+- **o4, first run:** correct and VERIFIED, but 118,428 tokens. The run after the fix took 86,183.
+- **o7, second run: stopped by us, not scored.** The request includes a method that never returns. The agent's test for it kept
+  allocating memory in the old code, up to 25 GB, and `start` had not finished after 20 minutes. Commands now have a memory
+  cap on Windows; replaying the same `start` takes 2 minutes and stays under 4 GB. A new run with the final version
+  replaced it (115,578 tokens, 355 s, VERIFIED, correct).
+
+The skill changed during the round: o1-o5 first runs, then o4-o7, then the o7 replacement used successive working copies
+of 0.8.0. Haiku only, one or two runs per cell, up to ten agents at the same time.
+
 ## What this shows, honestly
+
+- **Round 6: still no caught mistake.** On other people's bugs the agents without the skill also got everything right,
+  9 of 9 runs. The skill added cost, one wrong block (fixed) and no false VERIFIED. It proved the work; it did not
+  improve it.
 
 - **Across 56 runs with the skill (79 in all), one wrong piece of work was VERIFIED** (b5, round 5, above). Every other VERIFIED matched the hidden truth.
 - **The agents did not fail.** Without the skill, Haiku passed all 18 hidden checks, including the traps and the

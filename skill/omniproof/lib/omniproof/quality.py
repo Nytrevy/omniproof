@@ -70,7 +70,9 @@ def review(contract: dict, analysis: dict | None = None) -> list[dict]:
                             "with \"raises\" now, or the run will need a test that asserts it", rid))
     task = str(contract.get("task", ""))
     unused = sorted({e["function"] for e in extract_examples(task) if e["function"].split(".")[-1] not in example_fns})
-    if unused:
+    tested = any(c.get("bound_by") for r in contract.get("requirements", []) for c in r.get("checks") or []
+                 if isinstance(c, dict))
+    if unused and not tested:  # tests may use the examples (methods can only be tested there), and `start` bound some
         F.append(_f("warning", "Q-EXAMPLES-UNUSED", f"the request gives concrete examples for {unused} but no "
                     "code.examples check uses them: they are the cheapest acceptance test you have"))
     open_q = [q for q in (analysis or {}).get("ambiguities", []) if isinstance(q, dict)]
