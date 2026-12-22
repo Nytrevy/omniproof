@@ -41,5 +41,5 @@ if __name__=="__main__":
     with ThreadPoolExecutor(6) as ex:
         while not (G/"stop").exists():
             for q in (G/"runs").glob("*/mail/*.q"):
-                if q not in seen: seen.add(q); ex.submit(reply,q)
+                if q not in seen and not q.with_suffix(".a").exists(): seen.add(q); ex.submit(reply,q)
             time.sleep(.5)

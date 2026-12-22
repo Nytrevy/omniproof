@@ -406,7 +406,7 @@ could reach a simulated maintainer who knows the wanted result and answers only 
 
 - **Skill against alone:** better in 15 tasks, worse in 1, equal in 39 (p = 0.0001). Against "ask if something is open": 10, 3 and 42 (p = 0.02).
 - **Agents do not notice that they are guessing.** Told to ask when something is open, they asked in 22 of 55 tasks; asked to list their guesses, in all.
-- **The skill in one sentence does as well** (p = 0.58), for less money. The skill's message is half as long (120 words against 244).
+- **The skill in one sentence does as well** (p = 0.58), for less money. The skill's message is half as long (120 words against 243).
 - **The gain comes from the user's answer.** The simulated user always replies and always knows. Someone who does not know what they want, or does not answer, gets less.
 - Two judging problems were repaired after the runs, and the cost limit was met narrowly (1.47 to 1.50 times). Details in the plan's result section.
 

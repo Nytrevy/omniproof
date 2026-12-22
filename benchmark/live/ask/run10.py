@@ -14,7 +14,7 @@ def prep(name):
     if out.exists(): return "kept"
     if d.parent.exists(): return "INCOMPLETE run folder: look at it"
     shutil.copytree(G/"tasks"/t/"project",d,ignore=shutil.ignore_patterns("__pycache__",".pytest_cache",".claude","CLAUDE.md","AGENTS.md")); (d.parent/"mail").mkdir(); shutil.copy(G/"ask.py",d.parent/"ask.py")
-    if arm=="skill": shutil.copytree(Path(os.environ["SKILL_DIR"]),d/".claude/skills/omniproof",ignore=shutil.ignore_patterns("__pycache__"))
+    if arm in("skill","auto"): shutil.copytree(Path(os.environ["SKILL_DIR"]),d/".claude/skills/omniproof",ignore=shutil.ignore_patterns("__pycache__"))
     env={x:v for x,v in os.environ.items() if not x.upper().startswith(("CLAUDE","ANTHROPIC","OMNIPROOF"))}
     env.update(PYTHONPATH=str(d/"src" if (d/"src").is_dir() else d),PATH=str(PY.parent)+os.pathsep+env["PATH"],PYTHONUTF8="1",GIT_COMMITTER_DATE="2024-01-01T00:00:00Z",GIT_AUTHOR_DATE="2024-01-01T00:00:00Z")
     git=["git","-C",str(d),"-c","user.name=dev","-c","user.email=dev@localhost","-c","core.autocrlf=false","-c","core.safecrlf=false"]
@@ -22,7 +22,8 @@ def prep(name):
     for x in("GIT_COMMITTER_DATE","GIT_AUTHOR_DATE"): env.pop(x)
     cmd=["claude","-p","--model",model,"--output-format","json","--setting-sources","project","--strict-mcp-config","--permission-mode","acceptEdits",
          "--allowedTools","Bash,PowerShell,Edit,Write,Read,Glob,Grep,Skill,Agent,Task","--disallowedTools","WebFetch,WebSearch","--max-turns","150","--no-session-persistence"]
-    if arm!="none": cmd+=["--append-system-prompt",{"line":LINE,"short":SHORT,"skill":SKILL}[arm]]
+    if arm=="plugin": cmd+=["--plugin-dir",os.environ["PLUGIN_DIR"]]
+    if arm not in("none","auto","plugin"): cmd+=["--append-system-prompt",{"line":LINE,"short":SHORT,"skill":SKILL}[arm]]
     (d.parent/"in.txt").write_text(HEAD+(G/"req"/f"{t}.txt").read_text(encoding="utf-8"),encoding="utf-8")
     import shlex
     x={"PYTHONPATH":env["PYTHONPATH"],"PYTHONUTF8":"1"}

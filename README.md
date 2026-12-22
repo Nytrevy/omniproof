@@ -49,7 +49,7 @@ Before you write code, send me the signatures you plan and up to 8 examples (cal
 Do not change or delete existing tests without asking the user first. If one contradicts the request, leave it and say so.
 ```
 
-The first did as well as the skill in the test above (7.6% failing, p = 0.58 between them). The skill asks in half the words (120 against 244) and stays quiet on trivial edits.
+The first did as well as the skill in the test above (7.6% failing, p = 0.58 between them). The skill asks in half the words (120 against 243) and stays quiet on trivial edits.
 
 ## Installation
 
@@ -116,7 +116,8 @@ commit message as the request. Plan and publishing rule were committed before th
 
 What to keep in mind:
 
-- **The gain comes from your answers.** The simulated user always replied and always knew the result. If you do not know yet, or do not reply, expect less.
+- **The gain comes from your answers.** The simulated user always replied and always knew the result. In 5 runs whose reply came too late,
+  the result was no better than without the skill.
 - One model, one run per task and arm. No real users yet. The agents were told to use the skill.
 - Cost is about 1.5× and time 1.8×. On a task with one obvious outcome, skip the skill.
 

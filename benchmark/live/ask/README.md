@@ -41,7 +41,7 @@ and nothing is judged before the last run. Runs that fail for lack of quota are 
 | Tasks fully right | 34 | 39 | 47 | **46** |
 | Existing tests broken | 1 | 1 | 0 | **0** |
 | Tasks in which the maintainer was asked | 8 | 22 | 55 | **55** |
-| Words per message, median | 114 | 141 | 244 | **120** |
+| Words per message, median | 113 | 130 | 243 | **120** |
 | Median cost | $0.0117 | $0.0118 | $0.0136 | **$0.0175** |
 | Median time | 48 s | 56 s | 70 s | **88 s** |
 
@@ -78,3 +78,10 @@ Two or three sentences of description made no real difference; one line at sessi
 | One line at session start (hook): Haiku, Sonnet | **6 of 6**, 4 of 6 | 0 of 6, 0 of 6 |
 | The same line in `CLAUDE.md`: Haiku | 5 of 6 | 0 of 3 |
 | The plugin as shipped: Haiku | **6 of 6** | 0 of 3 |
+
+**End to end, with the plugin and nothing else** (k = `p2`): on f4, f11, f33, g7 and g84 the agent used the skill by itself, asked, and 3 of 5 tasks came out fully right; the other two
+improved (3 of 4 and 16 of 38 hidden tests). The same tasks without the skill: 0 of 5 right. These tasks had been used before, so this checks the installation, not the effect.
+
+**Without an answer there is no benefit** (k = `p1`): a first try of the same five ran into a fault of the simulator, which answered old messages again before new ones, so every reply came
+after the agent had stopped waiting. The agents built their own guesses and said so; none of the five was right. In the registered runs every reply arrived in time (at most 185 s; the limit is
+200 s). The fault is repaired in `user10.py`, and `asked.jsonl` holds only the replies that the agents received.
