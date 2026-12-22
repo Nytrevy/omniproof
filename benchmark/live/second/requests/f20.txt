@@ -1,0 +1,49 @@
+feat: option to validate compressed tag set sort order in `parse_wheel_filename`
+
+* fix(utils): validate compressed tag set sort order per PEP 425
+
+* tests(utils): add tests for compressed tag set sort order validation
+
+* tests(utils): add tests for compressed tag set sort order validation
+
+* refactor: move compressed tag set sorted-order check into parse_tag
+
+Per review suggestion from pradyunsg: the PEP 425 sorted-order invariant
+is now enforced at the parse_tag level, raising ValueError when a
+compressed tag set component is not sorted. parse_wheel_filename catches
+this and re-raises as InvalidWheelFilename with the full filename for
+better error context.
+
+* refactor: move compressed tag set sorted-order check into parse_tag
+
+Per review suggestion from pradyunsg: the PEP 425 sorted-order invariant
+is now enforced at the parse_tag level, raising ValueError when a
+compressed tag set component is not sorted. parse_wheel_filename catches
+this and re-raises as InvalidWheelFilename with the full filename for
+better error context.
+
+* refactor: move compressed tag set sorted-order check into parse_tag
+
+Per review suggestion from pradyunsg: the PEP 425 sorted-order invariant
+is now enforced at the parse_tag level, raising ValueError when a
+compressed tag set component is not sorted. parse_wheel_filename catches
+this and re-raises as InvalidWheelFilename with the full filename for
+better error context.
+
+* Make sorted-tag validation opt-in via validate_order parameter
+
+Per review feedback: 370K+ wheels on PyPI have unsorted compressed
+tag sets, so the check must be opt-in for backwards compatibility.
+
+- Add validate_order=False to parse_tag() and parse_wheel_filename()
+- Only check sorted order when validate_order=True
+- Fix exception chaining (raise ... from None)
+- Update tests: unsorted tags parse by default, rejected with validate
+
+* style: fix lint (trailing newline + line length)
+
+* chore: one more edit from prek
+
+* refactor: use UnsortedTagsError
+
+---------

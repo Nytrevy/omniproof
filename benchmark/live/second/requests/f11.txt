@@ -1,0 +1,19 @@
+strutils: add ellipsize for word-boundary-aware truncation
+
+Truncates to max_len (ellipsis included), cutting at the last space
+so words are never broken, stripping trailing whitespace and sentence
+punctuation at the cut. A period between two digits is treated as a
+decimal point, not sentence punctuation, so numbers like 6.5% stay
+whole. Single tokens longer than max_len are hard-cut at the limit;
+max_len must exceed len(ellipsis) or ValueError is raised.
+
+Includes doctests, tests (boundary no-op, space cut, decimal
+preservation, hard cut, custom ellipsis, max_len sweep, ValueError),
+and a changelog entry under unreleased 26.1.1.
+
+Workstream-Session-Id: 01a0106e-73be-7000-908b-9e5b8137233b
+
+Changelog entry:
+
+- Added [`strutils.ellipsize`][strutils.ellipsize] for word-boundary-aware text truncation with an ellipsis
+[strutils.ellipsize]: http://boltons.readthedocs.org/en/latest/strutils.html#boltons.strutils.ellipsize

@@ -1,0 +1,14 @@
+Fix match_previous_expr to match nested and repeated expressions
+
+copy_token_to_repeater added a new guard parse action to the repeated
+expression on every match of the leading expression, and never removed
+one. After N matches all N guards ran on each attempt to match, so at
+most one could succeed. A second pair anywhere in the input failed, and
+once a parse had failed the expression kept rejecting valid input.
+
+Keep the pending matches on a stack instead, and register the guard once
+at construction, so an inner match pairs with the nearest enclosing
+match. Entries recorded at or after the current location are dropped, so
+matches left behind by a backtracked branch cannot be paired.
+
+Issue #560

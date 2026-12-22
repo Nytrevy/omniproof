@@ -1,0 +1,45 @@
+Render an emptied array of tables as an empty array
+
+* Render an emptied array of tables as an empty array
+
+_render_aot looped over the AoT body to emit [[key]] headers, so an array
+of tables with no elements left rendered as nothing at all and the key was
+dropped from the output.
+
+Fall back to the inline `key = []` form, matching what an empty array built
+through the API already renders as.
+
+TOML only reads bare key/value pairs before the first table header, so these
+keys are hoisted there; left in body order an emptied array of tables sitting
+after a table would be parsed back as a key of that table. Non-empty arrays
+of tables are unaffected and still render in place.
+
+* Render an emptied nested array of tables with its bare key
+
+The inline `key = []` fallback is a bare key/value pair emitted inside the
+scope its `[[header]]` named, so applying the render prefix nested the key
+under itself: an emptied `[[t.a]]` rendered as `[t]` / `t.a = []`, which
+reads back as `t.t.a`. Drop the prefix for the fallback.
+
+Bare pairs are also read into whichever table the closest preceding header
+opened, so the existing root-level hoisting has to happen in every table
+body, not just the document body. Factor it into `_hoist_empty_aots` and
+apply it in `_render_table` and `_render_aot_table` too.
+
+Five parametrized regressions assert `parse(doc.as_string()).unwrap() ==
+doc.unwrap()` across nesting under a table, either side of a sibling
+sub-table, two levels down, and inside an array-of-tables element.
+
+* Render an emptied array of tables relative to its nearest header
+
+An emptied array of tables falls back to the inline `key = []` form, which
+is a bare key/value pair: TOML reads it into whichever table the closest
+preceding header opened. The fallback was written with a bare key and left
+in body order, so it only landed in the right table when its parent had an
+explicit header of its own and nothing else came first.
+
+Collect the fallbacks of a scope up front instead, walking through the
+super tables that emit no header, and key each one relative to the scope
+that will read it. `[[t.a]]` with no `[t]` now renders `t.a = []` rather
+than moving the key to the root, and `[[t.u.a]]` under `[t]` renders
+`u.a = []` rather than `t.u.a = []`, which reparsed as `t.t.u.a`.

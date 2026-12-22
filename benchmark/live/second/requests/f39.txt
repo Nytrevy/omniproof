@@ -1,0 +1,15 @@
+Issue 1247: Keep numeric_range consistent with the items it produces
+
+numeric_range produces its items by repeated multiplication, but derived
+len(), __contains__ and index() from division by the step. With floats the
+two disagree, so a range could report a length that did not match what it
+yielded, and could deny membership to its own items.
+
+Settle all of them against the items themselves: _len trims or extends the
+divided count until it matches the values produced, and index() confirms
+the candidate position by comparing against the item at that position.
+__contains__ and count() now follow index(), so the four cannot drift apart
+again.
+
+Exact types are unaffected: their remainders are already zero, so they take
+the same path and the same number of operations as before.

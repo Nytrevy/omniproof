@@ -1,0 +1,51 @@
+Sort parsed documents recursively with sort_keys
+
+* Sort parsed documents recursively with sort_keys
+
+dumps(doc, sort_keys=True) sorted only the top-level keys of a parsed
+document: item() returned an already-parsed Table/InlineTable/AoT
+unchanged, so only the top-level container reached the sorting rebuild.
+A plain dict, whose nested values are plain dicts, already sorted
+recursively.
+
+item() now returns a sorted copy of a parsed table-like item. The copy
+reorders each container's body by key, keeps every key's leading comment
+and whitespace lines with it, orders a value that renders as its own
+section after the inline values so a key never folds under a preceding
+header, keeps inline tables inline, and leaves the input document
+unmutated. A container holding an out-of-order table is left in place,
+since its entries cannot be linearly reordered, but its nested tables
+are still sorted.
+
+* Import Container under TYPE_CHECKING for the sort helper annotation
+
+The _sort_container_body annotation referenced Container, which items.py
+otherwise imports lazily inside item(); add it to the TYPE_CHECKING block
+so ruff no longer flags F821 (undefined name).
+
+* Sort inline tables nested inside arrays, and keep their tight spacing
+
+_sort_item_keys descended into Table, InlineTable and AoT but not an
+ordinary Array, so sort_keys left an inline table inside an array unsorted:
+`values = [{z=2, a=1}]` stayed as-is. It now recurses into array elements,
+sorting the keys of any table-like element while leaving the array's own
+element order untouched (a list is ordered data, not a key set).
+
+Reordering an inline table's keys also dragged the leading separator space
+onto the new first key, so a tight `{z=2, a=1}` sorted to `{ a=1, z=2}`. An
+inline table's separators are positional whitespace, not trivia owned by the
+following key, so _sort_container_body now permutes only the keyed entries
+among their slots for an inline table, leaving every separator in place:
+`{z=2, a=1}` sorts to `{a=1, z=2}` and a spaced table keeps its spacing.
+
+Addresses the review on #617.
+
+* [pre-commit.ci] auto fixes from pre-commit.com hooks
+
+for more information, see https://pre-commit.ci
+
+---------
+
+Changelog entry:
+
+- `dumps(..., sort_keys=True)` now sorts the keys of a parsed document recursively, matching the behavior on a plain `dict`; previously only the top-level keys were sorted while nested tables, inline tables, arrays of tables and inline tables inside an array kept their original order. ([#614](https://github.com/python-poetry/tomlkit/issues/614))

@@ -1,0 +1,1 @@
+strutils: fix backslash punctuation, non-UTF-8 strip_ansi, html2text tail, z plurals, multi-member gunzip, MultiReplace flags, bytes2human

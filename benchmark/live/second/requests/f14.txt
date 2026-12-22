@@ -1,0 +1,17 @@
+Fix duplicated prefix and captured sibling when replacing a dotted key with a table
+
+Replacing a dotted key's value with a table (e.g. ``doc["a"] = {...}`` where
+``a`` was parsed from ``a.b = ...``) kept the dotted key, which both duplicated
+the prefix onto the new ``[a]`` header and let the header swallow any
+sibling that follows it on round-trip.
+
+A dotted key only renders correctly alongside a super table; when the
+replacement is a non-super table it now drops the dotted key, and when an
+inline sibling still follows it moves past it -- mirroring the existing
+value-to-table handling. That scan now skips dotted-key tables when looking
+for the first real header, which additionally fixes the same capture for a
+plain value replaced by a table before a dotted key.
+
+Changelog entry:
+
+- Fix assigning a table over a dotted key (e.g. `doc["a"] = {...}` where `a` came from `a.b = ...`): the dotted prefix was duplicated onto the new `[a]` header, and the header then swallowed any sibling that follows it on round-trip. The replacement now renders as a plain table and, when needed, moves before the inline entries (values and dotted keys) it would otherwise capture. ([#513](https://github.com/python-poetry/tomlkit/issues/513), [#524](https://github.com/python-poetry/tomlkit/issues/524))

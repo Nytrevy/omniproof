@@ -1,0 +1,1 @@
+funcutils: keep positional-only marker in wraps, honor empty execdict, accept kwonly expected triples

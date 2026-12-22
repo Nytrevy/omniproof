@@ -1,0 +1,1 @@
+listutils: fix BarrelList list-compat methods; add sort(key, reverse) and index(start, stop)

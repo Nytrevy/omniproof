@@ -1,0 +1,30 @@
+Merge AoT fragments when building an out-of-order table proxy
+
+* Merge AoT fragments when building an out-of-order table proxy
+
+When an array of tables is split across out-of-order parts of the same
+table, OutOfOrderTableProxy fed both fragments to _raw_append, which
+only knows how to chain duplicate Table parts and raised
+KeyAlreadyPresent. Valid documents like
+
+    [hooks]
+    [[hooks.Stop]]
+    [unrelated]
+    [[hooks.Stop]]
+    [hooks.state]
+
+failed at parse time (the proxy is also built by __contains__). The
+fragments are now presented as a new merged AoT referencing the live
+element tables, so neither fragment is mutated and the parts keep
+rendering their own elements.
+
+* Clarify out-of-order AoT merge handles 3+ fragments
+
+Document why the tuple-index branch is only a degenerate-collision guard
+(three or more genuine AoT fragments stay on the single-index merge
+path) and add a regression test that splits an array of tables across
+three out-of-order parts.
+
+Changelog entry:
+
+- Fix a `KeyAlreadyPresent` error when parsing or accessing an out-of-order table whose array-of-tables elements are split across the table's parts. ([#505](https://github.com/python-poetry/tomlkit/issues/505))

@@ -1,0 +1,1 @@
+setutils: fix IndexedSet tail culling, pop index, multi-arg and iterator set ops, complement & and ^

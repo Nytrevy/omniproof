@@ -1,0 +1,12 @@
+Write datetimes with sub-minute UTC offsets as valid TOML
+
+isoformat() adds a seconds field for a UTC offset that is not a whole
+number of minutes (e.g. the LMT offsets zoneinfo gives for historical
+dates), and the '+00:00' -> 'Z' replacement in item() could also hit
+the start of such an offset ('Z:30'). TOML offsets are HH:MM, so the
+output could not be parsed by tomlkit or tomllib. Write such values as
+the same instant in UTC in item(), DateTime() and DateTime._new().
+
+Changelog entry:
+
+- Fix `item()` and `dumps()` writing a `datetime` whose UTC offset is not a whole number of minutes (e.g. the historical LMT offsets `zoneinfo` gives, such as `-00:44:30`) as invalid TOML like `1900-01-01T12:00:00Z:30`, which no parser accepts. Such a value is now written as the same instant in UTC; this also covers `DateTime.replace()` and `astimezone()`.

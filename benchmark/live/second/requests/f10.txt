@@ -1,0 +1,6 @@
+setutils, listutils: streamline bulk removal and fix list bounds
+
+difference_update/intersection_update looped discard() per item; every
+384 scattered removals that triggers a full O(n) _compact, making bulk
+removal O(n*k/384). Rebuild once in O(n) when the removal count exceeds
+the compaction threshold.

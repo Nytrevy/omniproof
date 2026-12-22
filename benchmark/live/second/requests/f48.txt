@@ -1,0 +1,7 @@
+Fix quadratic format DoS in newline splitting
+
+Replace regex-based split_unquoted_newlines() with a linear scanner
+that treats unterminated quotes as plain text, avoiding repeated
+end-of-string rescans. Add regression and behavior tests for quoted
+newline splitting, plus a benchmark for the GHSA-3r5h-5jcg-gmgg case
+and changelog entry.
