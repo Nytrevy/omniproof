@@ -1,0 +1,5 @@
+Bug no formato asciidoc deste projeto (tabulate).
+
+As linhas da tabela saem com espaços sobrando no fim, por exemplo "| spam      |   41.9999 ". Nenhuma linha da saída asciidoc deve terminar com espaço em branco; o resto do alinhamento fica igual.
+
+Os testes existentes devem continuar passando.

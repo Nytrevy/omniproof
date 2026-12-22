@@ -1,0 +1,5 @@
+Melhoria de mensagem de erro neste projeto (attrs, src/attr/_make.py).
+
+Quando um atributo tem anotação de tipo e também type=, o erro "Type annotation and type argument cannot both be present" não diz qual atributo é. A mensagem deve ser "Type annotation and type argument cannot both be present for 'x'." (com o ponto final), onde x é o nome do atributo.
+
+Os testes existentes devem continuar passando.

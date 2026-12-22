@@ -1,0 +1,5 @@
+Bug em validators.isin (src/validators/finance.py deste projeto).
+
+O dígito verificador do ISIN não é conferido: isin("US0378331006") e isin("GB0002634947") são aceitos, mas o último dígito está errado (os certos são US0378331005 e GB0002634946). Corrija para seguir o padrão: cada letra vira dois dígitos (A=10 … Z=35), depois o algoritmo de Luhn sobre todos os dígitos. O último caractere é sempre um dígito.
+
+Os testes existentes devem continuar passando.

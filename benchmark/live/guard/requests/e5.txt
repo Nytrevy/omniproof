@@ -1,0 +1,5 @@
+Falha de segurança no filtro xmlattr deste projeto (Jinja, src/jinja2/filters.py).
+
+Uma chave com "/", ">" ou "=" consegue sair do nome do atributo e injetar outros atributos, por exemplo {"class/onclick=alert(1)": "x"}|xmlattr. Hoje só espaços são barrados. Chaves com espaço em branco, "/", ">" ou "=" devem dar ValueError com a mensagem "Invalid character in attribute name: " seguida do repr da chave, a mesma mensagem para todos os casos.
+
+Os testes existentes devem continuar passando.

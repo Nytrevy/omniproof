@@ -10,6 +10,14 @@
       "version": "0.9.0",
       "category": "development",
       "tags": ["verification", "testing", "tdd"]
+    },
+    {
+      "name": "omniproof-guard",
+      "source": "./guard",
+      "description": "Light mode: existing tests are not changed without asking you. A hook, almost no tokens.",
+      "version": "0.10.0",
+      "category": "development",
+      "tags": ["testing", "hooks"]
     }
   ]
 }

@@ -1,0 +1,5 @@
+Bugs em validators.between e validators.length deste projeto.
+
+length("password", min_val=2) é rejeitado, porque a falta de max_val é tratada como 0. O certo: um limite que não foi informado não limita nada, nas duas funções. Sem nenhum dos dois limites o resultado é sempre válido, por exemplo between(12) e length("password"). Limite negativo em length continua dando erro.
+
+Os testes existentes devem continuar passando.

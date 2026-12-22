@@ -1,0 +1,5 @@
+Bug em validate.OneOf deste projeto (marshmallow).
+
+Quando há mais labels do que choices, options() inventa opções vazias: OneOf([1, 2], ["one", "two", "three"]).options() devolve também ("", "three"). Só devem sair pares para as escolhas que existem. Com menos labels do que choices continua como hoje (label vazio).
+
+Os testes existentes devem continuar passando.

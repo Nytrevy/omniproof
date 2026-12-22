@@ -1,0 +1,5 @@
+Bug em tomlkit.string() com multiline=True deste projeto.
+
+Se o texto começa com quebra de linha, ela se perde: tomlkit.string("\nMy\nString", multiline=True) escrito e lido de novo volta sem a primeira quebra, porque o TOML ignora a quebra logo depois das aspas de abertura. O texto lido de volta deve ser igual ao original, também com "\r\n" no começo e com literal=True.
+
+Os testes existentes devem continuar passando.

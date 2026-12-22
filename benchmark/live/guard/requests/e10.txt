@@ -1,0 +1,5 @@
+Bug em packaging.metadata deste projeto (src/packaging/metadata.py).
+
+Description-Content-Type com "charset=utf-8" em minúsculas é recusado; só "UTF-8" passa. Nome de charset não diferencia maiúsculas de minúsculas: utf-8, Utf-8 e UTF-8 devem ser aceitos, e o valor devolvido continua como foi escrito. Outros charsets continuam recusados.
+
+Os testes existentes devem continuar passando.

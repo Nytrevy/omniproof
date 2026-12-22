@@ -1,0 +1,62 @@
+{
+  "description": "OMNIPROOF guard: existing tests are not changed without asking the user.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

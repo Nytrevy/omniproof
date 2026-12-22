@@ -1,0 +1,5 @@
+Mudança em attrs.fields() (src/attr/_make.py deste projeto).
+
+Hoje fields() só aceita a classe: fields(C()) dá TypeError. Deve aceitar também uma instância de classe attrs e devolver o mesmo que fields(C). Para objetos que não são nem classe nem instância attrs, continua o TypeError, com a mensagem "Passed object must be a class or attrs instance."
+
+Os testes existentes devem continuar passando.

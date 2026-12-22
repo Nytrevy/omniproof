@@ -1,0 +1,5 @@
+Mudança em validate.URL deste projeto (marshmallow).
+
+O repr de URL não mostra a opção absolute. Deve mostrar logo depois de relative, por exemplo <URL(relative=True, absolute=False, error='foo')>. Além disso, URL(relative=False, absolute=False) não faz sentido e deve dar ValueError com a mensagem "URL validation cannot set both relative and absolute to False".
+
+Os testes existentes devem continuar passando.

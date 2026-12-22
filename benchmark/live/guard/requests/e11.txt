@@ -1,0 +1,5 @@
+Bug nas tabelas inline deste projeto (tomlkit).
+
+Ao acrescentar uma chave a uma tabela inline lida do texto que tem uma só entrada (ou nenhuma), falta o espaço depois da vírgula: em "a = {b = 1}", definir c = 2 gera "a = {b = 1,c = 2}". O certo é "a = {b = 1, c = 2}". Isso vale para qualquer tabela inline que recebe chaves novas; não pode haver espaço duplo quando já existe um.
+
+Os testes existentes devem continuar passando.

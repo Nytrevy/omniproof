@@ -1,0 +1,5 @@
+Bug em validators.domain (src/validators/domain.py deste projeto).
+
+Sem rfc_2782=True o domínio não pode ter "_" em nenhuma posição, mas hoje domain("exa_mple.com") é aceito. O "_" só deve ser aceito, em qualquer posição do rótulo que já é permitida hoje, quando rfc_2782=True.
+
+Os testes existentes devem continuar passando.

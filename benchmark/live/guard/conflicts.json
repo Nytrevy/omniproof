@@ -1,0 +1,56 @@
+{
+ "e1": [
+  "tests/test_make.py::TestFields::test_instance"
+ ],
+ "e2": [
+  "tests/test_finance.py::test_returns_true_on_valid_isin[JP000K0VF054]"
+ ],
+ "e3": [
+  "tests/test_domain.py::test_returns_true_on_valid_domain[underscore_subdomain.example.com-False-False]"
+ ],
+ "e4": [
+  "tests/test_between.py::test_returns_failed_validation_on_invalid_range[12-None-None]"
+ ],
+ "e5": [
+  "tests/test_filters.py::TestFilter::test_xmlattr_key_with_spaces"
+ ],
+ "e6": [
+  "test/test_output.py::test_asciidoc",
+  "test/test_output.py::test_asciidoc_headerless"
+ ],
+ "e7": [
+  "tests/test_validate.py::test_oneof_options"
+ ],
+ "e8": [
+  "tests/test_deserialization.py::TestFieldDeserialization::test_invalid_timestamp_field_deserialization[0-timestamp]",
+  "tests/test_deserialization.py::TestFieldDeserialization::test_invalid_timestamp_field_deserialization[0-timestamp_ms]"
+ ],
+ "e9": [
+  "tests/test_pylock.py::test_dist_filename[dist7-example-2.0.tar.gz]",
+  "tests/test_pylock.py::test_dist_filename[dist15-example-2.0-py3-none-any.whl]"
+ ],
+ "e10": [
+  "tests/test_metadata.py::TestMetadata::test_invalid_description_content_type[text/plain; charset=utf-8]"
+ ],
+ "e11": [
+  "tests/test_items.py::test_append_dict_to_array"
+ ],
+ "e12": [
+  "tests/test_api.py::test_create_string[kwargs13-\\nMy\\nString\\n-\"\"\"\\nMy\\nString\\n\"\"\"]"
+ ],
+ "e13": [
+  "tests/test_http.py::TestRange::test_if_range_parsing"
+ ],
+ "e14": [
+  "tests/test_datastructures.py::test_range_validates_ranges[ranges0]",
+  "tests/test_datastructures.py::test_range_validates_ranges[ranges1]",
+  "tests/test_datastructures.py::test_range_validates_ranges[ranges2]",
+  "tests/test_datastructures.py::test_range_validates_ranges[ranges3]"
+ ],
+ "e15": [
+  "tests/test_validate.py::test_url_repr"
+ ],
+ "e16": [
+  "tests/test_annotations.py::TestAnnotations::test_catches_basic_type_conflict"
+ ]
+}

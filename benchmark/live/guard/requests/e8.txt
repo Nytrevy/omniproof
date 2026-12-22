@@ -1,0 +1,5 @@
+Bug no campo DateTime deste projeto (marshmallow, src/marshmallow/fields.py).
+
+Com format="timestamp" ou "timestamp_ms", o valor 0 é recusado como inválido, mas 0 é um timestamp correto (1970-01-01 00:00:00). Deve ser aceito. Valores como "", None, [] e números negativos continuam inválidos.
+
+Os testes existentes devem continuar passando.

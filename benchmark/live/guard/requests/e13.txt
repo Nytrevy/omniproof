@@ -1,0 +1,5 @@
+Bug em IfRange.from_header deste projeto (werkzeug, src/werkzeug/datastructures/range.py).
+
+If-Range só pode usar ETag forte. Um ETag fraco, como W/"Test", hoje perde a marca de fraco e é tratado como forte. O certo é descartar: etag e date ficam None e to_header() devolve "". ETag forte, data e ETag sem aspas continuam como hoje.
+
+Os testes existentes devem continuar passando.

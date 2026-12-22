@@ -1,0 +1,5 @@
+Mudança em packaging.pylock deste projeto (src/packaging/pylock.py).
+
+O nome do arquivo de PackageSdist e PackageWheel (propriedade filename), quando name não é informado, é tirado da url e só depois do path. A ordem certa é a contrária: name, depois path, depois url.
+
+Os testes existentes devem continuar passando.

@@ -1,0 +1,5 @@
+Mudança em werkzeug.datastructures.Range deste projeto (src/werkzeug/datastructures/range.py).
+
+O construtor de Range valida os intervalos, mas quem lê o cabeçalho já valida, então o trabalho é feito duas vezes. Tire a validação do construtor: Range("bytes", ...) aceita os valores que receber, sem dar ValueError. A leitura de cabeçalhos inválidos continua se comportando como hoje.
+
+Os testes existentes devem continuar passando.
