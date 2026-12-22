@@ -74,6 +74,8 @@ USER_ONLY = {"AUD-CONTRACT-WEAKENED": "approve the changed criteria (then re-fre
                                         "they confirm, freeze with \"user-approved: ...\"",
              "AUD-FROZEN-AFTER-WORK": "the criteria were frozen after the work started: show them to the user and, if "
                                       "they confirm, re-freeze with \"user-approved: ...\"",
+             "AUD-NO-REFERENCE": "give the official test suite or text of the standard, or agree to claim only the cases "
+                                 "tested",
              "AUD-LEDGER-INTEGRITY": "the evidence was altered: start a clean verification",
              "AUD-CONTRACT-LOCK-REMOVED": "the frozen criteria were removed: restore them",
              "AUD-CONTRACT-LOCK-MISMATCH": "the lock file was edited: restore it",
@@ -87,6 +89,14 @@ def next_action(status: str, findings: list[dict], pending: list[dict], runs_so_
                                          "to the user as follow-ups instead of doing them now."}
     left = (max_runs - runs_so_far) if isinstance(max_runs, int) else None
     user = [f for f in findings if f.get("severity") == "blocking" and f.get("rule") in USER_ONLY]
+    if user and all(f["rule"] == "AUD-NO-REFERENCE" for f in user):
+        # nothing the agent does resolves this one, but the rest of the work must be finished before asking
+        waiting = {f.get("requirement") for f in user}
+        rest = [f for f in findings if f.get("severity") == "blocking" and f not in user] + \
+               [p for p in pending if p["id"] not in waiting]
+        user = [] if rest else user
+        findings = [f for f in findings if f.get("rule") != "AUD-NO-REFERENCE"] if rest else findings
+        pending = [p for p in pending if p["id"] not in waiting] if rest else pending
     if user:
         return {"action": "ESCALATE", "why": f"{user[0]['rule']}: only the user can resolve it: {USER_ONLY[user[0]['rule']]}. "
                                               "Ask them; do not work around it.", "runs_left": left}

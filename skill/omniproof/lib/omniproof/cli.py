@@ -9,7 +9,7 @@ import io
 import sys
 from pathlib import Path
 
-from . import __version__, winjob
+from . import __version__, cases, winjob
 from .classifier import triage
 from .engine import BudgetExceeded, ContractError, Workspace
 from .evidence import ASSUMED, CLAIMED, INFERRED
@@ -33,7 +33,7 @@ def _out(obj, as_json: bool):
 def _findings_txt(findings: list[dict], width: int = 150) -> list[str]:
     sev = {"blocking": "BLOCKING", "warning": "warn", "info": "note"}
     return [f"  {sev.get(f['severity'], f['severity'])} {f['rule']}{' ['+f['requirement']+']' if f.get('requirement') else ''}: "
-            f"{f['message'][:width]}" for f in findings]
+            f"{f['message'][:400 if f['severity'] == 'blocking' else width]}" for f in findings]
 
 
 def _txt_init(res: dict) -> str:
@@ -42,11 +42,15 @@ def _txt_init(res: dict) -> str:
         extra = [f"checks: {', '.join(c['verifier'] + '.' + c['type'] for c in r.get('checks', []))}"] if r.get("checks") else []
         extra += [f"vague: {', '.join(r['vague_terms'])}"] if r.get("vague_terms") else []
         L.append(f"  {r['id']} {'M' if r['mandatory'] else 'o'} {r['text'][:110]}" + (f"  ({'; '.join(extra)})" if extra else ""))
+        for i, c in enumerate(r.get("cases") or []):
+            L.append(f"      case {r['id'].lower()}{cases.letter(i)}: {c[:90]}")
     L += [f"  context, not a requirement: {c[:110]}" for c in res.get("context") or []]
     L += [f"  ask: {q['question'][:140]}" for q in res["ambiguities"]]
     L += [f"  missing: {m[:140]}" for m in res["missing_information"]]
     L += [f"  limit: {m[:140]}" for m in res["verification_limits"]]
-    L.append("next: for each requirement without checks, write tests named test_r<N>_* (they must fail now); then `start`")
+    named = " (each case above needs one: test_r3b_*; one test may cover several: test_r3ab_*)" if any(
+        r.get("cases") for r in res["requirements"]) else ""
+    L.append(f"next: for each requirement without checks, write tests named test_r<N>_*{named} (they must fail now); then `start`")
     return "\n".join(L)
 
 
@@ -85,6 +89,8 @@ def _short_report(rep: dict) -> str:
         # "no proof" for a requirement already listed as FAILED/UNVERIFIED says nothing new
         if f["severity"] == "blocking" and not (f["rule"] == "AUD-NO-PROOF" and f.get("requirement") in shown):
             lines.append(f"  BLOCKING {f['rule']}{' ['+f['requirement']+']' if f.get('requirement') else ''}: {f['message'][:160]}")
+        elif f["rule"] in ("AUD-CONTRACT-WEAKENED", "AUD-FROZEN-AFTER-WORK"):  # accepted on the agent's word that the user agreed
+            lines.append(f"  TELL THE USER {f['rule']}: {f['message'][:260]}")
     warn = sum(1 for f in rep["audit_findings"] if f["severity"] == "warning")
     if warn:
         lines.append(f"  {warn} warning(s) — see .omniproof/report.md")
@@ -327,6 +333,9 @@ def _dispatch(args) -> int:
                         v for k, v in (b["tests"] or {}).items() if k in ("failed", "failure", "error", "errors")) else "")
                     + f" · frozen {res['freeze']['hash'][:12]}")
             warn = [x for x in _findings_txt(rv["findings"]) if x.startswith("  warn ")][:4]
+            if rv.get("green_before"):
+                warn.append("  warn these new tests already pass before the work, so they show nothing yet (case not broken, or the "
+                            "test is too weak: bigger input? other value?): " + ", ".join(t.split("::")[-1] for t in rv["green_before"]))
             _out("\n".join([head] + warn + [_txt_red(red)]), False)
             return 0 if not red["already_passing"] else 1
         if args.cmd == "red":

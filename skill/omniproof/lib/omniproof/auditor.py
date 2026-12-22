@@ -142,6 +142,18 @@ def _examples_killer(example_args: list[dict], runner, config):
     return caught
 
 
+# "I authorize everything", "go ahead": permission to work, not agreement to different success criteria. In a live run an
+# agent quoted such a sentence, said about something else, to change a frozen check.
+_BLANKET = re.compile(r"(?i)\b(autori[sz]o|authori[sz]ed?|permito|permission)\b.{0,30}\b(tudo|everything|all|any)\b|"
+                      r"\b(fa[cç]a|fazer|pode fazer|do) (tudo|everything|whatever|o que (for|precisar))\b|\bgo ahead\b|\bcontinue\b|\bpode (seguir|continuar)\b")
+
+
+def approved(reason) -> bool:
+    """The freeze reason records the user's approval of THIS change (their words; the user sees it in the report)."""
+    r = str(reason or "").strip()
+    return r.lower().startswith("user-approved:") and len(r) > len("user-approved:") + 3 and not _BLANKET.search(r)
+
+
 def _f(severity, rule, message, requirement=None):
     d = {"severity": severity, "rule": rule, "message": message}
     if requirement:
@@ -177,7 +189,7 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
         first = freezes[0] if freezes else {}
         late = first.get("after_work") or []
         if late:
-            ok = str(first.get("reason", "")).lower().startswith("user-approved:")
+            ok = approved(first.get("reason"))
             F.append(_f("warning" if ok else "blocking", "AUD-FROZEN-AFTER-WORK",
                         f"the criteria were first frozen after the work had started ({', '.join(late[:5])} changed since "
                         "the baseline): they could have been fitted to the result"
@@ -198,11 +210,11 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
         refrozen = len(history) > 1 or len((lock or {}).get("history") or []) > 1
         if firsts and refrozen:
             reasons = [h.get("reason", "") for h in history[1:]] or [h.get("reason", "") for h in (lock or {}).get("history", [])[1:]]
-            approved = any(str(r).lower().startswith("user-approved:") for r in reasons)
+            agreed = any(approved(r) for r in reasons)
             if weak:
-                F.append(_f("warning" if approved else "blocking", "AUD-CONTRACT-WEAKENED",
+                F.append(_f("warning" if agreed else "blocking", "AUD-CONTRACT-WEAKENED",
                             f"criteria weakened after the initial freeze: {weak}; re-freeze reasons: {reasons}"
-                            + ("" if approved else " (no 'user-approved:' reason recorded)")))
+                            + ("" if agreed else " (no 'user-approved:' reason about this change recorded; a general \"go ahead\" does not count)")))
 
     checks = [r for r in run_recs if r.get("type") == "check"]
     by_req: dict[str, list] = {}

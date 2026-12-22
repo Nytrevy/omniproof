@@ -42,6 +42,18 @@ reinterpreted later. Without them, `omniproof review` warns `Q-OPEN-QUESTIONS`.
 it are reported as `AUD-OUT-OF-SCOPE`. Anything the agent discovers along the way becomes a follow-up for the
 user, not part of this task.
 
+## Cases named in the request (`cases`)
+When a requirement names cases one by one ("for example unclosed delimiters and quotes, and long tuple lists"), `init`
+lists them in `cases` and `start` wants a test for each: `test_r3b_unclosed_quotes`, or `test_r3ab_...` for a test that
+covers two. If `init` split the sentence wrongly, edit `cases`; what you remove is shown to the user
+(`AUD-CASE-DROPPED`). For tests in other languages, `"cases_covered": {"b": "quotes.test.ts"}` records your word
+(`AUD-CASE-CLAIMED`).
+
+## Whole standards (`reference`)
+"Follows CommonMark entirely" cannot be proved by examples written from memory. Put the standard's official suite in the
+project before the work, read it from the tests, and set `"reference": "tests/spec.json"` on the requirement. Without
+it the best result is not VERIFIED (`AUD-NO-REFERENCE`).
+
 ## Red first (`preserve`)
 `omniproof red` (also run by `omniproof start`), after `freeze` and before changing any file except tests, runs
 every check once. For new behaviour they

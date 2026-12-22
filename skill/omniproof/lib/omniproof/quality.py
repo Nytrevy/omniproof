@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from . import cases, standards
 from .auditor import BEHAVIOUR, STRUCTURAL_TYPES, required_exceptions
 from .requirements import VAGUE, extract_examples
 from .security import is_trivial_command
@@ -28,7 +29,7 @@ def _vague_terms(text: str) -> list[str]:
     return sorted({v for v in VAGUE if re.search(r"(?<![\w-])" + re.escape(v) + r"s?(?![\w-])", text, re.I)})
 
 
-def review(contract: dict, analysis: dict | None = None) -> list[dict]:
+def review(contract: dict, analysis: dict | None = None, tagged: dict | None = None) -> list[dict]:
     """Findings about the contract itself. `analysis` is .omniproof/analysis.json from `omniproof init`, if any."""
     F = []
     category = contract.get("category", "software")
@@ -59,6 +60,12 @@ def review(contract: dict, analysis: dict | None = None) -> list[dict]:
             if c.get("type") == "command" and argv and is_trivial_command(argv):
                 F.append(_f("blocking", "Q-TRIVIAL-CHECK", f"command cannot fail, so it proves nothing: "
                             f"{' '.join(map(str, argv)) if isinstance(argv, list) else argv}"[:160], rid))
+        lost = cases.missing(r, tagged) if mand and real and tagged is not None else []
+        if lost:
+            F.append(_f("blocking", "Q-CASE-UNTESTED", f"the request names these cases and no test covers them: "
+                        + "; ".join(f"{k}) {c}" for k, c in lost)
+                        + f". Name the test after the case (test_{str(rid).lower()}{lost[0][0]}_...), or after several "
+                        f"(test_{str(rid).lower()}ab_...)", rid))
         vague = _vague_terms(text)
         if vague:
             F.append(_f("warning", "Q-VAGUE", f"vague term(s) {vague}: replace them with a number or an observable "
@@ -69,6 +76,12 @@ def review(contract: dict, analysis: dict | None = None) -> list[dict]:
                 F.append(_f("info", "Q-ERROR-PATH", f"the requirement says it raises {missing}: add an example "
                             "with \"raises\" now, or the run will need a test that asserts it", rid))
     task = str(contract.get("task", ""))
+    for r in reqs:
+        std = standards.promised(r, task)
+        if r.get("mandatory", True) and std and not r.get("reference"):
+            F.append(_f("warning", "Q-NO-REFERENCE", f"promises all of {std}: your own examples cannot prove that. If its "
+                        "official test suite or text is in the project, test against it and set \"reference\": \"<path>\"; "
+                        "if not, the requirement will end UNVERIFIED: tell the user, and say which part you did test", r.get("id")))
     unused = sorted({e["function"] for e in extract_examples(task) if e["function"].split(".")[-1] not in example_fns})
     tested = any(c.get("bound_by") for r in contract.get("requirements", []) for c in r.get("checks") or []
                  if isinstance(c, dict))

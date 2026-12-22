@@ -90,6 +90,11 @@ def validate(contract: dict, verifier_names: set[str], check_types: dict[str, se
         mandatory += bool(is_mand)
         if "preserve" in r and not isinstance(r["preserve"], bool):
             errors.append(f"{rid}: 'preserve' must be true or false")
+        if "cases" in r and (not isinstance(r["cases"], list) or len(r["cases"]) > 8
+                             or not all(isinstance(x, str) and x.strip() for x in r["cases"])):
+            errors.append(f"{rid}: 'cases' must be a list of up to 8 strings (what the request names one by one)")
+        if "cases_covered" in r and not isinstance(r["cases_covered"], dict):
+            errors.append(f"{rid}: 'cases_covered' must be {{\"<letter>\": \"<where it is tested>\"}}")
         checks = r.get("checks", [])
         if not isinstance(checks, list):
             errors.append(f"{rid}: 'checks' must be a list")

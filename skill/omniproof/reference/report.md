@@ -32,6 +32,9 @@ behaviour; `passed` means the checks could not tell whether the work was done.
 | AUD-VACUOUS-TESTS | B | a test check passed with 0 tests executed → make the tests run |
 | AUD-WEAK-TESTS | B/W | mutation survivors: B below `mutation_min_kill_ratio`, W below `mutation_warn_kill_ratio` → add assertions for the listed lines |
 | AUD-UNTESTED-ERROR-PATH | B | the task/requirement says "raises X", but no test asserts X (`pytest.raises`, `assertRaises`, `except X`) and no `code.examples` case expects it |
+| AUD-NO-REFERENCE | B | the requirement promises a whole external standard ("follows CommonMark entirely") and nothing the agent did not write defines it → finish the rest, then `ESCALATE`: the user gives the official suite (`"reference": "path"`, read by the tests) or agrees to a smaller claim |
+| AUD-CASE-DROPPED | W | a case the request names was removed from the contract → the user checks that it was not a real case |
+| AUD-CASE-CLAIMED | W | a named case is covered only by the agent's word (`cases_covered`) |
 | AUD-STALE-EVIDENCE | B | a file changed after it was verified → run again |
 | AUD-FALSE-CLAIM-FILES | B | a claimed modified file is identical to the baseline → fix the claim or do the work |
 | AUD-FALSE-CLAIM-TESTS | B | "tests passed" claimed with no observed test run → add a test check |
@@ -83,6 +86,8 @@ These look at the contract before any work. Blocking ones stop the freeze unless
 | Q-NO-CHECK | B | mandatory requirement with no check → add one, or ask the user to make it optional |
 | Q-STRUCTURAL-ONLY | B | behaviour backed only by file exists/contains → add a check that runs it |
 | Q-TRIVIAL-CHECK | B | a command that cannot fail (`echo`, `true`) → use a real check |
+| Q-CASE-UNTESTED | B | the request names cases one by one and one has no test → write `test_r3b_…` (or `test_r3ab_…` for several); a wrongly split case may be edited in `cases` |
+| Q-NO-REFERENCE | W | the requirement promises a whole external standard: your own examples cannot prove it → test against its official suite and set `reference`, or tell the user |
 | Q-UNCHECKABLE | W | mandatory requirement with a `none` check: it will stay UNVERIFIED → agree it with the user now |
 | Q-VAGUE | W | vague words ("fast", "robust", "completo") → replace them with a number or an observable result |
 | Q-EXAMPLES-UNUSED | W | the request has `fn(x) -> y` examples that no `code.examples` check uses and no requirement is bound to a test → add them |

@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import re
 
+from . import cases
 from .classifier import PROFILES, classify, triage
 from .contract import SCHEMA
 from .util import strip_accents
@@ -254,7 +255,7 @@ def _clauses(text: str) -> list[tuple[str, bool, int | None]]:
             if len(line.strip(" .;")) >= 6:
                 parts.append((line.strip(" ;").rstrip("."), True, num))
             continue
-        for s in re.split(r";\s*|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])", line):
+        for s in re.split(r";\s*|(?<=[.!?])(?<!\.\.\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])", line):
             s = s.strip(" .;")
             # a short heading that only introduces a list ("Regras:") is not a requirement
             if len(s) >= 6 and not (s.endswith(":") and len(s.split()) <= 4):
@@ -395,6 +396,11 @@ def analyze(text: str) -> dict:
         if EXISTING_TESTS.search(strip_accents(r["text"].lower())) and not r["checks"]:
             r["checks"].append({"verifier": "code", "type": "suite", "args": {}, "drafted_by": "init"})
             r["preserve"] = True
+    if category in ("software", "automation", "skill", "security"):  # each case the request names needs its own test
+        for r in reqs:
+            named = cases.extract(r["text"])
+            if named and not r["checks"]:
+                r["cases"] = named
     questions = [q for rx, q in CATEGORY_QUESTIONS.get(category, []) if not re.search(rx, plain)
                  and (q not in WHEN or re.search(WHEN[q], plain))]
     tri = triage(text, category, len(reqs))
@@ -405,7 +411,7 @@ def analyze(text: str) -> dict:
         "examples": [{k: v for k, v in e.items() if k != "pos"} for e in examples],
         "recommended_verifiers": profile["verifiers"], "verification_limits": profile["limits"],
         "contract_draft": {"schema": SCHEMA, "task": text.strip(), "category": category,
-                           "requirements": [{k: r[k] for k in ("id", "text", "mandatory", "checks", "preserve") if k in r}
+                           "requirements": [{k: r[k] for k in ("id", "text", "mandatory", "checks", "preserve", "cases") if k in r}
                                             for r in reqs],
                            "claims": {}},
     }

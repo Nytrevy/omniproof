@@ -6,6 +6,7 @@ of broken checks. The agent writes the tests it would write anyway, naming each 
     def test_r3_unknown_sku_goes_to_pending(): ...      -> requirement R3
     def test_r4_r5_partial_fill(): ...                  -> requirements R4 and R5
     class TestR7: def test_never_negative(self): ...    -> requirement R7
+    def test_r3b_unclosed_quotes(): ...                 -> requirement R3, its named case b (see cases.py)
 
 `bind()` adds one `code.pytest` check per requirement listing exactly those tests. It runs before the freeze (by
 `omniproof start`), only fills requirements that have no check yet, and never removes or changes a check. The tests
@@ -20,7 +21,7 @@ from pathlib import Path
 
 from .util import read_text
 
-TAG = re.compile(r"(?:^|_)r(\d{1,3})(?=_|$)", re.I)
+TAG = re.compile(r"(?:^|_)r(\d{1,3})([a-h]{0,8})(?=_|$)", re.I)
 MAX_TEST_BYTES = 1_000_000
 
 
@@ -31,7 +32,21 @@ def _is_py_test(rel: str) -> bool:
 
 def _tags(name: str) -> set[str]:
     base = name[4:] if name.lower().startswith("test") else name
-    return {f"R{int(n)}" for n in TAG.findall("_" + base.strip("_"))}
+    return {f"R{int(n)}" for n, _cases in TAG.findall("_" + base.strip("_"))}
+
+
+def letters(tagged: dict[str, list[str]]) -> dict[str, dict[str, set]]:
+    """{"R3": {"b": {"tests/test_x.py"}}}: the named cases (see cases.py) that tests like test_r3b_... say they cover."""
+    out: dict[str, dict[str, set]] = {}
+    for tests in tagged.values():
+        for t in tests:
+            rel, *names = t.split("::")
+            for n in names:
+                base = n[4:] if n.lower().startswith("test") else n
+                for num, found in TAG.findall("_" + base.strip("_")):
+                    for c in found.lower():
+                        out.setdefault(f"R{int(num)}", {}).setdefault(c, set()).add(rel)
+    return out
 
 
 def find(root: Path, files) -> dict[str, list[str]]:
@@ -66,13 +81,18 @@ def bind(contract: dict, tagged: dict[str, list[str]]) -> list[str]:
     for req in contract.get("requirements", []):
         if not isinstance(req, dict):
             continue
-        checks = req.get("checks") or []
+        # a check bound by an earlier, refused `start` is bound again: tests written since then must count
+        old = [c for c in req.get("checks") or [] if isinstance(c, dict) and c.get("bound_by")]
+        checks = [c for c in req.get("checks") or [] if c not in old]
         # only requirements without checks, or with nothing but checks `init` drafted, get the agent's tests
         if checks and not all(isinstance(c, dict) and c.get("drafted_by") == "init" for c in checks):
             continue
         tests = tagged.get(str(req.get("id", "")).upper())
         if tests:
             req["checks"] = checks + [{"verifier": "code", "type": "pytest", "args": {"args": tests}, "bound_by": "test name"}]
+            bound.append(req["id"])
+        elif old:  # its tests were renamed or deleted: better no check (blocked at `start`) than one that cannot run
+            req["checks"] = checks
             bound.append(req["id"])
     return bound
 

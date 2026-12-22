@@ -10,7 +10,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from . import __version__
-from . import auditor, binding, contract as C, quality, regression, report
+from . import auditor, binding, contract as C, quality, regression, report, standards
 from .config import load_config
 from .evidence import INFERRED, OBSERVED, Ledger
 from .requirements import analyze
@@ -59,6 +59,14 @@ PRESERVE_RX = re.compile(
     r"(?i)\b(continua\w*|mant[eé]m|manter|mantenha|preserv\w*|still|keeps?|kept|unchanged|existing|existentes?|"
     r"como hoje|as before|n[aã]o (deve |pode |vai )?(muda|quebr|alter)\w*|continue\w*|"
     r"(must|should) not (change|break)|do(es)? not change|without changing|sem (mudar|alterar|quebrar))\b")
+
+
+def _case_status(cases: dict, node: str) -> str | None:
+    """Status in a baseline ("tests.test_x.TestA::test_b": "passed") of a pytest node id; parametrised: "passed" if all did."""
+    rel, *names = node.replace("\\", "/").split("::")
+    key = ".".join([re.sub(r"\.py$", "", rel).replace("/", "."), *names[:-1]]) + "::" + (names[-1] if names else "")
+    got = [v for k, v in cases.items() if k == key or k.startswith(key + "[")]
+    return None if not got else "passed" if all(v == "passed" for v in got) else "failed"
 
 
 def _is_test_file(rel: str) -> bool:
@@ -125,10 +133,17 @@ class Workspace:
             analysis = read_json(self.dir / "analysis.json")
         except ValueError:
             analysis = None
-        res = quality.summary(quality.review(contract, analysis))
+        res = quality.summary(quality.review(contract, analysis, self._case_letters()))
         res["errors"] = v["errors"]
         res["ok"] = res["ok"] and not v["errors"]
         return res
+
+    @staticmethod
+    def _pytest_targets(req: dict) -> list[str]:
+        return [str(a) for c in req.get("checks") or [] if c.get("bound_by") for a in (c.get("args") or {}).get("args") or []]
+
+    def _case_letters(self) -> dict:
+        return binding.letters(binding.find(self.root, regression.file_hashes(self.root, self.config)))
 
     def freeze(self, reason: str = "", accept_weak: str = "") -> dict:
         v = self.validate()
@@ -259,6 +274,20 @@ class Workspace:
                 F.append({"severity": "warning", "rule": "AUD-OUT-OF-SCOPE",
                           "message": f"files changed outside the agreed scope {paths}: {out[:10]}. Undo them or ask the "
                                      "user; new ideas are follow-ups, not part of this task"})
+        F += self._reference_findings(contract, cmp)
+        # a named case (cases.py) that disappeared from the contract, or that only the agent's word covers
+        try:
+            drafted = [c for r in (read_json(self.dir / "analysis.json") or {}).get("requirements", []) for c in r.get("cases") or []]
+        except (ValueError, AttributeError, TypeError):
+            drafted = []
+        kept = {c for r in contract["requirements"] for c in r.get("cases") or []}
+        gone = [c for c in drafted if c not in kept]
+        said = [f"{r['id']}{k}: {v}" for r in contract["requirements"] for k, v in (r.get("cases_covered") or {}).items()]
+        if gone:
+            F.append({"severity": "warning", "rule": "AUD-CASE-DROPPED",
+                      "message": f"named in the request, removed from the contract by the agent: {gone[:8]}"})
+        if said:
+            F.append({"severity": "warning", "rule": "AUD-CASE-CLAIMED", "message": "covered only by the agent's word: " + "; ".join(said)[:400]})
         key = lambda fs: sorted({(f["rule"], f.get("requirement") or "") for f in fs if f.get("severity") == "blocking"})
         now = key(current)
         if runs and now:
@@ -343,6 +372,25 @@ class Workspace:
             res.append((req, cid, rec))
         return res
 
+    def _reference_findings(self, contract: dict, cmp: dict | None) -> list[dict]:
+        """A requirement that promises a whole external standard needs a reference the agent did not write."""
+        known = list(((read_json(self.baseline_path) or {}).get("files") or {})) if self.baseline_path.exists() else []
+        touched = [f for k in ("changed", "deleted") for f in (cmp or {}).get(k, [])]
+        out = []
+        for req in contract["requirements"]:
+            if not req.get("mandatory", True):
+                continue
+            src = []
+            for c in req.get("checks") or []:
+                for a in (c.get("args") or {}).get("args") or []:
+                    p = self.root / str(a).split("::")[0]
+                    for f in ([p] if p.is_file() else sorted(p.rglob("*.py"))[:50] if p.is_dir() else []):
+                        src.append(f.read_text(encoding="utf-8", errors="replace"))
+            why = standards.problem(req, str(contract.get("task", "")), known, touched, "\n".join(src))
+            if why:
+                out.append({"severity": "blocking", "rule": "AUD-NO-REFERENCE", "requirement": req["id"], "message": why})
+        return out
+
     def _bind_tests(self):
         """Tests named test_r<N>_* become the checks of requirement R<N> (only where it has none yet)."""
         if self.lock_path.exists():
@@ -395,6 +443,11 @@ class Workspace:
             pending = [(next(r for r in contract["requirements"] if r["id"] == req["id"]), cid, rec)
                        for req, cid, rec in pending]
         rv["auto_preserve"] = auto
+        # a new test that passes before the work while its siblings fail: that case is not broken, or the test is too
+        # weak to see it (an input too small to be slow, a value the old code already gives)
+        before = ((read_json(self.baseline_path) or {}).get("tests") or {}).get("cases") or {}
+        rv["green_before"] = sorted({t for r in contract["requirements"] if not r.get("preserve")
+                                     for t in self._pytest_targets(r) if _case_status(before, t) == "passed"})[:12]
         fr = self.freeze("initial freeze", accept_weak)
         return {"started": True, "review": rv, "baseline": b, "freeze": fr, "red": self.red(_pending=pending)}
 

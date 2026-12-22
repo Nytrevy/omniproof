@@ -73,6 +73,8 @@ def classify(text: str) -> dict:
     scores = {c: _count(t, kws) for c, kws in CATEGORIES.items()}
     if re.search(r"\b\w+\.(py|js|ts|go|rs|java|rb|cs|cpp|c|php)\b", t):
         scores["software"] += 2
+    if re.search(r"\b(crie|criar|create|write|escreva|implement\w*|build)\b.{0,60}\b\w+\.(py|js|ts|go|rs|java|rb|cs|cpp|c|php)\b", t):
+        scores["software"] += 4
     if re.search(r"skill\.md|\.claude/skills", t):
         scores["skill"] += 3
     best = max(scores, key=scores.get)
