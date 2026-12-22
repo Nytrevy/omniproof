@@ -49,11 +49,32 @@ def letters(tagged: dict[str, list[str]]) -> dict[str, dict[str, set]]:
     return out
 
 
+def copies(root: Path, files) -> list[str]:
+    """Test files inside a hidden folder or a copy of the project (backup/tests/test_x.py next to tests/test_x.py).
+
+    An agent kept the original code in `.orig_check/`: its tests failed there, which passed for "red before the work"
+    although the work was already done, and could not run any more once the copy was deleted."""
+    known, out = set(files), []
+    for rel in sorted(known):
+        if not _is_py_test(rel):
+            continue
+        parts = rel.split("/")
+        twin = next((t for t in ("/".join(parts[i:]) for i in range(1, len(parts))) if t in known), None)
+        try:
+            if any(d.startswith(".") for d in parts[:-1]) or (
+                    twin and (Path(root) / rel).read_bytes() == (Path(root) / twin).read_bytes()):
+                out.append(rel)
+        except OSError:
+            continue
+    return out
+
+
 def find(root: Path, files) -> dict[str, list[str]]:
     """{"R3": ["tests/test_x.py::test_r3_a", ...]} for every test function or class tagged with a requirement."""
     out: dict[str, list[str]] = {}
+    skip = set(copies(root, files))
     for rel in sorted(files):
-        if not _is_py_test(rel):
+        if not _is_py_test(rel) or rel in skip:
             continue
         p = Path(root) / rel
         try:

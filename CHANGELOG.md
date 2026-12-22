@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.9.0
+Seventh live round: tasks on which agents **do** go wrong, judged by other people's tests and registered in git before the
+runs. All results, including the ones against the skill, are in [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md).
+
+### Existing tests are the user's
+- When the request and an existing test contradict each other, the report no longer just says FIX. It tells the agent to name
+  the sentence of the request that each failing old test contradicts, leave the test as it was, and ask the user.
+- **`start` refuses when an existing test lost or changed an assertion since `init`.** Before, a test weakened before `start`
+  went unnoticed.
+
+### Fewer false VERIFIED
+- **Named cases** ("for example with links, images and footnotes") become `case r2a…` and each needs its own test
+  (`Q-CASE-UNTESTED`). A run had tested two of three named cases, and the third was still broken.
+- **"Implements the whole standard" needs a reference** that the agent did not write (`AUD-NO-REFERENCE`). Two runs were
+  VERIFIED on examples written from memory.
+- "Go ahead" or "I authorize everything" is not an approval of changed criteria.
+- New tests that already pass before the work are pointed out.
+
+### `start` after the work
+- **`init` saves the original project** (`.omniproof/original.zip`, never leaves the machine; no `.env` or key files). A late
+  `start` takes the baseline and the red run from it, and the report says so (`AUD-FROZEN-AFTER-WORK`, warning). All three
+  long runs of the round had started late and ended without a useful verdict.
+- Tests inside hidden folders or copies of the project are never bound to requirements.
+
+### Less time
+- `start` no longer runs the new tests twice, and tests bound by name run in one pytest process instead of one per
+  requirement. On six real tasks `start` takes 27-45% less time and `run` 11-21% less, with the same verdicts.
+
+### Other
+- `init` keeps the way the news arrived ("we got a security alert…") as context, not as a requirement.
+- The output says that `.omniproof/` is the proof: agents asked to clean up were deleting it.
+- Go and Rust support was run against the real toolchains (go, cargo) on Windows.
+
 ## 0.8.0
 First live test on bugs from **other people's projects** (humanize, inflect, more-itertools, mistune, boltons), judged
 by the maintainers' own tests. Numbers in [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md). It produced one wrong

@@ -62,6 +62,9 @@ about keeping existing behaviour ("existing exports still work") pass before the
 `"preserve": true`.
 
 ## Freeze rules
+- `init` saves the project as it is (`.omniproof/original.zip`, up to 100 MB, no `.env`/key files). If the code has already changed at
+  `start`, the baseline and the red run use that copy plus your new tests. An existing test that lost an assertion since `init`
+  stops `start`. Tests in hidden folders or in a copy of the project are never bound.
 - `omniproof start` = `review` + `baseline` + `freeze` + `red` in one call. `omniproof review` (also run by `freeze`) checks the criteria themselves. A blocking finding (`Q-NO-CHECK`,
   `Q-STRUCTURAL-ONLY`, `Q-TRIVIAL-CHECK`) stops the freeze; `--accept-weak "<reason>"` overrides it only when the user
   agreed, and the reason appears in the report's limitations.

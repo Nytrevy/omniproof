@@ -189,11 +189,12 @@ def audit(root: Path, contract: dict, lock: dict | None, run_recs: list[dict], l
         first = freezes[0] if freezes else {}
         late = first.get("after_work") or []
         if late:
-            ok = approved(first.get("reason"))
-            F.append(_f("warning" if ok else "blocking", "AUD-FROZEN-AFTER-WORK",
+            ok, red = approved(first.get("reason")), first.get("red_on_original")
+            F.append(_f("warning" if ok or red else "blocking", "AUD-FROZEN-AFTER-WORK",
                         f"the criteria were first frozen after the work had started ({', '.join(late[:5])} changed since "
                         "the baseline): they could have been fitted to the result"
-                        + ("; the user approved them" if ok else "")))
+                        + ("; the user approved them" if ok else "; the new tests do fail on the original project, which "
+                           "`init` had saved" if red else "")))
         history = freezes or [{"hash": h.get("hash"), "reason": h.get("reason", ""), "contract": h.get("contract")}
                               for h in (lock or {}).get("history", [])]
         current = history[-1].get("hash")

@@ -154,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: Nytrevy/omniproof@v0.8.0
+      - uses: Nytrevy/omniproof@v0.9.0
         with:
           install: pip install -e .      # your project's test dependencies
           fail-on: PARTIALLY_VERIFIED    # or UNVERIFIED, or never

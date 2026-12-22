@@ -309,12 +309,19 @@ def _dispatch(args) -> int:
                 return 0 if res["started"] and not res["red"]["already_passing"] else (1 if res["started"] else 2)
             rv = res["review"]
             if not res["started"]:
-                if res.get("already_passing"):
+                if res.get("weakened"):
+                    _out("not started: these existing tests lost or changed an assertion since `init`: "
+                         + ", ".join(res["weakened"][:8]) + ". Restore them and put new cases in new tests. If the request "
+                         "contradicts one, leave it as it was and tell the user", False)
+                elif res.get("already_passing"):
                     _out("not started: these requirements already pass before the work, so their checks prove nothing: "
                          + ", ".join(res["already_passing"]) + ". Make the tests check the NEW behaviour, or mark "
                          "\"preserve\": true if the requirement is about keeping existing behaviour; then `start` again. "
                          "If you already changed the code, set the change aside (git stash or a copy), `start` on the original, "
-                         "then put it back", False)
+                         "then put it back" if not res["review"].get("late") else "not started: these requirements already pass on "
+                         "the ORIGINAL project (saved by `init`), so their checks prove nothing: " + ", ".join(res["already_passing"])
+                         + ". Make the tests check the NEW behaviour, or mark \"preserve\": true if the requirement is about "
+                         "keeping existing behaviour; then `start` again", False)
                 elif res["broken"]:
                     _out("\n".join(["not started: these checks cannot run, fix them in contract.json (nothing is frozen yet):"]
                                     + [f"  {x['requirement']} {x['check_id']}: {x['summary']}" for x in res["broken"]]), False)
@@ -326,6 +333,8 @@ def _dispatch(args) -> int:
                     + (f"preserve (existing behaviour, already passing): {', '.join(rv['auto_preserve'])}\n"
                        if rv.get("auto_preserve") else "")
                     + (f"  warn test tag(s) {', '.join(rv['stray_tags'])} match no requirement\n" if rv.get("stray_tags") else "")
+                    + ("the code had already changed: baseline and red run used the original project saved by `init`\n"
+                       if rv.get("late") else "")
                     + f"started: review {'ok' if rv['ok'] else 'weak, accepted'}"
                     + (f" ({rv['warnings']} warning(s))" if rv["warnings"] else "")
                     + f" · baseline {b['files']} file(s), tests {b['tests'] or b.get('tests_note') or 'not configured'}"

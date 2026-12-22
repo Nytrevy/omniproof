@@ -114,6 +114,11 @@ def test_bodies(root: Path, hashes: dict) -> dict:
     return out
 
 
+def test_like(rel: str) -> bool:
+    name = rel.rsplit("/", 1)[-1]
+    return rel.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
+
+
 def _is_assertion(node) -> bool:
     """An expectation the test enforces: assert, pytest.raises/warns/approx, self.assert*, assert_* helpers."""
     if isinstance(node, ast.Assert):

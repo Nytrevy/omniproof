@@ -230,6 +230,7 @@ class SafeRunner:
         self.cfg = config
         self.extra_roots: list[Path] = []
         self.invocations = 0
+        self.stands_for: Path | None = None  # this root is a rebuilt copy of that project: paths in the environment follow
         r = config.get("runner", {})
         self.allowed = {a.lower() for a in r.get("allowed_executables", [])}
         self.git_ok = set(r.get("git_readonly_subcommands", []))
@@ -237,6 +238,14 @@ class SafeRunner:
 
     def allow_root(self, path: Path) -> None:
         self.extra_roots.append(Path(path).resolve())
+
+    def _env(self, extra: dict | None) -> dict:
+        env = scrub_env(extra)
+        if self.stands_for:
+            old = re.compile(re.escape(str(self.stands_for)).replace(re.escape(os.sep), r"[\\/]"), re.I if os.name == "nt" else 0)
+            env = {k: old.sub(lambda _m: str(self.root), v) if k.upper() in ("PYTHONPATH", "NODE_PATH") else v
+                   for k, v in env.items()}
+        return env
 
     def normalize(self, cmd) -> list[str]:
         if isinstance(cmd, str):
@@ -307,7 +316,7 @@ class SafeRunner:
             job = winjob.Job(int(mb * 1024 * 1024) if mb else winjob.default_cap())
         with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
             try:
-                proc = subprocess.Popen(real, cwd=str(cwd), env=scrub_env(env_extra), stdin=subprocess.DEVNULL,
+                proc = subprocess.Popen(real, cwd=str(cwd), env=self._env(env_extra), stdin=subprocess.DEVNULL,
                                         stdout=fo, stderr=fe, shell=False,
                                         creationflags=winjob.CREATE_SUSPENDED if job else 0)
                 if job:

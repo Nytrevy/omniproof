@@ -64,7 +64,7 @@ behaviour; `passed` means the checks could not tell whether the work was done.
 | REG-SUITE-SKIPPED | I | a mandatory check already failed, so `run` left the project's suite for the next run (`regression.fail_fast`) |
 | REG-AFFECTED-ONLY | W | `regression.select: affected`: tests that do not import the changed code kept their result from before the work |
 | AUD-LOST-BEHAVIOUR-SKIPPED | W | the old and new code could not be compared (an error while preparing the copies) |
-| AUD-FROZEN-AFTER-WORK | B | the first freeze happened after non-test files changed since the baseline → the user confirms the criteria (`user-approved:` reason makes it a warning) |
+| AUD-FROZEN-AFTER-WORK | B | the first freeze happened after non-test files changed since the baseline → the user confirms the criteria (`user-approved:` reason makes it a warning). Also a warning when `start` showed the new tests failing on the original project saved by `init` |
 | AUD-NOT-RED-FIRST | W | the requirement's checks already passed in the red-first run, before the work → make them stricter, or mark it `"preserve": true` if it is about keeping existing behaviour |
 | AUD-OUT-OF-SCOPE | W | files changed outside `scope.paths` → undo them or ask the user; new ideas are follow-ups |
 | AUD-NO-PROGRESS | W | the same blocking findings as the previous run → stop and report to the user (`next_action: ESCALATE`) |

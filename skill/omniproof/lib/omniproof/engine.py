@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import re
+import shutil
+import tempfile
 
 import platform
 import sys
@@ -10,7 +12,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from . import __version__
-from . import auditor, binding, contract as C, quality, regression, report, standards
+from . import auditor, binding, contract as C, original, quality, regression, report, standards
 from .config import load_config
 from .evidence import INFERRED, OBSERVED, Ledger
 from .requirements import analyze
@@ -61,11 +63,19 @@ PRESERVE_RX = re.compile(
     r"(must|should) not (change|break)|do(es)? not change|without changing|sem (mudar|alterar|quebrar))\b")
 
 
-def _case_status(cases: dict, node: str) -> str | None:
-    """Status in a baseline ("tests.test_x.TestA::test_b": "passed") of a pytest node id; parametrised: "passed" if all did."""
+CODE_RX = re.compile(r"(?i)\.(py|pyx|js|mjs|cjs|jsx|ts|tsx|go|rs|java|kt|c|h|cc|cpp|hpp|cs|rb|php|swift|scala|sql|sh|ps1)$")
+
+
+def _cases_of(cases: dict, node: str) -> dict:
+    """The JUnit cases ("tests.test_x.TestA::test_b[1]": "passed") of one pytest node id."""
     rel, *names = node.replace("\\", "/").split("::")
     key = ".".join([re.sub(r"\.py$", "", rel).replace("/", "."), *names[:-1]]) + "::" + (names[-1] if names else "")
-    got = [v for k, v in cases.items() if k == key or k.startswith(key + "[")]
+    return {k: v for k, v in cases.items() if k == key or k.startswith(key + "[")}
+
+
+def _case_status(cases: dict, node: str) -> str | None:
+    """"passed" if every case of the node id passed, "failed" if one did not, None if there is none."""
+    got = list(_cases_of(cases, node).values())
     return None if not got else "passed" if all(v == "passed" for v in got) else "failed"
 
 
@@ -100,10 +110,48 @@ class Workspace:
             raise ContractError(f"{self.contract_path} already exists (use --force to overwrite the draft)")
         write_json(self.contract_path, a["contract_draft"])
         write_json(self.dir / "analysis.json", a)
+        # keep the project as it is now; `init` again for the same request must not replace it with the changed code
+        tid = original.task_id(task)
+        if self._original().ok and self._original_record().get("task") == tid:
+            return a
+        saved = original.save(self.root, self.config, self.dir)
+        if saved:
+            self.ledger.append({"type": "original", "kind": OBSERVED, "source": "engine", "run": None,
+                                "data": {**saved, "task": tid}})
         gi = self.dir / ".gitignore"
         if not gi.exists():
             _wt(gi, "# OMNIPROOF working files; commit report.md if you want to keep the proof\n*\n!report.md\n")
         return a
+
+    def _original_record(self) -> dict:
+        recs = [r for r in self.ledger.records() if r.get("type") == "original"]
+        return (recs[-1].get("data") or {}) if recs and not self.ledger.verify_chain() else {}
+
+    def _original(self) -> original.Original:
+        return original.Original(self.dir / original.NAME, self._original_record().get("sha256"))
+
+    def _weakened_before_start(self, orig) -> list[str]:
+        if not orig.ok:
+            return []
+        return orig.weakened_tests(self.root, (read_json(self.contract_path) or {}).get("allowed_test_edits") or [])
+
+    def _before_the_work(self, orig):
+        """Baseline and red run on the project saved by `init`, with today's tests: `start` came after the work."""
+        tmp = Path(tempfile.mkdtemp(prefix="omniproof-orig-"))
+        try:
+            left = orig.rebuild(self.root, self.config, tmp, _is_test_file)
+            (tmp / ".omniproof").mkdir(exist_ok=True)
+            shutil.copy2(self.contract_path, tmp / ".omniproof" / "contract.json")
+            w = Workspace(tmp)
+            w.config, w.registry = self.config, self.registry
+            w.runner = SafeRunner(tmp, self.config)
+            w.runner.stands_for = self.root
+            b = w.baseline()
+            pending = w._red_results(C.load(self.contract_path), just_ran=True)
+            shutil.copy2(w.baseline_path, self.baseline_path)
+            return b, pending, sorted(set(orig.changed(self.root)) | set(left))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def validate(self) -> dict:
         contract = C.load(self.contract_path)
@@ -145,7 +193,7 @@ class Workspace:
     def _case_letters(self) -> dict:
         return binding.letters(binding.find(self.root, regression.file_hashes(self.root, self.config)))
 
-    def freeze(self, reason: str = "", accept_weak: str = "") -> dict:
+    def freeze(self, reason: str = "", accept_weak: str = "", _red_on_original: bool = False) -> dict:
         v = self.validate()
         if v["errors"]:
             raise ContractError("contract invalid: " + "; ".join(v["errors"]))
@@ -167,7 +215,7 @@ class Workspace:
         # can no longer erase the original criteria
         self.ledger.append({"type": "freeze", "kind": OBSERVED, "source": "engine", "run": None,
                             "data": {"hash": e["hash"], "reason": e["reason"], "contract": e["contract"],
-                                     "after_work": after_work[:20],
+                                     "after_work": after_work[:20], "red_on_original": _red_on_original,
                                      "review": rv["findings"], "accepted_weak": accept_weak.strip() if blocking else ""}})
         return {"hash": e["hash"], "reason": e["reason"], "warnings": v["warnings"], "review": rv["findings"]}
 
@@ -205,7 +253,8 @@ class Workspace:
                             baseline_tests=bt or None, regression={"findings": []})
         todo = list(self._checks(contract))
         is_suite = lambda chk: (chk.get("verifier"), chk.get("type")) == ("code", "suite")
-        done = {cid: self._execute(chk, ctx) for _, cid, chk in todo if not is_suite(chk)}
+        shared = self._one_pytest_run(todo, ctx)
+        done = {cid: shared.get(cid) or self._execute(chk, ctx) for _, cid, chk in todo if not is_suite(chk)}
         failed = [cid for req, cid, chk in todo if req.get("mandatory", True) and cid in done
                   and done[cid]["status"] != "pass"]
         cmp, changed = None, []
@@ -323,6 +372,42 @@ class Workspace:
                 "check_hash": sha256_text(canonical(spec)), "status": status, "summary": redact(summary),
                 "data": _redact_data(data), "files": files}
 
+    def _from_cases(self, chk: dict, cases: dict, data: dict) -> dict | None:
+        """The result of a test check whose tests have just run together with others, or None: then it runs on its own."""
+        nodes = [str(a) for a in chk["args"]["args"]]
+        per = [_cases_of(cases, n) for n in nodes]
+        if not all(per) or any(v not in ("passed", "failed", "error") for p in per for v in p.values()):
+            return None
+        mine = {k: v for p in per for k, v in p.items()}
+        bad = [k for k, v in mine.items() if v != "passed"]
+        n = {v: list(mine.values()).count(v) for v in ("passed", "failed", "error")}
+        spec = _redact_data({"verifier": "code", "type": "pytest", "args": chk["args"]})
+        return {"verifier_name": "code", "evidence_kind": OBSERVED, "verifier": "code", "check_type": "pytest", "check": spec,
+                "check_hash": sha256_text(canonical(spec)), "status": "fail" if bad else "pass", "files": {},
+                "summary": redact(f"{n['failed']} failed, {n['error']} errors: {bad[:10]}" if bad
+                                  else f"{len(mine)} tests executed, all passed"),
+                "data": _redact_data({"argv": ["python", "-m", "pytest", *nodes, "-q"], "test_runner": "pytest", "timed_out": False,
+                                      "counts": {"tests": len(mine), "skipped": 0, **n}, "cases": mine, **data})}
+
+    @staticmethod
+    def _bound(chk: dict) -> bool:
+        return bool(chk.get("bound_by")) and (chk.get("verifier"), chk.get("type")) == ("code", "pytest") \
+            and set(chk.get("args") or {}) == {"args"}
+
+    def _one_pytest_run(self, todo: list, ctx) -> dict:
+        """Tests bound by name run in ONE pytest process instead of one per requirement: starting pytest and importing the
+        project is most of the time. Anything but a clean, complete result and each check runs alone, as before."""
+        mine = [(cid, chk) for _req, cid, chk in todo if self._bound(chk)]
+        if len(mine) < 2:
+            return {}
+        nodes = list(dict.fromkeys(str(a) for _cid, chk in mine for a in chk["args"]["args"]))
+        d = self._execute({"verifier": "code", "type": "pytest", "args": {"args": nodes}}, ctx)["data"]
+        if not d.get("cases") or d.get("timed_out"):
+            return {}
+        got = {cid: self._from_cases(chk, d["cases"], {"exit_code": d.get("exit_code"), "ran_with": len(nodes),
+                                                       "stdout_tail": d.get("stdout_tail", "")}) for cid, chk in mine}
+        return {cid: r for cid, r in got.items() if r}
+
     # ------------------------------------------------------------------ red first (TDD)
     def red(self, _pending: list | None = None) -> dict:
         """Run the frozen checks BEFORE the work. A check that already passes cannot show the work was done."""
@@ -359,13 +444,19 @@ class Workspace:
                                     f"nothing ({', '.join(work[:5])}). Run it after `freeze` and before changing any "
                                     "file except tests")
 
-    def _red_results(self, contract) -> list:
+    def _red_results(self, contract, just_ran: bool = False) -> list:
+        """`just_ran`: the baseline was taken a moment ago with these same tests in place, so their results are known."""
         bt = (read_json(self.baseline_path) or {}).get("tests") or None
         ctx = VerifyContext(self.root, self.runner, self.config, baseline_cases=(bt or {}).get("cases"),
                             baseline_tests=bt)
         res = []
-        for req, cid, chk in self._checks(contract):
-            rec = self._execute(chk, ctx)
+        todo = list(self._checks(contract))
+        known = {cid: self._from_cases(chk, ctx.baseline_cases, {"exit_code": None, "seen_in": "baseline run"})
+                 for _req, cid, chk in todo if self._bound(chk)} if just_ran and ctx.baseline_cases else {}
+        if not all(known.values()) or not known:
+            known = {**self._one_pytest_run([t for t in todo if not known.get(t[1])], ctx), **{k: v for k, v in known.items() if v}}
+        for req, cid, chk in todo:
+            rec = known.get(cid) or self._execute(chk, ctx)
             rec.pop("verifier_name")
             rec.pop("files")
             rec.pop("evidence_kind", None)
@@ -412,29 +503,36 @@ class Workspace:
         rv["bound"], rv["stray_tags"] = bound, stray
         if not rv["ok"] and not accept_weak:
             return {"started": False, "review": rv, "broken": []}
-        b = self.baseline()
+        orig = self._original()
+        weakened = self._weakened_before_start(orig)
+        if weakened:
+            return {"started": False, "review": rv, "broken": [], "weakened": weakened}
         contract = C.load(self.contract_path)
-        pending = self._red_results(contract)
+        late = orig.ok and any(CODE_RX.search(f) and not _is_test_file(f) for f in orig.changed(self.root))
+        if late:
+            b, pending, _ = self._before_the_work(orig)
+        else:
+            b = self.baseline()
+            pending = self._red_results(contract, just_ran=True)
+            if orig.ok and self._proves_nothing(contract, pending) and any(
+                    f not in orig.names and CODE_RX.search(f) and not _is_test_file(f)
+                    for f in regression.file_hashes(self.root, self.config)):
+                late = True  # the work was a new file
+                b, pending, _ = self._before_the_work(orig)
+        rv["late"] = late
         broken = [{"requirement": req["id"], "check_id": cid, "summary": rec["summary"][:200]} for req, cid, rec in pending
                   if rec["status"] == ERROR and (rec["summary"].startswith(("bad arguments", "refused by security policy")))]
         if broken:
             return {"started": False, "review": rv, "baseline": b, "broken": broken}
         # requirements whose checks already pass: "keeps working" ones are preserve by nature; any other one would
         # prove nothing, and is reported BEFORE the freeze, when fixing it costs nothing
-        passing = {}
-        for req, _cid, rec in pending:
-            passing.setdefault(req["id"], True)
-            passing[req["id"]] = passing[req["id"]] and rec["status"] == "pass"
         raw = read_json(self.contract_path)
-        auto, early = [], []
+        green = self._proves_nothing(raw, pending, preserve_words=False)
+        early = self._proves_nothing(raw, pending)
+        auto = [rid for rid in green if rid not in early]
         for r in raw.get("requirements", []):
-            if not passing.get(r.get("id")) or r.get("preserve"):
-                continue
-            if PRESERVE_RX.search(str(r.get("text", ""))):
+            if r.get("id") in auto:
                 r["preserve"] = True
-                auto.append(r["id"])
-            else:
-                early.append(r["id"])
         if early and not accept_weak:
             return {"started": False, "review": rv, "baseline": b, "broken": [], "already_passing": early}
         if auto:
@@ -448,8 +546,17 @@ class Workspace:
         before = ((read_json(self.baseline_path) or {}).get("tests") or {}).get("cases") or {}
         rv["green_before"] = sorted({t for r in contract["requirements"] if not r.get("preserve")
                                      for t in self._pytest_targets(r) if _case_status(before, t) == "passed"})[:12]
-        fr = self.freeze("initial freeze", accept_weak)
+        fr = self.freeze("initial freeze", accept_weak, _red_on_original=late)
         return {"started": True, "review": rv, "baseline": b, "freeze": fr, "red": self.red(_pending=pending)}
+
+    @staticmethod
+    def _proves_nothing(contract: dict, pending: list, preserve_words: bool = True) -> list[str]:
+        """Requirements whose checks all pass before the work, without being about keeping what exists."""
+        passing: dict = {}
+        for req, _cid, rec in pending:
+            passing[req["id"]] = passing.get(req["id"], True) and rec["status"] == "pass"
+        return [r["id"] for r in contract.get("requirements", []) if passing.get(r.get("id")) and not r.get("preserve")
+                and not (preserve_words and PRESERVE_RX.search(str(r.get("text", ""))))]
 
     def _read_lock(self):
         """The lock file, or None. A corrupt lock is reported by the auditor, never a crash."""

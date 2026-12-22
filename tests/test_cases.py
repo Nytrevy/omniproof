@@ -159,3 +159,28 @@ def test_a_request_that_contradicts_an_old_test_goes_to_the_user(tmp_path, capsy
     out = capsys.readouterr().out
     assert "REG-REWRITTEN-ASSERTIONS" in out and "tests/test_size.py" in out.replace("tests.test_size", "tests/test_size.py") \
         and "OMNIPROOF VERIFIED" not in out
+
+
+def test_a_copy_of_the_original_code_does_not_count_as_red_before_the_work(tmp_path):
+    """Live round 7 (m1): `start` ran after the work, with the old code kept in .orig_check/, and bound the copy's tests."""
+    test = ("import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).parents[1]))\nfrom clean import clean\n"
+            "def test_r1_tabs():\n    assert clean('a\\tb') == 'a b'\n    assert clean('\\t') == ' '\n")
+    old, new = "def clean(s):\n    return s\n", "def clean(s):\n    return s.replace('\\t', ' ')\n"
+    for copy in (".orig_check", "backup"):
+        root = tmp_path / copy.strip(".")
+        write_files(root, {"clean.py": new, "tests/test_clean.py": test,
+                           f"{copy}/clean.py": old, f"{copy}/tests/test_clean.py": test})
+        ws = Workspace(root)
+        ws.init("clean(s) em clean.py deve trocar tabs por um espaço.")
+        res = ws.start()
+        assert res["started"] is False and res["already_passing"] == ["R1"]
+        assert copy not in ws.contract_path.read_text(encoding="utf-8")
+
+
+def test_same_named_tests_of_two_packages_are_not_copies(tmp_path):
+    write_files(tmp_path, {"a/tests/test_x.py": "def test_r1_a():\n    assert 1\n",
+                           "b/tests/test_x.py": "def test_r1_a():\n    assert 1\n",
+                           "tests/test_y.py": "def test_r1_y():\n    assert 1\n",
+                           "b/tests/test_y.py": "def test_r1_y():\n    assert 2\n"})
+    files = ["a/tests/test_x.py", "b/tests/test_x.py", "tests/test_y.py", "b/tests/test_y.py"]
+    assert binding.copies(tmp_path, files) == []
