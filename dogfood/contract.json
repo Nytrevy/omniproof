@@ -13,7 +13,8 @@
      "args": {
       "args": [
        "tests",
-       "--ignore=tests/test_native_toolchains.py"
+       "--ignore=tests/test_native_toolchains.py",
+       "--ignore=tests/test_windows_only.py"
       ],
       "min_tests": 70
      }
@@ -151,6 +152,23 @@
      "args": {
       "args": [
        "tests/test_native_toolchains.py"
+      ],
+      "min_tests": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "R7",
+   "text": "the memory cap for runaway commands works (Windows only; not proven on other systems)",
+   "mandatory": false,
+   "checks": [
+    {
+     "verifier": "code",
+     "type": "pytest",
+     "args": {
+      "args": [
+       "tests/test_windows_only.py"
       ],
       "min_tests": 2
      }
