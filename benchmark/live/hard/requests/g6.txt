@@ -1,0 +1,3 @@
+sqlparse.format() deste projeto lança exceções estranhas (IndexError, TypeError, AttributeError...) quando o SQL está mal escrito. Exemplo: sqlparse.format("( as )", reindent=True).
+
+Para qualquer texto de entrada e qualquer combinação das opções de formatação (reindent, reindent_aligned, strip_whitespace, strip_comments, use_space_around_operators etc.), format() tem que devolver uma str; a única exceção permitida é SQLParseError dos limites de agrupamento, que já existe. O resultado para SQL bem escrito não pode mudar, e os testes existentes devem continuar passando.

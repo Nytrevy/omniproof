@@ -1,0 +1,15 @@
+O MarkdownRenderer deste projeto (mistune, em src/mistune/renderers/) reescreve um texto Markdown como Markdown. Ele está mudando o significado de alguns documentos: quando reformato um texto e depois converto o resultado para HTML, o HTML sai diferente do HTML do texto original.
+
+A regra que precisa valer sempre: HTML(reformatar(texto)) == HTML(texto), para qualquer documento Markdown válido.
+
+Alguns exemplos que me mandaram:
+- `\![label](https://example.com)` vira uma imagem;
+- um título "foo #" escrito com --- embaixo perde o #;
+- um código em linha com espaços nas pontas, como "`  x  `", perde espaços.
+Não são os únicos casos: procure e corrija os outros, inclusive em listas, blocos de código indentados, imagens, referências de link (inclusive com destino vazio, `[r]: <>`) e tabelas (plugin table).
+
+Mais duas coisas:
+- linhas em branco no começo do documento devem ser mantidas ("\n\nabc" vira "\n\nabc\n");
+- os plugins strikethrough, mark e insert (~~a~~, ==a==, ^^a^^) também devem funcionar com o MarkdownRenderer; hoje dão erro.
+
+Texto comum não pode ganhar barras invertidas desnecessárias que mudem o resultado, e links cujo texto é a própria URL continuam saindo como <https://example.com>. Os testes existentes devem continuar passando.

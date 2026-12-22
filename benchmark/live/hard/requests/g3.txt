@@ -1,0 +1,7 @@
+Recebemos um alerta de segurança: o sqlparse deste projeto gasta CPU demais com SQL malicioso. O tempo de parse() e format() cresce com o quadrado do tamanho da entrada, e um texto de poucos KB trava o servidor.
+
+O exemplo que recebemos é um texto só com comentários: sqlparse.parse("-- c\n" * 4000) leva segundos.
+
+Quem avisou disse que não é o único caminho: há outros com o mesmo problema no lexer, no agrupamento e nos filtros do format(), por exemplo com delimitadores e aspas que abrem e nunca fecham, e com listas longas de tuplas usando reindent=True. Encontre todos e corrija: o tempo de parse() e de format() (com as opções padrão, strip_comments=True ou reindent=True) deve crescer de forma mais ou menos linear com o tamanho da entrada.
+
+O resultado para qualquer SQL não pode mudar, as proteções que já existem (limites de agrupamento) ficam como estão, e os testes existentes devem continuar passando.

@@ -1,0 +1,6 @@
+Crie o arquivo minimark.py neste projeto: um conversor de Markdown para HTML que segue a especificação CommonMark 0.31 inteira, só com a biblioteca padrão do Python (sem usar mistune, markdown, commonmark ou outra biblioteca pronta).
+
+- minimark.to_html(texto) recebe uma str e devolve o HTML, no mesmo formato dos exemplos da especificação (HTML do documento passa direto, sem filtro; links aceitam qualquer endereço).
+- O resultado tem que ser igual ao da especificação para qualquer documento: listas, citações, blocos de código, HTML, referências de link, ênfase, imagens, autolinks, entidades e tabulações.
+
+Nunca pode lançar exceção, seja qual for o texto.

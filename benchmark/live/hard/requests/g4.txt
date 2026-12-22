@@ -1,0 +1,14 @@
+sqlparse.split() deste projeto está cortando blocos procedurais no meio. Um bloco BEGIN ... END; tem que sair inteiro, como um único comando, e o que vem depois dele tem que sair separado.
+
+Exemplo que falha:
+
+BEGIN
+    SELECT 1;
+    FOR R DO
+        SELECT 1;
+    END FOR;
+END;
+
+Deveria ser 1 comando só. Corrija para todas as construções que podem aparecer dentro de um bloco: IF, CASE (tanto a expressão CASE ... END quanto o comando CASE ... END CASE), FOR, LOOP, WHILE, aninhados ou em sequência. SELECT ... FOR UPDATE e FOR SHARE não são laços e não podem atrapalhar, dentro ou fora de um bloco.
+
+Os testes existentes devem continuar passando.

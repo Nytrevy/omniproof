@@ -1,0 +1,7 @@
+Crie o arquivo minitoml.py neste projeto: um leitor de TOML 1.0.0 completo, sem dependências e sem usar tomllib, tomli ou qualquer outro leitor pronto.
+
+- minitoml.loads(texto) recebe uma str e devolve um dict com os tipos do Python: str, int, float, bool, datetime, date, time, list e dict (datas com fuso viram datetime com tzinfo).
+- Precisa seguir a especificação TOML 1.0.0 inteira: todo documento válido tem que ser lido com os valores certos.
+- Todo documento inválido segundo a especificação tem que lançar minitoml.TOMLError (subclasse de ValueError). Nenhuma outra exceção pode escapar, e nenhum documento inválido pode ser aceito.
+
+Vamos usar isso para ler configurações de clientes, então os casos raros importam.
