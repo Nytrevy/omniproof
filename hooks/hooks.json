@@ -1,0 +1,15 @@
+{
+  "description": "One line at session start, so that Claude uses the skill without being told.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \"Before you write code for a request that adds or changes behaviour (feature, bug fix, validation), invoke the omniproof skill. Not for typos, renames, docs or questions.\""
+          }
+        ]
+      }
+    ]
+  }
+}

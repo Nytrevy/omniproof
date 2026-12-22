@@ -10,6 +10,8 @@ simulated. Method, limits and every run: [benchmark/live/ask/README.md](benchmar
   corrected lines into tests. About 490 tokens, down from 850.
 - **The earlier flow is now proof mode** (`reference/proof.md`), unchanged and loaded only when the user asks for proof or being wrong is expensive. No command,
   contract format or report changed.
+- **The plugin says one line at session start,** and the installers print it for your `CLAUDE.md`. Without it Claude did not use the skill on its own (0 of 6 real
+  requests, Haiku and Sonnet); with the plugin it did in 6 of 6 (Haiku) and with the same line as a hook in 4 of 6 (Sonnet), never on trivial edits.
 - The README is shorter; proof mode and the light mode have their own pages: [docs/PROOF_MODE.md](docs/PROOF_MODE.md) and [guard/README.md](guard/README.md).
 
 ### Measured and not adopted

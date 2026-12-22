@@ -32,3 +32,6 @@ cp -R "$src" "$dest"
 find "$dest" -name "__pycache__" -type d -prune -exec rm -rf {} +
 "$py" "$dest/scripts/omniproof.py" --version
 echo "Installed to $dest. In Claude Code, run /reload-skills (or start a new session); invoke with /omniproof."
+echo
+echo "One more step, so that Claude uses it without being told. Add this line to $([ -n "${1:-}" ] && echo "$1/CLAUDE.md" || echo "~/.claude/CLAUDE.md"):"
+echo "  Before you write code for a request that adds or changes behaviour (feature, bug fix, validation), invoke the omniproof skill. Not for typos, renames, docs or questions."

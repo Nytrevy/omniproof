@@ -38,7 +38,7 @@ Three parts. Most people need only the first:
 
 | Part | What it does | When |
 |---|---|---|
-| **The skill** | agrees on names and examples first, then builds and tests them | features, fixes, behaviour changes; it loads by itself |
+| **The skill** | agrees on names and examples first, then builds and tests them | features, fixes, behaviour changes |
 | [Proof mode](docs/PROOF_MODE.md) | an engine checks every requirement and writes a tamper-evident report | money, security, or when someone needs a record |
 | [Light mode](guard/README.md) | a hook that asks you before an existing test is weakened | projects whose tests matter, and in CI |
 
@@ -49,13 +49,13 @@ Before you write code, send me the signatures you plan and up to 8 examples (cal
 Do not change or delete existing tests without asking the user first. If one contradicts the request, leave it and say so.
 ```
 
-The first did as well as the skill in the test above (7.6% failing, p = 0.58 between them). The skill asks in half the words (120 against 244) and loads only when the work needs it.
+The first did as well as the skill in the test above (7.6% failing, p = 0.58 between them). The skill asks in half the words (120 against 244) and stays quiet on trivial edits.
 
 ## Installation
 
 Requires Python 3.9+ for proof mode and light mode. The skill itself is plain instructions.
 
-**As a Claude Code plugin** (Claude Code 2.1.275 or later; the skill is then `/omniproof:omniproof`):
+**As a Claude Code plugin**, the easiest way (Claude Code 2.1.275 or later; the skill is then `/omniproof:omniproof`):
 
 ```
 /plugin install omniproof --marketplace Nytrevy/omniproof
@@ -73,11 +73,17 @@ cd omniproof
 | Windows (PowerShell) | `.\install.ps1` | `.\install.ps1 -Project C:\path\repo` |
 | macOS / Linux | `./install.sh` | `./install.sh /path/to/repo` |
 
-The installer never overwrites an existing installation; pass `-Force` or `FORCE=1` to replace it. Then start a new session or run `/reload-skills`.
+The installer never overwrites an existing installation; pass `-Force` or `FORCE=1` to replace it. **Then add this line to your `CLAUDE.md`** and start a new session:
+
+```
+Before you write code for a request that adds or changes behaviour (feature, bug fix, validation), invoke the omniproof skill. Not for typos, renames, docs or questions.
+```
+
+It matters: without it Claude sees the skill but does not use it on its own (0 of 6 requests in our check; 5 of 6 with the line, and never on the trivial ones). The plugin brings the line itself.
 
 ## Usage
 
-Just work. Claude loads the skill when a request changes behaviour, or type `/omniproof`. Then:
+Just work: Claude uses the skill when a request changes behaviour. You can also type `/omniproof`. Then:
 
 1. Read the numbered lines and answer only the wrong ones: *"3: ValueError. Rest is fine."* "Your call" is a valid answer.
 2. The agent builds, turns each line into a test, and ends with the list of lines, the test that proves each, and what it assumed.
@@ -111,7 +117,7 @@ commit message as the request. Plan and publishing rule were committed before th
 What to keep in mind:
 
 - **The gain comes from your answers.** The simulated user always replied and always knew the result. If you do not know yet, or do not reply, expect less.
-- One model, one run per task and arm. No real users yet.
+- One model, one run per task and arm. No real users yet. The agents were told to use the skill.
 - Cost is about 1.5× and time 1.8×. On a task with one obvious outcome, skip the skill.
 
 Everything, including nine earlier rounds that mostly showed no benefit: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md). This round:

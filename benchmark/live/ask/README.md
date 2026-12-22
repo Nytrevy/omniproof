@@ -64,3 +64,17 @@ Departures from the plan, all decided without regard to which arm they help:
 
 `asked.jsonl` has every message and reply, so anyone can check that the replies give away behaviour a maintainer would state, not code. `judged.jsonl` has every run
 (k = `h1`; `d1` and `d2` are development).
+
+## Does Claude use the skill by itself? (after the runs)
+
+In the runs above the agent was told to read the skill. Installed and left alone, Claude saw it in its list and did not use it. `act.py` counts the runs in which
+the first Skill call comes before the first edit, on 6 development requests and on trivial ones (rename, typo, question, changelog line, run the tests, sort imports).
+Two or three sentences of description made no real difference; one line at session start did.
+
+| | Real requests | Trivial requests |
+|---|---|---|
+| Description as shipped: Haiku, Sonnet | 0 of 6, 0 of 6 | 0 of 6, 0 of 6 |
+| More insistent description: Haiku, Sonnet | 1 of 6, 0 of 6 | 0 of 6, 0 of 6 |
+| One line at session start (hook): Haiku, Sonnet | **6 of 6**, 4 of 6 | 0 of 6, 0 of 6 |
+| The same line in `CLAUDE.md`: Haiku | 5 of 6 | 0 of 3 |
+| The plugin as shipped: Haiku | **6 of 6** | 0 of 3 |

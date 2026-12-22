@@ -35,3 +35,7 @@ $runArgs = @($py | Select-Object -Skip 1) + @((Join-Path $dest "scripts\omniproo
 & $py[0] @runArgs
 if ($LASTEXITCODE -ne 0) { Write-Host "error: the installed skill did not start"; exit 1 }
 Write-Host "Installed to $dest. In Claude Code, run /reload-skills (or start a new session); invoke with /omniproof."
+$memo = if ($Project) { Join-Path $Project "CLAUDE.md" } else { Join-Path $HOME ".claude\CLAUDE.md" }
+Write-Host ""
+Write-Host "One more step, so that Claude uses it without being told. Add this line to ${memo}:"
+Write-Host "  Before you write code for a request that adds or changes behaviour (feature, bug fix, validation), invoke the omniproof skill. Not for typos, renames, docs or questions."

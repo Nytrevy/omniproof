@@ -403,3 +403,11 @@ def test_the_shipped_skill_is_the_one_that_was_measured():
     """The numbers in the README belong to this exact text. Changed SKILL.md? Measure it again (benchmark/live/ask) and freeze the new text."""
     frozen = REPO / "benchmark" / "live" / "ask" / "SKILL.frozen.md"
     assert (SKILL / "SKILL.md").read_text(encoding="utf-8") == frozen.read_text(encoding="utf-8")
+
+
+def test_the_reminder_is_the_same_everywhere():
+    """Claude does not use the skill by itself without this line (measured), so the plugin, the installers and the README must all carry it."""
+    command = json.loads((REPO / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    line = re.fullmatch(r'echo "([^"$`\\!]+)"', command).group(1)  # plain text: safe in any shell
+    for f in ("README.md", "install.sh", "install.ps1"):
+        assert line in (REPO / f).read_text(encoding="utf-8"), f
