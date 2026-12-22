@@ -25,3 +25,17 @@ tasks. Also: tasks fully right, old tests broken, cost, time.
 **Decision, fixed now.** 0.5.1 is published only if skill has a lower mean share of failing hidden tests than **both** none and line, with paired
 sign-flip p < 0.05 against none, and breaks no more old tests than none. If skill does not beat line, the README says that the sentence is enough
 here too. Median cost over 1.5 times none is reported as a failed goal, whatever the quality.
+
+## Amendment 1: development finished, skill frozen (before any held-out run except f8, agent alone)
+
+The skill under test is `SKILL.frozen.md`. On the six development tasks that the agent alone got wrong (f6 was right; one run per cell):
+
+| | Hidden tests failing | Tasks right | Cost, sum |
+|---|---|---|---|
+| none | 11 of 38 | 0 | $0.159 |
+| line | 10 of 38 | 0 | $0.185 |
+| skill, first draft | 6 of 38 | 3 | $0.415 |
+| skill, second reader with a budget (frozen) | 5 of 38 | 3 | $0.393 |
+
+These six were chosen because the first arm failed them, so its number is pessimistic; the held-out tasks were not chosen that way. Cost is about 2.5 times
+none, so the cost goal will probably be missed. The held-out runs: 22 tasks, three arms, one run each, k = `h1` (f8 alone: `pilot`).
