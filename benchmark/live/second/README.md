@@ -39,3 +39,9 @@ The skill under test is `SKILL.frozen.md`. On the six development tasks that the
 
 These six were chosen because the first arm failed them, so its number is pessimistic; the held-out tasks were not chosen that way. Cost is about 2.5 times
 none, so the cost goal will probably be missed. The held-out runs: 22 tasks, three arms, one run each, k = `h1` (f8 alone: `pilot`).
+
+## Result: not approved
+
+Skill against none: mean difference -0.016, 4 better, 3 worse, p = 0.75. Against line: -0.020, 3 better, 3 worse, p = 0.78. Neither condition for publishing is met, and
+the median cost is 2.3 times none, so the cost goal failed too. 0.5.1 is not published. Runs: `judged.jsonl` (k = `pilot`, `d1` and `d2` are development,
+except f8 `pilot`). Table and limits: [round 9](../RESULTS.md).

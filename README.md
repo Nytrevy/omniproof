@@ -258,7 +258,8 @@ Claude Sonnet, same tasks: without 10 rewrites, one sentence 0, light mode 0.
   before `start`, through a variable or a `parametrize` row that the engine did not compare. The table shows it after the repair, on
   the tasks that revealed the defect. That proves the repair, not how it does on new tasks.
 - **No live run has shown the full skill making hard work come out right.** On four long tasks where agents do fail (a complete CommonMark parser,
-  for example) the results were just as wrong with it, and an earlier build said VERIFIED in three of those runs.
+  for example) the results were just as wrong with it, and an earlier build said VERIFIED in three of those runs. A trial version with a
+  second agent checking the work did no better on 22 unseen tasks (p = 0.75) at 2.3× the cost, so it was not released.
 - What it gives is a record: which requirement was proven, by what, and what was not.
 
 Every run of this round: [benchmark/live/guard/judged.jsonl](benchmark/live/guard/judged.jsonl). Every round, with its failures: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md).

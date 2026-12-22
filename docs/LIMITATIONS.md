@@ -70,6 +70,6 @@ side-effect-free module-level Python functions, not methods. A lost behaviour ou
 1. A behaviour the agent never implemented and never tested is still the main blind spot: mutation can only change
    code that exists. Acceptance examples and per-requirement tests are the defence; drafting them from prose is next.
 2. Long tasks where the agent really fails: round 7 found them (CommonMark, quadratic parsing), and there the skill made no
-   difference to the result. Protecting existing tests is a real benefit, but one sentence of instructions gives it too (round 8).
+   difference to the result. A second agent that reads only the request did not change that on 22 unseen tasks (round 9). Protecting existing tests is a real benefit, but one sentence of instructions gives it too (round 8).
 3. Run the Go and Rust support in CI (so far only by hand, on Windows), and in a live agent run.
 4. A larger benchmark written by independent authors.

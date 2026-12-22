@@ -364,7 +364,35 @@ sentence p = 0.004, in favour of the sentence; nothing against full skill 0.9.0 
 - The first batch gave the sentence and skill groups no instructions at all (headless runs did not load the project's `CLAUDE.md`). Those 24 runs were
   voided and repeated; see amendment 1.
 
+## Round 9: does a second reader catch what the agent misses? (December 2026)
+
+**No measurable benefit. The version built on it (planned as 0.5.1) was not published**, by the rule fixed before the runs.
+
+The idea: the same agent read the request, wrote the tests and did the work, so a misreading passed all three. A leaner skill had a second
+agent, given only the request, try to prove the finished work wrong. 22 held-out commits of open source projects, requests in the
+maintainers' own words, judged by the maintainers' tests; Claude Haiku, one run per cell. Plan, frozen skill, scripts and every run: [second/](second/README.md).
+
+| 22 held-out tasks | Alone | One sentence: "check your work" | Second reader |
+|---|---|---|---|
+| Hidden tests failing | 88 of 162 | 94 of 162 | 85 of 162 |
+| Mean share failing per task (the registered measure) | 42.8% | 43.1% | 41.1% |
+| Tasks fully right | 6 | 8 | 7 |
+| Old tests broken | 3 | 4 | 3 |
+| Median cost | $0.0193 | $0.0189 | $0.0439 |
+| Median time | 95 s | 99 s | 185 s |
+
+- **Paired by task:** the second reader did better than the agent alone in 4 tasks, worse in 3, equal in 15 (p = 0.75); against the sentence 3, 3 and 16 (p = 0.78).
+- **Development had looked good and did not hold.** On six tuning tasks failures fell from 11 to 5 of 38. Those tasks were picked because the first run
+  had failed them and the skill was tuned on them, so part of that drop was to be expected without any real effect.
+- **The sentence did not help either.**
+- **What limits this result** (looked at after the runs): only 7 tasks differed between the skill and the agent alone, so a small benefit could be missed. In several
+  tasks every arm fails the same tests, some of which check what the request does not say, such as a signature or the wording of an
+  error. No reader of the request alone could get those right. They add nothing to the paired comparison and make the shares look worse.
+
 ## What this shows, honestly
+
+- **Round 9: a second reader did not make results right either.** After nine rounds, no live comparison shows any form of the skill improving the
+  correctness of the work.
 
 - **Round 8 corrects round 7.** The benefit is real, but a sentence gives it; the skill 0.9.0 mostly did not.
 
