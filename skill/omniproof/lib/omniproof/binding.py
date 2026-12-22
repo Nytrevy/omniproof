@@ -69,6 +69,17 @@ def copies(root: Path, files) -> list[str]:
     return out
 
 
+def _unittest_classes(tree: ast.Module) -> set[str]:
+    """Classes pytest collects whatever their name is: `class SliceTests(TestCase)`, directly or through another class here."""
+    out: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            bases = {b.attr if isinstance(b, ast.Attribute) else b.id for b in node.bases if isinstance(b, (ast.Name, ast.Attribute))}
+            if bases & out or any(b.endswith("TestCase") for b in bases):
+                out.add(node.name)
+    return out
+
+
 def find(root: Path, files) -> dict[str, list[str]]:
     """{"R3": ["tests/test_x.py::test_r3_a", ...]} for every test function or class tagged with a requirement."""
     out: dict[str, list[str]] = {}
@@ -83,12 +94,13 @@ def find(root: Path, files) -> dict[str, list[str]]:
             tree = ast.parse(read_text(p))
         except (OSError, SyntaxError, ValueError):
             continue
+        unit = _unittest_classes(tree)
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
                 for rid in _tags(node.name):
                     out.setdefault(rid, []).append(f"{rel}::{node.name}")
-            elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
-                ctags = _tags(node.name[4:])
+            elif isinstance(node, ast.ClassDef) and (node.name.startswith("Test") or node.name in unit):
+                ctags = _tags(node.name[4:] if node.name.startswith("Test") else node.name)
                 for sub in node.body:
                     if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)) and sub.name.startswith("test"):
                         for rid in ctags | _tags(sub.name):

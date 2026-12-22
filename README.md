@@ -191,7 +191,7 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 | Correct work rejected | 0 of 25 | **1 of 25** |
 | Accuracy | 40.9% | **95.5%** |
 | Defective among accepted work | 60.9% | **7.7%** |
-| Median time per case | 0.41 s | **1.5 s** |
+| Median time per case | 0.39 s | **1.4 s** |
 | LLM tokens spent by the engine | 0 | **0** |
 | Instructions the agent reads (`SKILL.md`, estimate) | — | **≈850 tokens**, once per task |
 
@@ -205,25 +205,33 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 
 ### With real agents
 
-Seven tasks built from real fixing commits of five open source projects (humanize, inflect, more-itertools, mistune,
-boltons). Fresh Haiku agents got the code as it was before the fix and a user-like request, with and without the skill.
-The judge is the maintainers' own test suite, which the agents never saw.
+Fresh Haiku agents, the same request with and without the skill, on real fixing commits of open source projects. The judge is
+the maintainers' own test suite, which the agents never saw. Every experiment was committed to git before it ran.
+
+**When the request contradicts an existing test** (6 tasks, 2 runs each per side; every request says that the existing tests
+must keep passing):
 
 | | Without OMNIPROOF | **With OMNIPROOF** |
 |---|---|---|
-| Tasks solved (maintainers' tests) | 9 of 9 runs | **9 of 9 runs** |
-| Reported VERIFIED while a test failed | — | **0** |
-| One bug per request: median tokens | 70,026 | **83,660** (+19%) |
-| One bug per request: median time | 56 s | **141 s** (2.5×) |
-| 5–9 items per request: median tokens | 119,401 | **127,291** (+7%) |
-| 5–9 items per request: median time | 195 s | **296 s** (1.5×) |
+| **Rewrote the user's existing test without asking** | 6 of 12 runs | **0 of 12 runs** |
+| Fix delivered | 11 of 12 | 11 of 12 |
+| Median tokens | 67,273 | **77,500** (+15%) |
+| Median time | 48 s | **98 s** (2×) |
 
-- **What this does not show:** the agents also solved everything without the skill, so it had no mistake to catch. Where
-  the agent is wrong, the fixed benchmark above is the measure.
-- **Not in the table:** an earlier run in which the skill wrongly blocked correct work, one that was correct but
-  costlier, and one stopped because a test ate the machine's memory. The two problems are fixed.
-- **OMNIPROOF has been wrong once in the other direction:** in an earlier round it said VERIFIED for a fix that had lost
-  a case the request only implied. A new check (`AUD-LOST-BEHAVIOUR`) blocks that fix.
+**One ordinary bug per request** (5 tasks, 1 run each per side):
+
+| | Without OMNIPROOF | **With OMNIPROOF** |
+|---|---|---|
+| Bugs fixed | 5 of 5 | 5 of 5 |
+| Correct work reported VERIFIED | — | 4 of 5 (one wrongly PARTIAL, since fixed) |
+| Median tokens | 73,956 | **85,854** (+16%) |
+| Median time | 72 s | **118 s** (1.6×) |
+
+- **What this shows:** agents left alone adjusted the user's tests in half of the runs, and said so afterwards. With the
+  skill they stopped and asked.
+- **What it does not show:** that the skill makes hard work come out right. On four long tasks where agents do fail (a complete
+  CommonMark parser, for example) the results were just as wrong with it, and version 0.8.0 said VERIFIED in three of
+  those runs. The two rules added for that are not yet proven in a live run.
 
 Every round, with its failures: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md).
 
@@ -233,16 +241,16 @@ Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md).
 ## Limitations
 
 - **A weak contract is the biggest risk.** OMNIPROOF proves what the contract asks for, nothing more.
-- **It costs the agent work:** +7% to +19% tokens and 1.5× to 2.5× the time in the latest live runs, and more on small
+- **It costs the agent work:** about +15% tokens and 1.6× to 2× the time in the latest live runs, and more on small
   tasks with many rules. Use it where being wrong is expensive.
 - **Weak tests the agent wrote** can still hide a bug in a branch they never reach. Mutation testing only warns
   between 50% and 80% killed; acceptance examples close that gap.
-- **Mutation testing for Python and JavaScript/TypeScript only.** Go and Rust get per-test regression tracking
-  through JUnit XML, not mutation.
+- **Go and Rust are experimental.** Mutation testing works with the real toolchains on Windows, but no live agent run has
+  used it, and per-test regression tracking needs a runner that writes JUnit XML (gotestsum, cargo-nextest).
 - **Research checks are offline by default.** The opt-in link check (`network.link_check`) proves a link exists,
   not what the page says.
-- **Injection detection is pattern-based.** It sees through hidden characters, look-alike letters and base64, but a
-  paraphrased instruction can pass.
+- **Injection detection is experimental.** It sees through hidden characters, look-alike letters and base64, but noticed
+  only 2 of 70 paraphrased instructions.
 - **No verifier for subjective quality** such as tone or design. Those requirements stay UNVERIFIED, and the report says so.
 - **Policy layer, not a sandbox.** The ledger is tamper-evident, not tamper-proof.
 

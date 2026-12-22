@@ -69,7 +69,7 @@ because editing cases to improve a number is forbidden.
 
 | | Without (+ test suite) | With OMNIPROOF |
 |---|---|---|
-| Median time per case | 0.41 s | 1.5 s (baseline + verification) |
+| Median time per case | 0.39 s | 1.4 s (baseline + verification) |
 | Subprocesses per case (median) | 1 or none | 2.5, up to 12 with mutation testing |
 | LLM tokens spent by the engine | 0 | 0 |
 | Text the agent reads or writes (estimate, chars/4) | — | SKILL.md ≈850 tokens once; a contract ≈190; the `run` output ≈85; the full report ≈400 |

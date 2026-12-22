@@ -106,6 +106,7 @@ class Workspace:
     # ------------------------------------------------------------------ setup
     def init(self, task: str, force: bool = False) -> dict:
         a = analyze(task)
+        self._locate_functions(a)
         if self.contract_path.exists() and not force:
             raise ContractError(f"{self.contract_path} already exists (use --force to overwrite the draft)")
         write_json(self.contract_path, a["contract_draft"])
@@ -123,6 +124,33 @@ class Workspace:
             _wt(gi, "# OMNIPROOF working files; commit report.md if you want to keep the proof\n*\n!report.md\n")
         return a
 
+    def _locate_functions(self, a: dict) -> None:
+        """"Which .py file defines plural?" is a question for the project, not for the user. The drafted example stays a
+        suggestion: "plural(x) returns y" in a bug report is often the wrong value, so it never becomes a check by itself."""
+        qs = {q.get("requirement"): q for q in a["ambiguities"] if str(q.get("question", "")).startswith("Which .py file defines ")}
+        if not qs:
+            return
+        srcs = [f for f in regression.file_hashes(self.root, self.config) if f.endswith(".py") and not _is_test_file(f)][:3000]
+        text = {}
+        for rel in srcs:
+            try:
+                text[rel] = (self.root / rel).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+        for rid, q in qs.items():
+            found = True
+            for c in next((r["suggested_checks"] for r in a["requirements"] if r["id"] == rid), []):
+                args = c.get("args") or {}
+                if args.get("path") != "<module.py>":
+                    continue
+                name = re.escape(str(args.get("function", "")).split(".")[-1])
+                where = [rel for rel, t in text.items() if re.search(rf"(?m)^[ \t]*(?:async )?def {name}\(", t)]
+                found = found and bool(where)
+                if len(where) == 1:
+                    args["path"] = where[0]
+            if found:
+                a["ambiguities"].remove(q)
+
     def _original_record(self) -> dict:
         recs = [r for r in self.ledger.records() if r.get("type") == "original"]
         return (recs[-1].get("data") or {}) if recs and not self.ledger.verify_chain() else {}
@@ -135,6 +163,12 @@ class Workspace:
             return []
         return orig.weakened_tests(self.root, (read_json(self.contract_path) or {}).get("allowed_test_edits") or [])
 
+    def _new_tests(self, orig) -> list[str]:
+        """Test files written since `init`, when some older ones exist too (else there is no suite to protect)."""
+        if not orig.ok or not any(regression.test_like(f) for f in orig.names):
+            return []
+        return [f for f in regression.file_hashes(self.root, self.config) if regression.test_like(f) and f not in orig.names]
+
     def _before_the_work(self, orig):
         """Baseline and red run on the project saved by `init`, with today's tests: `start` came after the work."""
         tmp = Path(tempfile.mkdtemp(prefix="omniproof-orig-"))
@@ -146,7 +180,7 @@ class Workspace:
             w.config, w.registry = self.config, self.registry
             w.runner = SafeRunner(tmp, self.config)
             w.runner.stands_for = self.root
-            b = w.baseline()
+            b = w.baseline(self._new_tests(orig))
             pending = w._red_results(C.load(self.contract_path), just_ran=True)
             shutil.copy2(w.baseline_path, self.baseline_path)
             return b, pending, sorted(set(orig.changed(self.root)) | set(left))
@@ -157,20 +191,35 @@ class Workspace:
         contract = C.load(self.contract_path)
         return C.validate(contract, set(self.registry), check_type_map(self.registry))
 
-    def baseline(self) -> dict:
+    def baseline(self, new_tests: list | None = None) -> dict:
+        """`new_tests`: files written for this task. The project's suite runs without them: a new test that hangs or eats
+        the memory on the old code (that is the bug) must not take the results of the existing tests with it."""
         old = read_json(self.baseline_path) if self.baseline_path.exists() else None
+        new = set(new_tests or [])
+        rest = lambda files: {f: h for f, h in files.items() if f not in new}
         same = (isinstance(old, dict) and (old.get("tests") or {}).get("counts")
                 and old.get("fingerprint") == regression.fingerprint(regression.file_hashes(self.root, self.config))
                 and old.get("config_hash") == _config_hash(self.config))
         if same:  # `start` again with no file changed: the suite's result cannot have changed, don't rerun it
             snap = old
+        elif (new and isinstance(old, dict) and (old.get("tests") or {}).get("without") and (old.get("tests") or {}).get("counts")
+              and old.get("config_hash") == _config_hash(self.config)
+              and rest({f: h for f, h in (old.get("files") or {}).items() if f not in old["tests"]["without"]})
+              == rest(regression.file_hashes(self.root, self.config))):
+            # a refused `start` and then only new tests changed: the suite, which runs without them, has the same result
+            snap = regression.snapshot(self.root, self.config, self.runner, with_tests=False)
+            snap["config_hash"], snap["tests"] = _config_hash(self.config), {**old["tests"], "without": sorted(new)}
+            snap["tests"].pop("new_cases", None)
+            write_json(self.baseline_path, snap)
         else:
-            snap = regression.snapshot(self.root, self.config, self.runner)
+            snap = regression.snapshot(self.root, self.config, self.runner, without=sorted(new))
+            if new and snap["tests"]:
+                snap["tests"]["without"] = sorted(new)
             snap["config_hash"] = _config_hash(self.config)
             write_json(self.baseline_path, snap)
         t = snap["tests"]
         return {"files": len(snap["files"]), "fingerprint": snap["fingerprint"],
-                "tests": (t or {}).get("counts"), "test_exit": (t or {}).get("exit_code"),
+                "without": len((t or {}).get("without") or []), "tests": (t or {}).get("counts"), "test_exit": (t or {}).get("exit_code"),
                 "tests_note": tests_note(t, self.config)}
 
     def review(self) -> dict:
@@ -512,7 +561,7 @@ class Workspace:
         if late:
             b, pending, _ = self._before_the_work(orig)
         else:
-            b = self.baseline()
+            b = self.baseline(self._new_tests(orig))
             pending = self._red_results(contract, just_ran=True)
             if orig.ok and self._proves_nothing(contract, pending) and any(
                     f not in orig.names and CODE_RX.search(f) and not _is_test_file(f)
@@ -543,7 +592,13 @@ class Workspace:
         rv["auto_preserve"] = auto
         # a new test that passes before the work while its siblings fail: that case is not broken, or the test is too
         # weak to see it (an input too small to be slow, a value the old code already gives)
-        before = ((read_json(self.baseline_path) or {}).get("tests") or {}).get("cases") or {}
+        snap = read_json(self.baseline_path) or {}
+        before = (snap.get("tests") or {}).get("cases") or {}
+        if (snap.get("tests") or {}).get("without"):
+            fresh = {k: v for _r, _c, rec in pending for k, v in ((rec.get("data") or {}).get("cases") or {}).items() if k not in before}
+            snap["tests"]["new_cases"] = fresh  # how the new tests did before the work
+            write_json(self.baseline_path, snap)
+            before = {**before, **fresh}
         rv["green_before"] = sorted({t for r in contract["requirements"] if not r.get("preserve")
                                      for t in self._pytest_targets(r) if _case_status(before, t) == "passed"})[:12]
         fr = self.freeze("initial freeze", accept_weak, _red_on_original=late)

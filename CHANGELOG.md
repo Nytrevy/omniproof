@@ -28,10 +28,19 @@ runs. All results, including the ones against the skill, are in [benchmark/live/
 - `start` no longer runs the new tests twice, and tests bound by name run in one pytest process instead of one per
   requirement. On six real tasks `start` takes 27-45% less time and `run` 11-21% less, with the same verdicts.
 
+### Found by the last five runs
+- **The project's own suite now runs without the new tests** when `start` takes the baseline. A new test that ate the memory
+  on the old code killed the whole pytest process, and correct work ended PARTIALLY_VERIFIED. A second `start` after a refused one no
+  longer runs the suite again.
+- **Tests in `unittest.TestCase` classes are bound whatever the class is called** (`class SliceTests(TestCase)`).
+- **`init` never drafts the wrong value of a bug report as the expected one** ("returns 1, but should return 2").
+- `init` looks up which file defines a function instead of asking.
+
 ### Other
 - `init` keeps the way the news arrived ("we got a security alert…") as context, not as a requirement.
 - The output says that `.omniproof/` is the proof: agents asked to clean up were deleting it.
-- Go and Rust support was run against the real toolchains (go, cargo) on Windows.
+- Go and Rust support was run against the real toolchains (go, cargo) on Windows; it and the injection detector are now
+  marked experimental.
 
 ## 0.8.0
 First live test on bugs from **other people's projects** (humanize, inflect, more-itertools, mistune, boltons), judged

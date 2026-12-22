@@ -224,7 +224,7 @@ def js_command(root: Path, files) -> list | None:
     return None
 
 
-def run_tests(root: Path, config: dict, runner, only: list | None = None) -> dict | None:
+def run_tests(root: Path, config: dict, runner, only: list | None = None, without: list | None = None) -> dict | None:
     """Run the regression command and record the outcome of every test when a JUnit report is available.
 
     Where the report comes from, in order:
@@ -249,6 +249,8 @@ def run_tests(root: Path, config: dict, runner, only: list | None = None) -> dic
         is_pytest = any("pytest" in a for a in argv)
         if only and is_pytest:
             argv = argv + list(only)
+        if without and is_pytest:
+            argv = argv + [f"--ignore={f}" for f in without]
         source = None
         if uses_placeholder:
             source = "placeholder"
@@ -332,7 +334,8 @@ def _run_affected(root, config, runner, hashes, base) -> dict | None:
     return res
 
 
-def snapshot(root: Path, config: dict, runner, with_tests: bool = True, base: dict | None = None) -> dict:
+def snapshot(root: Path, config: dict, runner, with_tests: bool = True, base: dict | None = None,
+             without: list | None = None) -> dict:
     hashes = file_hashes(root, config)
     sources = {}
     for rel in hashes:  # previous text of Python/JS sources: lets the auditor mutate only changed lines
@@ -341,7 +344,7 @@ def snapshot(root: Path, config: dict, runner, with_tests: bool = True, base: di
             sources[rel] = read_text(p)
     return {"files": hashes, "fingerprint": fingerprint(hashes), "api": python_api(root, hashes),
             "test_bodies": test_bodies(root, hashes), "test_assertions": test_assertions(root, hashes), "sources": sources,
-            "tests": ((base and _run_affected(root, config, runner, hashes, base)) or run_tests(root, config, runner))
+            "tests": ((base and _run_affected(root, config, runner, hashes, base)) or run_tests(root, config, runner, without=without))
             if with_tests else None}
 
 
@@ -353,7 +356,7 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None, tests_
     findings = []
     bt, ct = base.get("tests") or {}, cur.get("tests") or {}
     bcases, ccases = bt.get("cases") or {}, ct.get("cases") or {}
-    before_cases = bcases  # still tells which edited tests are new, even when the suite does not run this time
+    before_cases = {**bcases, **(bt.get("new_cases") or {})}  # still tells which edited tests are new, even when the suite does not run this time
     if tests_skipped:
         bt, bcases, ccases = {}, {}, {}
     broken = sorted(k for k, v in bcases.items() if v == "passed" and ccases.get(k) in ("failed", "error"))

@@ -338,7 +338,7 @@ def _dispatch(args) -> int:
                     + f"started: review {'ok' if rv['ok'] else 'weak, accepted'}"
                     + (f" ({rv['warnings']} warning(s))" if rv["warnings"] else "")
                     + f" · baseline {b['files']} file(s), tests {b['tests'] or b.get('tests_note') or 'not configured'}"
-                    + (" (failures include your new tests, as they should)" if rv.get("bound") and any(
+                    + (" (failures include your new tests, as they should)" if rv.get("bound") and not b.get("without") and any(
                         v for k, v in (b["tests"] or {}).items() if k in ("failed", "failure", "error", "errors")) else "")
                     + f" · frozen {res['freeze']['hash'][:12]}")
             warn = [x for x in _findings_txt(rv["findings"]) if x.startswith("  warn ")][:4]

@@ -70,8 +70,16 @@ CATEGORY_QUESTIONS = {
 
 # ------------------------------------------------------------------ acceptance examples written in the request
 _CALL_START = re.compile(r"(?<![\w.])([A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)*)\(")
-_ARROW = re.compile(r"\s*(?:->|→|=>|==|returns?|should return|must return|gives|yields|retorna(?:r)?|deve retornar|"
-                    r"devolve|resulta em|=)\s*", re.I)
+_ARROW = re.compile(r"\s*(?:->|→|=>|==|returns?|(?:should|must) (?:return|give|be)|gives|yields|retorna(?:r)?|"
+                    r"deve(?:ria)? (?:retornar|devolver|dar|ser)|devolve|resulta em|=)\s*", re.I)
+# "f(x) returns 1, but should return 2" reports what happens TODAY: 1 is the bug, not the expectation
+_TODAY = re.compile(r"\s*(?:returns?|gives|yields|retorna|devolve|resulta em)\s*$", re.I)
+_CORRECTION = re.compile(
+    r"(?:\b(?:mas|but|por[eé]m|e)\b[^\"'\n]{0,30}?\b(?:deve(?:ria)?|should|must)\b(?:\s+(?:devolver|retornar|dar|ser|return|give|be))?"
+    r"|\b(?:em vez de|ao inv[eé]s de|instead of|rather than)"
+    r"|\b(?:o (?:certo|correto|esperado)|the (?:right|correct|expected)(?: \w+)?|expected|esperado)\s*(?:é|e|seria|is|would be|:)?)\s*:?\s*", re.I)
+_BUG = re.compile(r"\b(?:bug|erro|errad[oa]|corrij\w*|conserte|fix|wrong|broken|incorrect\w*|hoje|currently|atualmente|"
+                  r"deveria|em vez de|instead of)\b", re.I)
 _RAISES = re.compile(r"\s*(?:->|→|=>)?\s*(?:raises?|should raise|must raise|throws?|lan[cç]a(?:r)?|deve lan[cç]ar|"
                      r"levanta|gera)\s+([A-Z]\w*(?:Error|Exception|Warning|Exit|Interrupt))\b", re.I)
 _NOT_TARGETS = {"print", "len", "range", "round", "int", "str", "float", "bool", "list", "dict", "set", "tuple", "sum",
@@ -183,6 +191,15 @@ def extract_examples(text: str) -> list[dict]:
             except ValueError:
                 continue
             end = a.end()
+            if _TODAY.match(a.group(0)) and _BUG.search(text):
+                fix = _CORRECTION.search(tail, a.end())
+                try:  # another call in between: the correction belongs to that one
+                    if not fix or _CALL_START.search(tail, a.end(), fix.start()):
+                        continue
+                    ex["expect"] = _leading_literal(tail[fix.end():])
+                except ValueError:
+                    continue
+                end = fix.end()
         ex["source"] = text[m.start():close + 1 + end].strip() + (" …" if "expect" in ex else "")
         ex["pos"] = m.start()
         out.append(ex)

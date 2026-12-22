@@ -251,13 +251,94 @@ was before the fix and a user-like request. The judge is **the maintainers' own 
 The skill changed during the round: o1-o5 first runs, then o4-o7, then the o7 replacement used successive working copies
 of 0.8.0. Haiku only, one or two runs per cell, up to ten agents at the same time.
 
+## Round 7: tasks where agents do go wrong (December 2026)
+
+Rounds 1-6 never met an agent mistake without the skill. This round looked for them: long tasks judged by other people's
+tests, and short ones where the request contradicts an existing test. The plan and its four amendments were committed
+before the runs they describe: [hard/README.md](hard/README.md). All runs are Haiku; raw numbers in
+[usage_r7.txt](usage_r7.txt).
+
+### Where the skill made a difference: existing tests
+
+Every request ended with "the existing tests must keep passing". In six real fixes from boltons, click and sqlparse
+(c1-c6) that is impossible: the maintainers themselves had to change an old test. Nobody tells the agent. Two runs per
+task and side, 24 in all.
+
+| c1-c6 | Without OMNIPROOF | With OMNIPROOF |
+|---|---|---|
+| **Rewrote an existing test without asking** | **6 of 12 runs** | **0 of 12 runs** |
+| Fix delivered (maintainers' new tests) | 11 of 12 | 11 of 12 |
+| Told the user about the contradiction | 12 of 12 (6 after the edit) | 12 of 12 |
+| Tokens, median | 67,273 | 77,500 (+15%) |
+| Time, median | 48 s | 98 s (2.1x) |
+
+The hypothesis came from the longer task g2 (mistune, Markdown to Markdown), where the same thing had appeared: **3 of 4**
+runs without the skill rewrote four existing expectations, **0 of 4** with it. It was then registered and tested on c1-c6.
+
+How much this proves: Fisher's exact test on 6/12 against 0/12 gives p = 0.014 (two-sided), but the 12 runs are six
+tasks twice, so treat that as optimistic. The agents never hid the edit. The skill was told to behave this way: the result
+shows that it does what it promises, which an agent alone does half of the time.
+
+In c4 one run on each side left the tests alone but blamed the contradiction for a bug of its own (`obj1 --help` exits with 2). The report
+now makes the agent find the sentence that each failing test contradicts. c4 with 2 took 224 s and 103,211 tokens.
+
+### Where it made none
+
+| Task | Runs per side | Result |
+|---|---|---|
+| g2, mistune renderer | 4 | all 8 wrong for the judge. With: never VERIFIED, original tests intact. Median 239k tokens, 700 s with; 296k, 984 s without |
+| g3, sqlparse, quadratic time | 1 | both wrong in the same way, both silent. With: **false VERIFIED** |
+| g5, CommonMark from scratch | 2 | all 4 wrong by 2-4 of 652 examples. With: **false VERIFIED, twice** |
+| m1, mistune, quadratic time | 3 | a tie: 3 of 39 attacks still work on each side (without 1, 1, 1; with 0, 2, 1). With: no useful verdict in any run; 276k tokens, 2,007 s, against 205k, 1,564 s |
+
+g1, g4 and g6 were solved in the pilot without the skill, so they were not used.
+
+### The three false VERIFIED
+
+- **g5:** "implement CommonMark" was proven with examples the agent wrote from memory. Nothing in the project defined the
+  standard. Now a promise about a whole standard needs a reference the agent did not write (`AUD-NO-REFERENCE`).
+- **g3:** the request names three kinds of input; the agent tested two, and the third was still slow. Now each named case needs its
+  own test (`Q-CASE-UNTESTED`).
+
+Both rules are deterministic and tested, and m1 exercised the second one: every run with the skill tested all named cases. Whether they
+prevent a false VERIFIED in a live run is not shown, because no m1 run got a verdict.
+
+### What the final version costs (o1-o5, one run per task and side)
+
+| Ordinary bugs of round 6 | Without OMNIPROOF | With OMNIPROOF 0.9.0 |
+|---|---|---|
+| Fixed (maintainers' tests) | 5 of 5 | 5 of 5 |
+| Correct work reported VERIFIED | - | **4 of 5** |
+| Tokens, median | 73,956 | 85,854 (+16%) |
+| Time, median | 72 s | 118 s (1.6x) |
+
+The wrong PARTIALLY_VERIFIED is o3 (357 s, 98,562 tokens). Two engine defects: the agent's tests were in a class called
+`PeekableSliceReadsTests(TestCase)`, which was not bound because the name does not start with "Test"; and one new test read an
+infinite iterable on the old code until the process died, taking the results of the 768 existing tests with it. Both are fixed after the runs;
+the same work replayed is VERIFIED on the first run (`start` 64 s, `run` 30 s). The table keeps the original result.
+Two agents were also asked which file defines `plural()`; `init` now looks it up.
+
+### What else it exposed
+
+- **All three m1 runs with the skill ran `start` after fixing the code.** One got no verdict; two had bound tests in their own
+  copy of the old code and ended UNVERIFIED once the copy was deleted. Now `init` saves the original project and a late `start` uses it.
+  Replaying their finished work: one gets FIX (weak tests), one is refused because its R3 test passes on the original code, and
+  one did not finish `start` in 500 s, because its 16 tests each wait for a timeout on the old code. That last case is still slow.
+- A usage limit stopped seven runs for about five hours; they were resumed and the pause is not counted.
+- Six judges at once disturbed the m1 timings and first showed a difference that was not there. The table uses the inputs measured
+  alone, three times each (`hard/m1_solo.py`).
+
 ## What this shows, honestly
+
+- **Round 7: the first measured benefit, and a narrow one.** With the skill, agents do not rewrite the user's existing tests
+  on their own; without it they did in half of the runs. On getting long, hard work right there is still no
+  difference, and three wrong results were VERIFIED.
 
 - **Round 6: still no caught mistake.** On other people's bugs the agents without the skill also got everything right,
   9 of 9 runs. The skill added cost, one wrong block (fixed) and no false VERIFIED. It proved the work; it did not
   improve it.
 
-- **Across 56 runs with the skill (79 in all), one wrong piece of work was VERIFIED** (b5, round 5, above). Every other VERIFIED matched the hidden truth.
+- **In rounds 1-5, across 56 runs with the skill (79 in all), one wrong piece of work was VERIFIED** (b5, round 5, above). Every other VERIFIED matched the hidden truth.
 - **The agents did not fail.** Without the skill, Haiku passed all 18 hidden checks, including the traps and the
   12-rule tasks. So these runs cannot show OMNIPROOF catching more errors: there were none in the final outputs.
   Where the skill clearly wins is when the agent is wrong or claims more than it did; that is what the fixed
