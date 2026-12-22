@@ -93,9 +93,9 @@ def _short_report(rep: dict) -> str:
             lines.append(f"  TELL THE USER {f['rule']}: {f['message'][:260]}")
     warn = sum(1 for f in rep["audit_findings"] if f["severity"] == "warning")
     if warn:
-        lines.append(f"  {warn} warning(s) — see .omniproof/report.md")
-    if rep["status"] != "VERIFIED":
-        lines.append("  full report: .omniproof/report.md")
+        lines.append(f"  {warn} warning(s) in the report")
+    # agents told to "remove temporary files" were deleting the proof itself
+    lines.append("  report: .omniproof/report.md (.omniproof/ is the proof, not a temporary file: keep it)")
     return "\n".join(lines)
 
 

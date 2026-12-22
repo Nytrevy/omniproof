@@ -111,9 +111,9 @@ def next_action(status: str, findings: list[dict], pending: list[dict], runs_so_
     if blocking and blocking <= old_tests and all("passed before now fail" in str(p.get("reason")) for p in pending):
         # everything asked for is proven and only an old test disagrees. An agent cannot tell the user's real wish from
         # a test alone, and "FIX" made it rewrite the test or burn runs
-        return {"action": "FIX", "why": "everything else is proven. If your change broke something, fix the code. If the old test "
-                "demands exactly what the request changes, leave the test as it was, stop, and tell the user: which test, "
-                "what it expects, what the request asks. They decide.", "old_test_conflict": True,
+        return {"action": "FIX", "why": "everything else is proven. Go through the failing old tests one by one: find the sentence of the "
+                "request each one contradicts. No such sentence → your change broke it, fix the code. A real contradiction → "
+                "leave the test as it was, stop, and tell the user: which test, what it expects, that sentence. They decide.", "old_test_conflict": True,
                 "items": sorted(blocking), "runs_left": left}
     todo = [f"{f['rule']}{' ('+f['requirement']+')' if f.get('requirement') else ''}" for f in findings
             if f.get("severity") == "blocking"]

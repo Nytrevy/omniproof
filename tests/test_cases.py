@@ -151,6 +151,8 @@ def test_a_request_that_contradicts_an_old_test_goes_to_the_user(tmp_path, capsy
     main(["run", "--root", str(tmp_path)])
     out = capsys.readouterr().out
     assert "VERIFIED 1: R1" in out and "tell the user" in out and "leave the test as it was" in out
+    assert "find the sentence" in out  # a run hid its own bug behind the conflict (click `obj1 --help`)
+    assert "keep it" in out  # agents asked to clean up deleted .omniproof/, the proof itself
     old = (tmp_path / "tests/test_size.py").read_text(encoding="utf-8")
     write_files(tmp_path, {"tests/test_size.py": old.replace("'1024.0K'", "'1.0M'")})
     main(["run", "--root", str(tmp_path)])
