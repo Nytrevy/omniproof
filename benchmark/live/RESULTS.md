@@ -389,10 +389,32 @@ maintainers' own words, judged by the maintainers' tests; Claude Haiku, one run 
   tasks every arm fails the same tests, some of which check what the request does not say, such as a signature or the wording of an
   error. No reader of the request alone could get those right. They add nothing to the paired comparison and make the shares look worse.
 
+## Round 10: does asking first make the work right? (December 2026)
+
+**Yes: the first live benefit on the correctness of the work.** The skill now acts before the code is written. It sends the user one short message with
+the names and `call -> result` lines it had to guess, asks which are wrong, and turns the answers into tests.
+
+55 commits of 12 open source projects that no earlier round used, drawn at random, judged by the maintainers' tests; Claude Haiku, one run per cell. In every arm the agent
+could reach a simulated maintainer who knows the wanted result and answers only what is asked. Plan, frozen skill, scripts, every message and every run: [ask/](ask/README.md).
+
+| | Alone | "Ask if something is open" | The skill as one sentence | **Skill** |
+|---|---|---|---|---|
+| Hidden tests failing, mean share per task | 25.7% | 13.8% | 7.6% | **5.9%** |
+| Tasks fully right | 34 | 39 | 47 | **46** |
+| Median cost | $0.0117 | $0.0118 | $0.0136 | **$0.0175** |
+| Median time | 48 s | 56 s | 70 s | **88 s** |
+
+- **Skill against alone:** better in 15 tasks, worse in 1, equal in 39 (p = 0.0001). Against "ask if something is open": 10, 3 and 42 (p = 0.02).
+- **Agents do not notice that they are guessing.** Told to ask when something is open, they asked in 22 of 55 tasks; asked to list their guesses, in all.
+- **The skill in one sentence does as well** (p = 0.58), for less money. The skill's message is half as long (120 words against 244).
+- **The gain comes from the user's answer.** The simulated user always replies and always knows. Someone who does not know what they want, or does not answer, gets less.
+- Two judging problems were repaired after the runs, and the cost limit was met narrowly (1.47 to 1.50 times). Details in the plan's result section.
+
 ## What this shows, honestly
 
-- **Round 9: a second reader did not make results right either.** After nine rounds, no live comparison shows any form of the skill improving the
-  correctness of the work.
+- **Round 10: asking before the work makes it right more often; checking after it did not.** Rounds 1 to 9 never showed a skill that improves the correctness of
+  the work, and round 9 showed why: what failed was mostly what the request did not say.
+- **Round 9: a second reader did not make results right.**
 
 - **Round 8 corrects round 7.** The benefit is real, but a sentence gives it; the skill 0.9.0 mostly did not.
 

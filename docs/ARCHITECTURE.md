@@ -3,6 +3,9 @@
 > Principle: **a task is not done until evidence that the engine itself observed shows it is done.**
 > What an agent *says* is recorded, but never counts as proof.
 
+This page describes **proof mode**, the engine behind the skill's second mode. The skill itself (`SKILL.md`) is a page of instructions: agree on names and
+examples before the work, turn them into tests. It runs no code.
+
 ## 1. Where OMNIPROOF sits
 
 ```

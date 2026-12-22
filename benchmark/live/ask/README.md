@@ -31,3 +31,36 @@ old tests broken than none. If short does as well as skill, the README says so a
 and nothing is judged before the last run. Runs that fail for lack of quota are voided and repeated.
 
 **What this cannot show.** The simulated user always answers, quickly and knowing the result. With a user who does not know what they want, or no user, expect less.
+
+## Result: approved
+
+| 55 tasks | none | line | short | skill |
+|---|---|---|---|---|
+| Share of hidden tests failing, mean per task | 25.7% | 13.8% | 7.6% | **5.9%** |
+| Hidden tests failing | 105 of 337 | 57 | 19 | **17** |
+| Tasks fully right | 34 | 39 | 47 | **46** |
+| Existing tests broken | 1 | 1 | 0 | **0** |
+| Tasks in which the maintainer was asked | 8 | 22 | 55 | **55** |
+| Words per message, median | 114 | 141 | 244 | **120** |
+| Median cost | $0.0117 | $0.0118 | $0.0136 | **$0.0175** |
+| Median time | 48 s | 56 s | 70 s | **88 s** |
+
+| Paired by task | Mean difference | Better / worse / equal | p |
+|---|---|---|---|
+| skill against none | -0.198 | 15 / 1 / 39 | 0.0001 |
+| skill against line | -0.079 | 10 / 3 / 42 | 0.022 |
+| skill against short | -0.017 | 4 / 3 / 48 | 0.58 |
+| short against none | -0.181 | 15 / 3 / 37 | 0.002 |
+
+**The one sentence (short) does as well as the skill.** What the skill adds is a message half as long, and that it only loads for work that needs it.
+
+Departures from the plan, all decided without regard to which arm they help:
+
+- **g58 is out.** Its two "hidden tests" are old tests with the current time in their name, so nothing in it can be measured. That leaves 55 tasks.
+- **g24 is judged on `tests/test_ranges.py` only,** which has all 33 hidden tests. Its two other files need `hypothesis`, which was not installed, and pytest then ran nothing.
+- **The cost limit is met by a hair.** g34 with none hit the 25-minute limit, so its cost is unknown. Counted as $0, as the script does, the ratio is 1.502; without that task it is 1.47.
+  Zero is certainly too low for a run of 25 minutes, so the condition counts as met.
+- Without g24 and g34: skill against none p = 0.0003, against line p = 0.021. Without all tasks that have 10 or more hidden tests: p = 0.006 and p = 0.06.
+
+`asked.jsonl` has every message and reply, so anyone can check that the replies give away behaviour a maintainer would state, not code. `judged.jsonl` has every run
+(k = `h1`; `d1` and `d2` are development).

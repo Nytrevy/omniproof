@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.1
+**The skill now asks before the work instead of checking after it, and that makes the work right more often.** On 55 real changes no earlier version had
+seen, hidden tests failing fell from 25.7% to 5.9% (p = 0.0001) and fully right tasks rose from 34 to 46, at about 1.5 times the cost. The user was
+simulated. Method, limits and every run: [benchmark/live/ask/README.md](benchmark/live/ask/README.md).
+
+### Changed
+- **`SKILL.md` is new.** The agent reads the code, sends one short message with the names and up to 8 `call -> result` lines it had to guess, and turns the
+  corrected lines into tests. About 490 tokens, down from 850.
+- **The earlier flow is now proof mode** (`reference/proof.md`), unchanged and loaded only when the user asks for proof or being wrong is expensive. No command,
+  contract format or report changed.
+- The README is shorter; proof mode and the light mode have their own pages: [docs/PROOF_MODE.md](docs/PROOF_MODE.md) and [guard/README.md](guard/README.md).
+
+### Measured and not adopted
+- **A second agent that checks the finished work** showed no measurable benefit on 22 unseen tasks (p = 0.75) at 2.3 times the cost (round 9).
+- **The new skill in one sentence does as well as the skill** (p = 0.58), so the README gives you the sentence too.
+
+### Fixed
+- Self-verification no longer fails on Linux because of two Windows-only tests; the macOS CI job runs on Intel machines, which are available.
+
 ## 0.5.0
 The largest release so far, shaped by public feedback and by eight rounds of live runs with real agents. All results, including the
 ones against the skill, are in [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md); the details of each step are in
