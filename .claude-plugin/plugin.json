@@ -1,7 +1,7 @@
 {
   "name": "omniproof",
   "displayName": "OMNIPROOF",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Evidence-based verification for AI agents: no task counts as done without proof.",
   "author": {"name": "OMNIPROOF contributors"},
   "homepage": "https://github.com/Nytrevy/omniproof",

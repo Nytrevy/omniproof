@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.10.0
+Eighth live round: the skill against the obvious alternative, one sentence of instructions. **The sentence won.** Numbers in
+[benchmark/live/RESULTS.md](benchmark/live/RESULTS.md); the README now says so first.
+
+### Light mode (`guard/`)
+- New: a Claude Code hook in one file that keeps existing tests from losing assertions, expected values or cases without your
+  approval, with `install`/`uninstall`, a plugin entry and `diff` for CI. It tells the agent the rule in one sentence; the lock is behind it.
+
+### Existing tests: what 0.9.0 let through
+- The comparison saw only `assert` lines. A changed `expected = …`, module constant or `parametrize` row now counts, at `start` and at `run`.
+- **The agent can no longer allow itself.** `allowed_test_edits` needs `allowed_test_edits_reason: "user-approved: …"`, or `start` refuses.
+- `SKILL.md` says it before the first test is written: existing tests stay as they are.
+- `REG-EXPECTED-DATA-CHANGED` warns when data files of the tests change.
+
+### Fewer false alarms
+- Mutation testing now runs the copy of a `src/` package that is also installed. Before, the faults never ran and good tests were called weak.
+  If another copy still wins, the result is "skipped", not "weak".
+- Test ids made from the clock are no longer "removed tests".
+- `.hypothesis`, `.nox`, `.coverage` and similar caches are not work.
+- A first line that only names the job ("Bug in f() of this project.") is not a requirement.
+
 ## 0.9.0
 Seventh live round: tasks on which agents **do** go wrong, judged by other people's tests and registered in git before the
 runs. All results, including the ones against the skill, are in [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md).

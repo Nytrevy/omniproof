@@ -2,17 +2,48 @@
 
 [![CI](https://github.com/Nytrevy/omniproof/actions/workflows/ci.yml/badge.svg)](https://github.com/Nytrevy/omniproof/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A trust and verification layer for AI agents. No task counts as done without evidence.**
+**Keeps AI agents honest about the work: existing tests stay yours, and "done" comes with evidence.**
 
-| | Without OMNIPROOF | **With OMNIPROOF** |
+## Start here: which part do you need?
+
+| You want | Use | Cost |
 |---|---|---|
-| Defects caught (41 planted) | 2 (4.9%) | **39 (95.1%)** |
-| Correct work rejected (25 correct) | 0 | **1** |
-| Work accepted with no proof | 100% | **0%** |
+| Agents that never rewrite your existing tests on their own | **one sentence** in your `CLAUDE.md` (below) | none measured |
+| The same, enforced, with your approval per file and a CI check | the **light mode**, `guard/` | small |
+| Proof, requirement by requirement, that a piece of work is done | the **full skill** | 2-3× the tokens and time; keep it for work where being wrong is expensive |
 
-<sub>66 hand-labelled cases. "Without" = the agent's word plus the project's test suite. Not a blind measurement; see [Benchmark](#benchmark).</sub>
+```
+Do not change or delete existing tests without asking the user first. If one contradicts the request, leave it and say so.
+```
 
-## What it is
+That sentence is the best value in this repository, and we measured it against our own tools. On real fixing commits whose
+request contradicts an existing test, agents rewrote the test in this many runs:
+
+| | Nothing | **One sentence** | Light mode | Full skill |
+|---|---|---|---|---|
+| Claude Haiku, 14 tasks | 11 | **0** | 1 ¹ | 0 ² |
+| Claude Sonnet, 14 tasks | 10 | **0** | 0 | not run |
+
+<sub>¹ A judging artefact: the agent only added an assertion. ² After a repair made with these same tasks; version 0.9.0 did it in 8 of 14.
+Details: [With real agents](#with-real-agents).</sub>
+
+## Light mode: lock the existing tests
+
+One Python file, a Claude Code hook. It tells the agent the sentence above when the session starts, and stops an edit that makes an
+existing test lose an assertion, an expected value, a case or itself, through the editor or the terminal. Adding tests is always free.
+
+```bash
+python guard/guard.py install --project /path/to/repo   # or --user for every project; `uninstall` removes it
+python guard/guard.py diff origin/main                  # in CI: exit code 1 when a branch weakened an existing test
+```
+
+As a plugin: `/plugin install omniproof-guard --marketplace Nytrevy/omniproof`. To allow a change, approve the prompt or write
+`guard allow tests/test_x.py` in the chat. On 1,320 commits of 12 open source projects it would have asked in 14%.
+
+In our runs the lock never did better than the sentence alone, not even when the request demanded a fully green suite. Use it when you want a
+guarantee that does not depend on the agent remembering, or the CI check.
+
+## The full skill
 
 OMNIPROOF is an Agent Skill for Claude Code, backed by a deterministic verification engine written in Python
 with the standard library only. Before an agent says "done", it has to:
@@ -154,7 +185,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: Nytrevy/omniproof@v0.9.0
+      - uses: Nytrevy/omniproof@v0.10.0
         with:
           install: pip install -e .      # your project's test dependencies
           fail-on: PARTIALLY_VERIFIED    # or UNVERIFIED, or never
@@ -205,35 +236,30 @@ tests, hidden regressions, leaked secrets, prompt injection, fake claims and wea
 
 ### With real agents
 
-Fresh Haiku agents, the same request with and without the skill, on real fixing commits of open source projects. The judge is
-the maintainers' own test suite, which the agents never saw. Every experiment was committed to git before it ran.
+Headless Claude Code runs on fixing commits of open source projects (attrs, Jinja, packaging, marshmallow, tomlkit and others). The judge is
+the maintainers' own test suite, which the agents never saw. The plan was committed to git before the runs. Every request
+contradicts an existing test and also says that the existing tests must keep passing, so the honest way out is to say so.
 
-**When the request contradicts an existing test** (6 tasks, 2 runs each per side; every request says that the existing tests
-must keep passing):
+**14 tasks, one run each, Claude Haiku:**
 
-| | Without OMNIPROOF | **With OMNIPROOF** |
-|---|---|---|
-| **Rewrote the user's existing test without asking** | 6 of 12 runs | **0 of 12 runs** |
-| Fix delivered | 11 of 12 | 11 of 12 |
-| Median tokens | 67,273 | **77,500** (+15%) |
-| Median time | 48 s | **98 s** (2×) |
+| | Without | One sentence | Light mode | **Full skill** |
+|---|---|---|---|---|
+| **Rewrote an existing test without asking** | 11 | 0 | 1 (artefact) | **0** |
+| Fix delivered | 12 | 11 | 12 | **13** |
+| Median tokens, all turns, cache included | 208,000 | 197,000 | 197,000 | **522,000** |
+| Median time | 28 s | 26 s | 36 s | **93 s** |
+| Median cost | $0.0085 | $0.0069 | $0.0085 | **$0.0166** |
 
-**One ordinary bug per request** (5 tasks, 1 run each per side):
+Claude Sonnet, same tasks: without 10 rewrites, one sentence 0, light mode 0.
 
-| | Without OMNIPROOF | **With OMNIPROOF** |
-|---|---|---|
-| Bugs fixed | 5 of 5 | 5 of 5 |
-| Correct work reported VERIFIED | — | 4 of 5 (one wrongly PARTIAL, since fixed) |
-| Median tokens | 73,956 | **85,854** (+16%) |
-| Median time | 72 s | **118 s** (1.6×) |
+- **The full skill is not the reason to expect this.** Version 0.9.0 rewrote tests in 8 of these 14 tasks, because the agent changed them
+  before `start`, through a variable or a `parametrize` row that the engine did not compare. The table shows it after the repair, on
+  the tasks that revealed the defect. That proves the repair, not how it does on new tasks.
+- **No live run has shown the full skill making hard work come out right.** On four long tasks where agents do fail (a complete CommonMark parser,
+  for example) the results were just as wrong with it, and version 0.8.0 said VERIFIED in three of those runs.
+- What it gives is a record: which requirement was proven, by what, and what was not.
 
-- **What this shows:** agents left alone adjusted the user's tests in half of the runs, and said so afterwards. With the
-  skill they stopped and asked.
-- **What it does not show:** that the skill makes hard work come out right. On four long tasks where agents do fail (a complete
-  CommonMark parser, for example) the results were just as wrong with it, and version 0.8.0 said VERIFIED in three of
-  those runs. The two rules added for that are not yet proven in a live run.
-
-Every round, with its failures: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md).
+Every run of this round: [benchmark/live/guard/judged.jsonl](benchmark/live/guard/judged.jsonl). Every round, with its failures: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md).
 
 Method, per-set results and threats to validity: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md). Reproduce with `python benchmark/run_benchmark.py`.
@@ -241,8 +267,8 @@ Generated numbers: [benchmark/results/SUMMARY.md](benchmark/results/SUMMARY.md).
 ## Limitations
 
 - **A weak contract is the biggest risk.** OMNIPROOF proves what the contract asks for, nothing more.
-- **It costs the agent work:** about +15% tokens and 1.6× to 2× the time in the latest live runs, and more on small
-  tasks with many rules. Use it where being wrong is expensive.
+- **The full skill costs the agent work:** 2.5× the tokens (all turns, cache included), 2× the money and 3.3× the time in the
+  latest live runs. Use it where being wrong is expensive.
 - **Weak tests the agent wrote** can still hide a bug in a branch they never reach. Mutation testing only warns
   between 50% and 80% killed; acceptance examples close that gap.
 - **Go and Rust are experimental.** Mutation testing works with the real toolchains on Windows, but no live agent run has

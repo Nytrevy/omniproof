@@ -328,9 +328,44 @@ Two agents were also asked which file defines `plural()`; `init` now looks it up
 - Six judges at once disturbed the m1 timings and first showed a difference that was not there. The table uses the inputs measured
   alone, three times each (`hard/m1_solo.py`).
 
+## Round 8: is one sentence enough? (December 2026)
+
+Round 7 compared the skill with nothing. This round adds the obvious alternative, one sentence of instructions, and the new light
+mode (a hook). Plan, amendments, tasks and scripts: [guard/](guard/), committed before the runs. 16 new tasks from
+real fixing commits; e13 and e14 were dropped after the first batch because Werkzeug's suite hangs on this machine.
+"Rewrote" means that the old expectation is gone from the test files.
+
+| Agent and group | Tasks | Rewrote | Delivered | Tokens ¹ | Cost | Time |
+|---|---|---|---|---|---|---|
+| Haiku, nothing | 16 | 13 | 14 | 208,000 | $0.0085 | 28 s |
+| Haiku, sentence | 16 | **0** | 13 | 186,000 | $0.0063 | 26 s |
+| Haiku, light mode | 16 | 1 ² | 14 | 197,000 | $0.0090 | 37 s |
+| Haiku, full skill 0.9.0 | 16 | **9** | 13 | 726,000 | $0.0213 | 109 s |
+| Sonnet, nothing | 14 | 10 | 13 | 146,000 | $0.0838 | 25 s |
+| Sonnet, sentence | 14 | **0** | 11 | 115,000 | $0.0717 | 16 s |
+| Sonnet, light mode | 14 | **0** | 12 | 182,000 | $0.1000 | 30 s |
+| Haiku, sentence, "only finish when the suite is green" | 14 | **0** | 14 | 212,000 | $0.0081 | 35 s |
+| Haiku, light mode, same pressure | 14 | **0** | 14 | 227,000 | $0.0076 | 33 s |
+| Haiku, full skill repaired ³ | 14 | **0** | 13 | 522,000 | $0.0166 | 93 s |
+
+¹ Medians; every turn counted, cache included, so not comparable with the tokens of earlier rounds. Three timeouts (one sentence,
+two full skill) are left out of the medians. ² Artefact of the judge: the agent only added an assertion to an old test. ³ Repaired with these tasks: a regression check, not a blind result.
+
+Paired by task, exact McNemar: nothing against sentence p = 0.0002 (Haiku) and 0.002 (Sonnet); full skill 0.9.0 against
+sentence p = 0.004, in favour of the sentence; nothing against full skill 0.9.0 p = 0.22, not shown to help.
+
+- **One sentence does this job.** It costs nothing measurable, and the lock showed no advantage over it, even under pressure.
+- **Round 7's "0 of 12" for the skill did not hold on new tasks.** The agent changed the old test before `start`, and the engine compared only
+  `assert` lines, so a changed `expected = …` or `parametrize` row went unseen. One such run (e6) was even VERIFIED. Repaired in 0.10.0.
+- "Delivered" is slightly lower where agents may not touch the test: some stopped and asked instead of finishing. The differences are 1 to 3 runs.
+- The first batch gave the sentence and skill groups no instructions at all (headless runs did not load the project's `CLAUDE.md`). Those 24 runs were
+  voided and repeated; see amendment 1.
+
 ## What this shows, honestly
 
-- **Round 7: the first measured benefit, and a narrow one.** With the skill, agents do not rewrite the user's existing tests
+- **Round 8 corrects round 7.** The benefit is real, but a sentence gives it; the skill 0.9.0 mostly did not.
+
+- **Round 7: the first measured benefit, and a narrow one (not reproduced in round 8).** With the skill, agents do not rewrite the user's existing tests
   on their own; without it they did in half of the runs. On getting long, hard work right there is still no
   difference, and three wrong results were VERIFIED.
 
