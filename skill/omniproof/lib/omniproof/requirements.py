@@ -36,8 +36,8 @@ OPTIONAL_THING = r"\b(limites?|argumentos?|parametros?|campos?|colunas?|chaves?|
                  r"\boptional (arguments?|args?|parameters?|params?|fields?|columns?|keys?|keywords?|bounds?|limits?|values?)\b"
 # sentences that introduce the work or set something aside, not something to prove (matched without accents):
 # "Bug nas listas deste projeto (x)", "Obs.: test_y ja falha antes", "ignore esse teste"
-TITLE = re.compile(r"^((varios|alguns|several|some|multiple|two|three|dois|tres)\s+)?(bugs?|erros?|problemas?|issues?|errors?|problems?)\s+"
-                   r"(em|no|na|nos|nas|do|da|dos|das|in|with|of)\s+[^\"'`=:;0-9]{1,110}$")
+TITLE = re.compile(r"^((varios|alguns|several|some|multiple|two|three|dois|tres)\s+)?(bugs?|erros?|problemas?|issues?|errors?|problems?|mudancas?|melhorias?|changes?|improvements?)\s+"
+                   r"(em|no|na|nos|nas|do|da|dos|das|neste|nesta|in|with|of|to)\s+(?!.*(?<![a-z_0-9])\d)[^\"'`=:;]{1,110}$")
 TITLE_NOT = re.compile(r"\b(que|quando|se|when|if|that|which|devolv\w+|retorn\w+|returns?|gives?|da|mostr\w+|shows?|trav\w+|falh\w+|fails?|"
                        r"crash\w*|perd\w+|loses?|ignor\w+|nao|not|aparec\w+|fica\w*|sai|soma\w*|calcul\w+)\b(?!\s+\w+\s+projeto)")
 ASIDE = re.compile(r"^((obs|observacao|nota|note|ps)\b.{0,160}\b(ja falha\w*|already fail\w*)\b.*|"

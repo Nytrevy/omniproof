@@ -1,0 +1,5 @@
+Bug no texto curto de ajuda dos comandos deste projeto (click).
+
+Um comando com a ajuda "Weigh apples vs. pears." aparece na lista de comandos só como "Weigh apples vs.", porque o ponto da abreviação é tratado como fim da frase.
+
+A regra certa: o ponto só termina a frase quando é o fim do texto ou quando a palavra seguinte não começa com letra minúscula. Corrija a função que gera esse texto (_make_default_short_help em src/click/utils.py). Os testes existentes devem continuar passando.

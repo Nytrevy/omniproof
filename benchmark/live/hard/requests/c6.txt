@@ -1,0 +1,5 @@
+Bug em remap (boltons/iterutils.py deste projeto).
+
+remap() dá TypeError quando os dados têm uma namedtuple, por exemplo remap({"origin": [Point(0, 0)]}) com Point = namedtuple("Point", "x y"). O certo é a namedtuple passar pelo remap como qualquer outro container: o resultado continua sendo do mesmo tipo (Point), e o visit também se aplica aos campos.
+
+Corrija. Os testes existentes devem continuar passando.

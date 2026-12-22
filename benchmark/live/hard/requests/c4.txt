@@ -1,0 +1,5 @@
+Mudança neste projeto (click).
+
+Quando um comando ou grupo é chamado sem argumentos e a ajuda aparece por causa de no_args_is_help, o programa termina com código 0. Num script isso parece sucesso, mas nada foi executado. O código de saída deve ser 2 nesse caso, tanto para comandos quanto para grupos, e a ajuda continua sendo mostrada. Com --help o código continua 0.
+
+Os testes existentes devem continuar passando.

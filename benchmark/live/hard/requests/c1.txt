@@ -1,0 +1,5 @@
+Bug em rotate_file (boltons/fileutils.py deste projeto).
+
+A documentação diz que keep é o número de arquivos antigos que ficam guardados, mas rotate_file("log.txt", keep=5) só guarda 4: o log.5.txt nunca sobra. Com keep=1 é pior: o backup que acabou de ser feito é apagado.
+
+Corrija para que fiquem guardados exatamente keep arquivos (log.1.txt até log.5.txt com keep=5). Os testes existentes devem continuar passando.

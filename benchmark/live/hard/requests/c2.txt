@@ -1,0 +1,5 @@
+Bug em bytes2human (boltons/strutils.py deste projeto).
+
+bytes2human(1024**2 - 1, 1) mostra "1024.0K", e bytes2human(1048575) mostra "1024K". Nenhum valor deveria aparecer como 1024 de uma unidade: quando o arredondamento chega a 1024, o certo é passar para a próxima unidade ("1.0M" e "1M").
+
+Além disso, NaN e infinito devem dar ValueError. Os testes existentes devem continuar passando.

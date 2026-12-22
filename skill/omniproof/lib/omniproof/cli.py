@@ -75,7 +75,7 @@ def _short_report(rep: dict) -> str:
     lines = [f"OMNIPROOF {rep['status']}  ({rep['run']})"]
     na = rep.get("next_action") or {}
     if na:
-        why = na["why"] if na["action"] == "ESCALATE" else (NEXT_SHORT.get(na["action"]) or "fix only the items below, then run again")
+        why = na["why"] if na["action"] == "ESCALATE" or na.get("old_test_conflict") else (NEXT_SHORT.get(na["action"]) or "fix only the items below, then run again")
         left = f" · {na['runs_left']} run(s) left" if na.get("runs_left") is not None and na["action"] == "FIX" else ""
         lines.append(f"  NEXT: {na['action']} — {why}{left}")
     shown = {r["id"] for r in rep["requirements"] if r["status"] != "VERIFIED"}
@@ -88,7 +88,7 @@ def _short_report(rep: dict) -> str:
     for f in rep["audit_findings"]:
         # "no proof" for a requirement already listed as FAILED/UNVERIFIED says nothing new
         if f["severity"] == "blocking" and not (f["rule"] == "AUD-NO-PROOF" and f.get("requirement") in shown):
-            lines.append(f"  BLOCKING {f['rule']}{' ['+f['requirement']+']' if f.get('requirement') else ''}: {f['message'][:160]}")
+            lines.append(f"  BLOCKING {f['rule']}{' ['+f['requirement']+']' if f.get('requirement') else ''}: {f['message'][:260]}")
         elif f["rule"] in ("AUD-CONTRACT-WEAKENED", "AUD-FROZEN-AFTER-WORK"):  # accepted on the agent's word that the user agreed
             lines.append(f"  TELL THE USER {f['rule']}: {f['message'][:260]}")
     warn = sum(1 for f in rep["audit_findings"] if f["severity"] == "warning")

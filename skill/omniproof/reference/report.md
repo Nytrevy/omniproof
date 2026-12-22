@@ -50,7 +50,7 @@ behaviour; `passed` means the checks could not tell whether the work was done.
 | REG-SKIPPED-TESTS | B | tests that passed in the baseline are now skipped |
 | REG-COMMAND-FAILS | B | the regression command passed before and fails now |
 | REG-ACCEPTANCE-CORRECTED | W | the agent changed an expected value in its own NEW test after `start` (the test failed before the work, no assertion was lost) → the user checks the old and new values shown |
-| REG-REWRITTEN-ASSERTIONS | B | a pre-existing test lost or changed an assertion → restore it, or list it in `allowed_test_edits` before freezing (only if the user asked for the change) |
+| REG-REWRITTEN-ASSERTIONS | B | a pre-existing test lost or changed an assertion → restore it; if it demands what the request changes, tell the user (test, old expectation, new one) and let them allow it in `allowed_test_edits` |
 | REG-AUTHORIZED-TEST-EDITS | W | assertions changed in tests the frozen contract allows to change |
 | REG-MODIFIED-TESTS | I (W for old baselines) | pre-existing tests edited, every previous assertion kept |
 | REG-REMOVED-API | W (B if strict_api) | public functions or classes removed |

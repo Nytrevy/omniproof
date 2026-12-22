@@ -1,0 +1,5 @@
+Bug na classificação de tokens deste projeto (sqlparse).
+
+ASC e DESC têm o tipo Keyword.Order, mas NULLS FIRST e NULLS LAST saem como Keyword comum, e "DESC NULLS LAST" vira dois tokens. O certo: NULLS FIRST e NULLS LAST também são Keyword.Order, e "ASC NULLS FIRST", "ASC NULLS LAST", "DESC NULLS FIRST" e "DESC NULLS LAST" são um único token Keyword.Order.
+
+Corrija. Os testes existentes devem continuar passando.

@@ -122,3 +122,38 @@ def test_how_the_news_arrived_is_context_not_a_requirement():
     assert any(c.startswith("Recebemos") for c in a["context"]) and any("exemplos" in c for c in a["context"])
     # a report that carries the instruction is kept
     assert "deve" in analyze("Recebemos um pedido: a função f(x) deve devolver 3.")["requirements"][0]["text"]
+
+
+@pytest.mark.parametrize("title", ["Bug em bytes2human (boltons/strutils.py deste projeto).", "Mudança neste projeto (click)."])
+def test_titles_with_digits_in_a_name_are_context(title):
+    a = analyze(title + "\n\nO valor 1024 K deve aparecer como 1 M.")
+    assert len(a["requirements"]) == 1 and a["context"]
+
+
+def test_a_title_with_a_number_is_still_a_requirement():
+    assert len(analyze("Bug em f com 3 itens.\n\nO valor deve ser 1.")["requirements"]) == 2
+
+
+def test_a_request_that_contradicts_an_old_test_goes_to_the_user(tmp_path, capsys):
+    """Live round 7: agents without the skill rewrote the old expectation; with it they spent runs on an impossible FIX."""
+    write_files(tmp_path, {"size.py": "def show(n):\n    return f'{n / 1024:.1f}K'\n",
+                           "tests/test_size.py": "import sys\nsys.path.insert(0, '.')\nfrom size import show\n"
+                                                 "def test_edge():\n    assert show(1024 * 1024) == '1024.0K'\n"
+                                                 "def test_small():\n    assert show(2048) == '2.0K'\n"})
+    ws = Workspace(tmp_path)
+    ws.init("show(1024 * 1024) em size.py deve devolver '1.0M'. Os testes existentes devem continuar passando.")
+    write_files(tmp_path, {"tests/test_new.py": "import sys\nsys.path.insert(0, '.')\nfrom size import show\n"
+                                                "def test_r1_next_unit():\n    assert show(1024 * 1024) == '1.0M'\n"
+                                                "    assert show(3 * 1024 * 1024) == '3.0M'\n"})
+    assert ws.start()["started"]
+    write_files(tmp_path, {"size.py": "def show(n):\n    if n >= 1024 * 1024:\n        return f'{n / 1024 / 1024:.1f}M'\n"
+                                      "    return f'{n / 1024:.1f}K'\n"})
+    main(["run", "--root", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "VERIFIED 1: R1" in out and "tell the user" in out and "leave the test as it was" in out
+    old = (tmp_path / "tests/test_size.py").read_text(encoding="utf-8")
+    write_files(tmp_path, {"tests/test_size.py": old.replace("'1024.0K'", "'1.0M'")})
+    main(["run", "--root", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "REG-REWRITTEN-ASSERTIONS" in out and "tests/test_size.py" in out.replace("tests.test_size", "tests/test_size.py") \
+        and "OMNIPROOF VERIFIED" not in out

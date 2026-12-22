@@ -405,9 +405,9 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None, tests_
                                     + "; ".join(detail)})
     if rewritten:
         findings.append({"severity": "blocking", "rule": "REG-REWRITTEN-ASSERTIONS",
-                         "message": f"{len(rewritten)} pre-existing test(s) lost or changed assertions — expectations were "
-                                    f"rewritten, which can hide a regression. If the behaviour change was requested, list the "
-                                    f"tests in the contract's allowed_test_edits before freezing: {rewritten[:10]}"})
+                         "message": f"{len(rewritten)} pre-existing test(s) lost or changed assertions: {rewritten[:10]}. Restore them; "
+                                    f"rewritten expectations can hide a regression. Only the user can allow the edit "
+                                    f"(allowed_test_edits in the contract)"})
     if authorized:
         findings.append({"severity": "warning", "rule": "REG-AUTHORIZED-TEST-EDITS",
                          "message": f"assertions changed in tests the frozen contract allows to change: {authorized[:10]}"})

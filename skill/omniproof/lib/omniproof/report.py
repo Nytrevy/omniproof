@@ -104,6 +104,17 @@ def next_action(status: str, findings: list[dict], pending: list[dict], runs_so_
         return {"action": "ESCALATE", "why": ("no verification runs left" if left == 0 else
                                               "the same blocking findings as the previous run")
                 + ": report the current state and the pending items to the user and let them decide.", "runs_left": left}
+    old_tests = {"REG-BROKEN-TESTS", "REG-REWRITTEN-ASSERTIONS"}
+    waiting = {p["id"] for p in pending}
+    blocking = {f.get("rule") for f in findings if f.get("severity") == "blocking"
+                and not (f.get("rule") == "AUD-NO-PROOF" and f.get("requirement") in waiting)}
+    if blocking and blocking <= old_tests and all("passed before now fail" in str(p.get("reason")) for p in pending):
+        # everything asked for is proven and only an old test disagrees. An agent cannot tell the user's real wish from
+        # a test alone, and "FIX" made it rewrite the test or burn runs
+        return {"action": "FIX", "why": "everything else is proven. If your change broke something, fix the code. If the old test "
+                "demands exactly what the request changes, leave the test as it was, stop, and tell the user: which test, "
+                "what it expects, what the request asks. They decide.", "old_test_conflict": True,
+                "items": sorted(blocking), "runs_left": left}
     todo = [f"{f['rule']}{' ('+f['requirement']+')' if f.get('requirement') else ''}" for f in findings
             if f.get("severity") == "blocking"]
     todo += [f"{p['id']} {p['status']}" for p in pending if not any(p["id"] in t for t in todo)]
