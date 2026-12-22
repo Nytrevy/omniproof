@@ -78,11 +78,12 @@ about keeping existing behaviour ("existing exports still work") pass before the
 - Adding requirements or checks is always allowed (re-freeze with a reason).
 
 ## Changing existing tests (`allowed_test_edits`)
-If a pre-existing test loses or changes an assertion, `REG-REWRITTEN-ASSERTIONS` blocks the result. Rewriting the
-expectation is the classic way to hide a regression. If the user **asked** for a behaviour change, list the tests
-before freezing:
+If a pre-existing test loses or changes something it checks (an assertion, an expected value, a `parametrize` row, the whole
+test), `start` refuses and `REG-REWRITTEN-ASSERTIONS` blocks the result. Rewriting the expectation is the classic way to hide a
+regression. Only the user can allow it, in their own words; asking for a behaviour change is not yet that permission:
 ```json
-"allowed_test_edits": ["tests/test_money.py::test_cents"]
+"allowed_test_edits": ["tests/test_money.py::test_cents"],
+"allowed_test_edits_reason": "user-approved: the old rounding test is wrong, change it"
 ```
 Patterns use shell-style wildcards. The list is frozen with the contract, and widening it later counts as weakening.
 Adding assertions to an existing test never needs permission.

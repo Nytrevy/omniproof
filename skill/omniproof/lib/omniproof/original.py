@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import os
 import re
-import tempfile
 import zipfile
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from . import regression
+from . import guard, regression
 from .util import sha256_file, sha256_text
 
 NAME = "original.zip"
@@ -74,16 +73,17 @@ class Original:
         return sorted(out)
 
     def weakened_tests(self, root: Path, allowed=()) -> list[str]:
-        """Existing tests that lost or changed an assertion since the copy was made (new assertions are fine)."""
-        files = [f for f in self.changed(root) if regression.test_like(f)]
-        if not files:
-            return []
-        with tempfile.TemporaryDirectory(prefix="omniproof-old-") as d, zipfile.ZipFile(self.path) as z:
-            z.extractall(d, files)
-            before = regression.test_assertions(Path(d), files)
-        now = regression.test_assertions(root, [f for f in files if (root / f).is_file()])
-        return sorted(k for k, a in before.items() if regression._lost(a, now.get(k, []))
-                      and not any(fnmatchcase(k, str(pat)) for pat in allowed))
+        """What existing tests lost since the copy was made: assertions, expected values, parametrize rows, whole tests
+        (additions are fine). The comparison is the one of the light mode, guard.py."""
+        files = [f for f in self.changed(root) if guard.is_test_file(f)]
+        out = []
+        if files:
+            with zipfile.ZipFile(self.path) as z:
+                for rel in files:
+                    old = z.read(rel).decode("utf-8-sig", "surrogateescape").replace("\r\n", "\n")
+                    out += [k for k, aliases in regression.lost_units(rel, old, guard.read(root / rel))
+                            if not any(fnmatchcase(a, str(pat)) for pat in allowed for a in aliases)]
+        return sorted(out)
 
     def rebuild(self, root: Path, config: dict, dest: Path, keep) -> list[str]:
         """The original project in `dest`, plus today's version of the files `keep(rel)` accepts (the new tests).

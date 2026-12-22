@@ -284,6 +284,40 @@ def choose(all_sites: list, limit: int, lines: set[int] | None = None) -> list[i
     return sorted({ranked[int(k * step)] for k in range(limit)})
 
 
+def import_path(root: Path, space: Path) -> str:
+    """PYTHONPATH for a copy of the project: its `src/` and root first, then the user's own entries moved into the copy.
+    Without it a package that is also installed was imported from site-packages and every fault "survived"."""
+    out = [str(space / "src")] if (space / "src").is_dir() else []
+    out.append(str(space))
+    for e in filter(None, os.environ.get("PYTHONPATH", "").split(os.pathsep)):
+        try:
+            e = str(space / Path(e).resolve().relative_to(root))
+        except (ValueError, OSError):
+            pass
+        if e not in out:
+            out.append(e)
+    return os.pathsep.join(out)
+
+
+def _loaded_from(source_rel: str, ws: Path, runner, env: dict) -> str | None:
+    """Where Python finds the module when that is outside the copy; None when it is the copy's, or unknown."""
+    parts = list(Path(source_rel).with_suffix("").parts)
+    parts = parts[1:] if parts and parts[0] == "src" else parts
+    parts = parts[:-1] if parts and parts[-1] == "__init__" else parts
+    if not parts or not all(p.isidentifier() for p in parts):
+        return None
+    code = "import importlib.util as u,sys; s=u.find_spec(sys.argv[1]); print(s.origin if s and s.origin else '')"
+    r = runner.run(["python", "-c", code, ".".join(parts)], cwd=ws, timeout=30, env_extra=env)
+    lines = [x.strip() for x in str(r.stdout or "").splitlines() if x.strip()] if r.exit_code == 0 else []
+    if not lines:
+        return None
+    try:
+        Path(lines[-1]).resolve().relative_to(ws.resolve())
+        return None
+    except (ValueError, OSError):
+        return lines[-1]
+
+
 def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_mutants: int = 6,
           timeout: float | None = None, baseline_source: str | None = None, extra_check=None,
           fallback_cmd=None, workers: int = 1) -> dict:
@@ -323,7 +357,7 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
         ws = tmp / "ws"
         shutil.copytree(root, ws, ignore=shutil.ignore_patterns(*ignore), symlinks=True)  # never follow links out of the project
         runner.allow_root(tmp)
-        env = {"PYTHONPATH": str(ws)}
+        env = {"PYTHONPATH": import_path(root, ws)}
         nm = root / "node_modules"
         if js and nm.is_dir() and not (ws / "node_modules").exists():
             try:  # dependencies are read, never mutated: link instead of copying them
@@ -352,7 +386,7 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
             _wt(space / source_rel, mutated)
             killed = False
             if cmd:
-                r = runner.run(cmd, cwd=space, timeout=per_timeout, env_extra={**env, "PYTHONPATH": str(space)})
+                r = runner.run(cmd, cwd=space, timeout=per_timeout, env_extra={**env, "PYTHONPATH": import_path(root, space)})
                 killed = r.timed_out or r.exit_code != 0
             if not killed and extra_check is not None:
                 killed = bool(extra_check(space))
@@ -373,6 +407,11 @@ def probe(root: Path, source_rel: str, test_cmd, runner, ignore: list[str], max_
                 done = [x for part in pool.map(work, range(workers)) for x in part]
         results = [r for _i, r in sorted(done, key=lambda x: x[0])]
         killed = sum(1 for r in results if r["killed"])
+        if not killed and cmd and source_rel.endswith(".py"):
+            where = _loaded_from(source_rel, ws, runner, env)
+            if where:  # an installed copy of the package wins over the project's: no fault was ever executed
+                return {"status": "unverifiable", "file": source_rel, "reason": f"the tests import another copy of it ({where}), "
+                        "so injected faults never ran; install the project in editable mode or set PYTHONPATH"}
         return {"status": "ok", "file": source_rel, "sites": len(all_sites), "scope": "changed lines" if lines is not None else "whole file",
                 "total": len(results),
                 "killed": killed, "ratio": round(killed / len(results), 3) if results else 0.0,

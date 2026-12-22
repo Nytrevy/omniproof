@@ -40,6 +40,9 @@ TITLE = re.compile(r"^((varios|alguns|several|some|multiple|two|three|dois|tres)
                    r"(em|no|na|nos|nas|do|da|dos|das|neste|nesta|in|with|of|to)\s+(?!.*(?<![a-z_0-9])\d)[^\"'`=:;]{1,110}$")
 TITLE_NOT = re.compile(r"\b(que|quando|se|when|if|that|which|devolv\w+|retorn\w+|returns?|gives?|da|mostr\w+|shows?|trav\w+|falh\w+|fails?|"
                        r"crash\w*|perd\w+|loses?|ignor\w+|nao|not|aparec\w+|fica\w*|sai|soma\w*|calcul\w+)\b(?!\s+\w+\s+projeto)")
+# the same with a name, a digit or "=" inside, when it is the request's first line and points at "this project"
+FIRST_LINE = re.compile(r"^(bugs?|erros?|falhas?|problemas?|issues?|errors?|failures?|problems?|mudancas?|melhorias?|changes?|improvements?)\s.{0,140}"
+                        r"\b(deste|neste|desse|nesse|this)\s+(projeto|repositorio|project|repo|repository)\b[^\"]{0,80}$")
 ASIDE = re.compile(r"^((obs|observacao|nota|note|ps)\b.{0,160}\b(ja falha\w*|already fail\w*)\b.*|"
                    r"(pode )?(ignorar?|ignore)\s+(esse|este|esta|essa|isso|that|this|it)(\s+(testes?|tests?|falhas?|failures?))?)$")
 # how the news arrived, or the line that introduces a list of examples: nothing to prove in the sentence itself, and agents
@@ -355,6 +358,10 @@ def analyze(text: str) -> dict:
         is_mand = re.search(strip_accents(MANDATORY), c) is not None
         if not item and not is_mand and (ASIDE.match(c) or (TITLE.match(c) and not TITLE_NOT.search(c.split(" ", 2)[-1]))):
             context.append(clause)  # shown by `init`, never dropped in silence; it also stays in "task"
+            continue
+        if i == 1 and not item and not is_mand and FIRST_LINE.match(c) and re.match(r"[^\n]+\n\s*\n\s*\S", text.strip()) \
+                and not re.search(r"\b(que|quando|se|when|if|that|which)\b", c):
+            context.append(clause)
             continue
         if not item and not is_mand and NARRATIVE.match(c):
             context.append(clause)

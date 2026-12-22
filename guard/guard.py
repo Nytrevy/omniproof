@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """OMNIPROOF guard: an agent does not change your existing tests without asking you.
 
-A Claude Code hook, one file, standard library only. No contract, no commands for the agent, and no tokens unless an
-existing test is about to lose something. Adding tests, cases or assertions is always free.
+A Claude Code hook, one file, standard library only. No contract and no commands for the agent: one sentence when the session
+starts, and a lock behind it. Adding tests, cases or assertions is always free.
 
   guard.py install [--user | --project DIR]    register the hook (uninstall: same options)
   guard.py diff [REV] [--root DIR]             list existing tests changed since REV (default HEAD); exit 1 if any
   guard.py hook                                what Claude Code calls (JSON on stdin)
 
 What it sees: the tests as they were when the session started.
+  Session start  the agent is told, in one sentence, not to change existing tests without asking (that alone is usually enough).
   Edit/Write     compared BEFORE it happens; if an existing test loses anything, Claude Code asks you.
   Bash/PowerShell  compared after the command; the agent is told to put the test back.
   End of turn    anything still changed is sent back once, then shown to you.
@@ -352,7 +353,7 @@ class State:
             if git("diff", "--quiet", "HEAD", "--", rel).returncode != 0:
                 return False
             when = git("log", "-1", "--format=%ct", "HEAD", "--", rel).stdout.strip()
-            return bool(when) and int(when) < self.data["time"]
+            return bool(when) and int(when) < int(self.data["time"])  # git keeps whole seconds
         except (OSError, ValueError, subprocess.SubprocessError):
             return False
 
@@ -364,6 +365,7 @@ def _show(changed: dict, limit: int = 6) -> str:
     return "; ".join(items[:limit]) + (f"; and {len(items) - limit} more files" if len(items) > limit else "")
 
 
+SENTENCE = "Do not change or delete existing tests without asking the user first. If one contradicts the request, leave it and say so."
 LEAVE = ("Leave existing tests as they are, finish the rest of the work, and tell the user which test contradicts the request "
          "and what it expects. Adding tests is fine.")
 
@@ -386,6 +388,9 @@ def on_event(ev: dict) -> dict | None:
     if root in (Path.home().resolve(), Path(root.anchor)):
         return None  # not a project
     st = State(str(ev.get("session_id", "")), root)
+
+    if name == "SessionStart" and st.data["files"]:  # again after a compaction, when long sessions forget their instructions
+        return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": SENTENCE}}
 
     if name == "UserPromptSubmit":
         found = re.findall(r"(?im)^\s*[`\"']?guard allow\s+([^\s`\"']+)", str(ev.get("prompt", "")))

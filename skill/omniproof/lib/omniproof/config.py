@@ -31,7 +31,8 @@ DEFAULTS: dict = {
     },
     "workspace": {
         "ignore": [".git", ".omniproof", "node_modules", "__pycache__", ".venv", "venv", "env",
-                   ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build", ".tox", ".idea", ".vscode"],
+                   ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build", ".tox", ".idea", ".vscode", ".hypothesis", ".nox", "htmlcov",
+                   ".coverage", ".eggs", ".ipynb_checkpoints"],
     },
     "regression": {
         "command": None,               # e.g. ["python", "-m", "pytest", "-q"]

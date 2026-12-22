@@ -310,9 +310,14 @@ def _dispatch(args) -> int:
             rv = res["review"]
             if not res["started"]:
                 if res.get("weakened"):
-                    _out("not started: these existing tests lost or changed an assertion since `init`: "
+                    _out("not started: these existing tests lost or changed something they check since `init`: "
                          + ", ".join(res["weakened"][:8]) + ". Restore them and put new cases in new tests. If the request "
-                         "contradicts one, leave it as it was and tell the user", False)
+                         "contradicts one, leave it as it was, go on with the rest and tell the user at the end", False)
+                elif res.get("not_allowed"):
+                    _out("not started: only the user can allow changes to existing tests (" + ", ".join(map(str, res["not_allowed"][:6]))
+                         + "). Remove `allowed_test_edits` and put those tests back as they were; at the end tell the user which test "
+                         "contradicts the request. Only if the user themself said that these tests may change: "
+                         "\"allowed_test_edits_reason\": \"user-approved: <their words>\"", False)
                 elif res.get("already_passing"):
                     _out("not started: these requirements already pass before the work, so their checks prove nothing: "
                          + ", ".join(res["already_passing"]) + ". Make the tests check the NEW behaviour, or mark "

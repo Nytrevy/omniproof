@@ -158,6 +158,12 @@ def freeze(contract_path: Path, lock_path: Path, reason: str = "") -> dict:
     return entry
 
 
+def user_approved(reason) -> bool:
+    """`user-approved: <their words>`: a statement attributed to the user, always shown in the report."""
+    head, _, words = str(reason or "").strip().partition(":")
+    return head.strip().lower() == "user-approved" and len(words.strip()) >= 3
+
+
 def weakening(old: dict, new: dict) -> list[str]:
     """Describe how `new` proves less than `old` (removed requirements/checks, mandatory->optional)."""
     out = []

@@ -160,7 +160,7 @@ def project(tmp_path):
             self.test.write_text(t.replace(old, new), encoding="utf-8")
 
     p = P()
-    assert p.send("SessionStart") is None
+    assert p.send("SessionStart")["hookSpecificOutput"]["additionalContext"] == guard.SENTENCE
     return p
 
 
@@ -248,7 +248,7 @@ def test_the_user_can_allow_in_the_chat_but_the_agent_cannot(project):
 
 def test_sessions_do_not_share_memory(project):
     project.put("assert r == 2", "assert r == 5")
-    assert project.send("SessionStart", session="s2") is None
+    project.send("SessionStart", session="s2")
     assert project.send("Stop", session="s2") is None
     assert project.send("Stop", session="s1")["decision"] == "block"
 
@@ -309,6 +309,17 @@ def test_diff_for_ci_and_other_agents(project):
     r = run("diff", "HEAD", cwd=project.path)
     assert r.returncode == 1 and "tests/test_m.py: test_one" in r.stdout
     assert run("diff", "no-such-rev", cwd=project.path).returncode == 2
+
+
+def test_a_project_without_tests_hears_nothing(tmp_path):
+    r = subprocess.run([sys.executable, str(GUARD), "hook"], input=json.dumps({"hook_event_name": "SessionStart", "session_id": "x"}).encode(),
+                       capture_output=True, env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "OMNIPROOF_GUARD_DIR": str(tmp_path / "s")})
+    assert r.returncode == 0 and r.stdout == b""
+
+
+def test_the_skill_carries_the_same_file():
+    twin = GUARD.parent.parent / "skill/omniproof/lib/omniproof/guard.py"
+    assert twin.read_bytes() == GUARD.read_bytes(), "copy guard/guard.py over the skill's copy"
 
 
 def test_plugin_registers_the_same_events():

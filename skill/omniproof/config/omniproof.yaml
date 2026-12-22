@@ -19,7 +19,8 @@ runner:                       # commands run WITHOUT a shell, with a secret-free
 
 workspace:
   ignore: [.git, .omniproof, node_modules, __pycache__, .venv, venv, env, .pytest_cache, .mypy_cache,
-           .ruff_cache, dist, build, .tox, .idea, .vscode]
+           .ruff_cache, dist, build, .tox, .idea, .vscode, .hypothesis, .nox, htmlcov, .coverage, .eggs,
+           .ipynb_checkpoints]
 
 regression:
   command: null               # e.g. [python, -m, pytest, -q]  (pytest gets per-test tracking automatically)

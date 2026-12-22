@@ -312,6 +312,9 @@ class Workspace:
             skip = want and bool(failed) and bool(self.config["regression"].get("fail_fast", True))
             cur = regression.snapshot(self.root, self.config, self.runner, with_tests=want and not skip, base=base)
             cmp = regression.compare(base, cur, self.config, contract.get("allowed_test_edits"), tests_skipped=skip)
+            for f in cmp["findings"]:
+                if f["rule"] == "REG-AUTHORIZED-TEST-EDITS":
+                    f["message"] += f" ({contract.get('allowed_test_edits_reason') or 'the contract gives no approval of the user'})"
             if skip:
                 cmp["suite_skipped"] = failed[:10]
             changed = cmp["changed"] + cmp["added"]
@@ -553,6 +556,9 @@ class Workspace:
         if not rv["ok"] and not accept_weak:
             return {"started": False, "review": rv, "broken": []}
         orig = self._original()
+        raw0 = read_json(self.contract_path) or {}
+        if raw0.get("allowed_test_edits") and not C.user_approved(raw0.get("allowed_test_edits_reason")):
+            return {"started": False, "review": rv, "broken": [], "not_allowed": list(raw0["allowed_test_edits"])}
         weakened = self._weakened_before_start(orig)
         if weakened:
             return {"started": False, "review": rv, "broken": [], "weakened": weakened}

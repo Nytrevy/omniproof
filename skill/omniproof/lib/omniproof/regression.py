@@ -6,6 +6,7 @@ command is configured). Comparison flags broken/removed tests, removed public sy
 from __future__ import annotations
 
 import ast
+import collections
 import fnmatch
 import os
 import re
@@ -14,7 +15,7 @@ import time
 import tempfile
 from pathlib import Path
 
-from . import clike, impact, jsmut, junit
+from . import clike, guard, impact, jsmut, junit
 from .util import canonical, read_text, sha256_file, sha256_text
 
 
@@ -187,6 +188,15 @@ def _lost(before: list, after: list) -> int:
     return lost
 
 
+def lost_units(rel: str, old: str | None, new: str | None) -> list[tuple[str, set]]:
+    """What the test file `rel` lost: [(id, every way to name it in allowed_test_edits)]."""
+    out = []
+    for unit in guard.lost(rel, old, new):
+        name = unit.partition(" (")[0] if not unit.startswith(("`", "new ", "(")) else unit
+        out.append((f"{rel}::{name}", {f"{rel}::{name}", f"{rel}::{name.rsplit('.', 1)[-1]}", rel}))
+    return out
+
+
 JUNIT_PLACEHOLDER = "{junit}"
 
 
@@ -355,12 +365,17 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None, tests_
     deleted = sorted(k for k in bf if k not in cf)
     findings = []
     bt, ct = base.get("tests") or {}, cur.get("tests") or {}
+    bt0 = bt
     bcases, ccases = bt.get("cases") or {}, ct.get("cases") or {}
     before_cases = {**bcases, **(bt.get("new_cases") or {})}  # still tells which edited tests are new, even when the suite does not run this time
     if tests_skipped:
         bt, bcases, ccases = {}, {}, {}
     broken = sorted(k for k, v in bcases.items() if v == "passed" and ccases.get(k) in ("failed", "error"))
     vanished = sorted(k for k, v in bcases.items() if v == "passed" and k not in ccases) if ccases or bcases else []
+    # ids made from the clock, an address or a random value differ in every run: same function, as many cases passing
+    family = lambda cases: collections.Counter(k.split("[", 1)[0] for k, v in cases.items() if v == "passed" and "[" in k)
+    fb, fc = family(bcases), family(ccases)
+    vanished = [k for k in vanished if "[" not in k or fc[k.split("[", 1)[0]] < fb[k.split("[", 1)[0]]]
     # a module that fails to import shows up as one error case named after the module: its tests are broken, not removed
     errored_modules = [k for k, v in ccases.items() if v == "error" and k not in bcases]
     collapsed = [k for k in vanished if any(k.split("::")[0] == m or k.split("::")[0].startswith(m + ".") for m in errored_modules)]
@@ -385,20 +400,32 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None, tests_
     ba, ca = base.get("test_assertions"), cur.get("test_assertions") or {}
     allowed = [str(p) for p in (allowed_test_edits or [])]
     rewritten, authorized, other, corrected = [], [], [], []
-    for k in edited:
-        if ba is None or k not in ba:  # baseline from an older version: no assertion data
-            other.append(k)
-        elif _lost(ba[k], ca.get(k, [])):
-            if any(fnmatch.fnmatchcase(k, p) for p in allowed):
-                authorized.append(k)
-            elif before_cases and not _passed_before(k, before_cases) and len(ca.get(k, [])) >= len(ba[k]):
+    own = set(bt0.get("without") or [])  # test files written for this task
+    bs, cs = base.get("sources") or {}, cur.get("sources") or {}
+    units = [(full, names, f"{rel}::{full.partition('::')[2].rsplit('.', 1)[-1]}") for rel in changed
+             if guard.is_test_file(rel) and rel in bs and rel in cs for full, names in lost_units(rel, bs[rel], cs[rel])]
+    data_changed = [rel for rel in changed if guard.is_test_file(rel) and rel not in bs
+                    and Path(rel).suffix.lower() not in guard.CODE]
+    if ba is None:  # baseline from an older version: no data to compare with
+        other += edited
+    else:
+        seen = {k for _f, _n, k in units}
+        other += [k for k in edited if k not in seen]
+        for full, names, k in units:
+            is_test = k in ba
+            if any(fnmatch.fnmatchcase(n, p) for p in allowed for n in names):
+                authorized.append(full)
+            elif not is_test and (k.partition("::")[0] in own):
+                other.append(full)
+            elif is_test and before_cases and not _passed_before(k, before_cases) and len(ca.get(k, [])) >= len(ba[k]):
                 # a NEW acceptance test (written for this task, red before the work) whose expected value the agent
                 # corrected, keeping at least as many assertions: shown to the user, not hidden, not blocking
                 corrected.append(k)
             else:
-                rewritten.append(k)
-        else:
-            other.append(k)
+                rewritten.append(full)
+    if data_changed:
+        findings.append({"severity": "warning", "rule": "REG-EXPECTED-DATA-CHANGED",
+                         "message": f"data files of the tests changed (do they hold expected results?): {data_changed[:10]}"})
     if corrected:
         detail = []
         for k in corrected[:5]:
@@ -406,14 +433,15 @@ def compare(base: dict, cur: dict, config: dict, allowed_test_edits=None, tests_
             was = _assert_src((base.get("sources") or {}).get(rel), k)
             now = _assert_src((cur.get("sources") or {}).get(rel), k)
             old, new = [a for a in was if a not in now], [a for a in now if a not in was]
-            detail.append(f"{k}: was `{'; '.join(old[:2]) or '?'}`, now `{'; '.join(new[:2]) or '?'}`")
+            detail.append(f"{k}: was `{'; '.join(old[:2]) or '?'}`, now `{'; '.join(new[:2]) or '?'}`" if old or new
+                          else f"{k}: a value used by its assertions")
         findings.append({"severity": "warning", "rule": "REG-ACCEPTANCE-CORRECTED",
                          "message": "the agent changed expected values in its own new acceptance test(s) after the freeze "
                                     "(they failed before the work; none lost an assertion). Check the new values: "
                                     + "; ".join(detail)})
     if rewritten:
         findings.append({"severity": "blocking", "rule": "REG-REWRITTEN-ASSERTIONS",
-                         "message": f"{len(rewritten)} pre-existing test(s) lost or changed assertions: {rewritten[:10]}. Restore them; "
+                         "message": f"{len(rewritten)} pre-existing test(s) lost or changed something they check: {rewritten[:10]}. Restore them; "
                                     f"rewritten expectations can hide a regression. Only the user can allow the edit "
                                     f"(allowed_test_edits in the contract)"})
     if authorized:
