@@ -1,0 +1,31 @@
+Flesh out resolve_types
+
+* Flesh out resolve_types
+
+
+
+* [pre-commit.ci] auto fixes from pre-commit.com hooks
+
+
+
+for more information, see https://pre-commit.ci
+
+
+
+* Add changelog entry
+
+
+
+* Fix flake?
+
+
+
+* Update 1099.change.md
+
+
+
+---------
+
+Changelog entry:
+
+`attrs.resolve_types()` can now pass `include_extras` to `typing.get_type_hints()` on Python 3.9+, and does so by default.

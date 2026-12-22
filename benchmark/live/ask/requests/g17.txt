@@ -1,0 +1,7 @@
+Treat `UNSET` in a `default_map` as absent
+
+Changelog entry:
+
+-   Treat ``Sentinel.UNSET`` values in a ``default_map`` as absent, so they fall
+    through to the next default source instead of being used as the value.
+    :issue:`3224` :pr:`3240`

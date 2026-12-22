@@ -1,0 +1,1 @@
+urlutils: keep port 0, drop rejected links without text, normalize and keep IPv6 in navigate, reclassify re-registered schemes

@@ -1,0 +1,11 @@
+Fix validate.Email to accept IDNs
+
+* Fix validate.Email to accept IDNs
+
+* Fix typo
+
+Changelog entry:
+
+- `marshmallow.validate.URL` and `marshmallow.validate.Email` accept Internationalized Domain Names (IDNs) (:issue:`2821`, :issue:`2936`).
+ `marshmallow.validate.Email` also correctly rejects IDN domains with leading/trailing hyphens.
+- Typing: Fix typing of ``nested`` in `marshmallow.fields.Nested` (:pr:`2935`).

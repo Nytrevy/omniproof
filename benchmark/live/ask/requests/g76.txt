@@ -1,0 +1,3 @@
+Make Converter (including pipe) correctly infer the return type
+
+When running in adapter mode.

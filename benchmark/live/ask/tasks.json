@@ -1,0 +1,1140 @@
+[
+{
+"t": "g2",
+"repo": "packaging",
+"c": "1277904",
+"tests": [
+"tests/test_tags.py"
+],
+"chars": 305,
+"fails_before": 4,
+"passes_after": 166,
+"fails_after": 0,
+"hidden": [
+"tests/test_tags.py::TestManylinuxPlatform::test_linux_platforms_32_64bit_on_64bit_os[linux-aarch64-True-expected3]",
+"tests/test_tags.py::TestManylinuxPlatform::test_linux_platforms_manylinux2014_armhf_abi[aarch64-armv8l]",
+"tests/test_tags.py::TestManylinuxPlatform::test_linux_platforms_manylinux2014_armhf_abi[armv8l-armv8l]",
+"tests/test_tags.py::TestManylinuxPlatform::test_linux_platforms_musllinux[cross-aarch64-armv8l-musl_version1]"
+]
+},
+{
+"t": "g3",
+"repo": "more-itertools",
+"c": "53b2aee",
+"tests": [
+"tests/test_more.py"
+],
+"chars": 31,
+"fails_before": 2,
+"passes_after": 509,
+"fails_after": 0,
+"hidden": [
+"tests/test_more.py::PowersetOfSetsTests::test_hash_count",
+"tests/test_more.py::PowersetOfSetsTests::test_simple"
+]
+},
+{
+"t": "g5",
+"repo": "more-itertools",
+"c": "b64e30f",
+"tests": [
+"tests/test_more.py"
+],
+"chars": 16,
+"fails_before": 4,
+"passes_after": 459,
+"fails_after": 1,
+"hidden": [
+"tests/test_more.py::GrayProductTests::test_basic",
+"tests/test_more.py::GrayProductTests::test_errors",
+"tests/test_more.py::GrayProductTests::test_vs_product"
+]
+},
+{
+"t": "g6",
+"repo": "validators",
+"c": "aa93867",
+"tests": [
+"tests/test_hostname.py"
+],
+"chars": 314,
+"fails_before": 1,
+"passes_after": 32,
+"fails_after": 0,
+"hidden": [
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[12.12.12.12:$#-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[123.123.123.123:99999-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[123.5.-12.88:8080-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[127.0.0.1:-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[4-oh-4:@.com-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[[0:&:b:c:@:e:f:::9999-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[[0:0:0:0:0:ffff:1.2.3.4]:-65538-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[[::1]:[22]-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[[dead:beef:0:-:0:-:42:1]:5731-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[_example.com:0-False-True]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[example.com:-4444-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[kr\\xe4uter.com.:81_00-True-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[lab-01a-note._com_.com:404-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[this-pc-is-sh*t-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[ubuntu-pc:443080-False-False]",
+"tests/test_hostname.py::test_returns_failed_validation_on_invalid_hostname[xn----gtbspbbmkef.xn--p1ai:65538-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[12.12.12.12:5353-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[123.123.123.123:9090-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[123.5.77.88:31000-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[127.0.0.1:43512-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[4-oh-4-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[[0:0:0:0:0:ffff:1.2.3.4]:80-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[[0:a:b:c:d:e:f::]:53-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[[::1]:22-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[[dead:beef:0:0:0:0000:42:1]:5731-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[_example.com-False-True]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[example.com:4444-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[kr\\xe4uter.com.-True-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[lab-01a-notebook:404-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[this-pc-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[ubuntu-pc:443-False-False]",
+"tests/test_hostname.py::test_returns_true_on_valid_hostname[xn----gtbspbbmkef.xn--p1ai:65535-False-False]"
+]
+},
+{
+"t": "g7",
+"repo": "packaging",
+"c": "9c652e4",
+"tests": [
+"tests/test_pylock_select.py"
+],
+"chars": 332,
+"fails_before": 5,
+"passes_after": 25,
+"fails_after": 0,
+"hidden": [
+"tests/test_pylock_select.py::test_prefer_sdist_predicate[compatible-wheel-no-sdist]",
+"tests/test_pylock_select.py::test_prefer_sdist_predicate[compatible-wheel-predicate-false]",
+"tests/test_pylock_select.py::test_prefer_sdist_predicate[sdist-only-predicate-false]",
+"tests/test_pylock_select.py::test_prefer_sdist_predicate[sdist-predicate-true-incompatible-wheel]",
+"tests/test_pylock_select.py::test_prefer_sdist_predicate[sdist-predicate-true]"
+]
+},
+{
+"t": "g9",
+"repo": "click",
+"c": "4f9086b",
+"tests": [
+"tests/test_testing.py"
+],
+"chars": 373,
+"fails_before": 1,
+"passes_after": 29,
+"fails_after": 0,
+"hidden": [
+"tests/test_testing.py::test_pdb_uses_real_streams"
+]
+},
+{
+"t": "g10",
+"repo": "click",
+"c": "2cc7244",
+"tests": [
+"tests/test_formatting.py",
+"tests/test_options.py"
+],
+"chars": 202,
+"fails_before": 2,
+"passes_after": 110,
+"fails_after": 0,
+"hidden": [
+"tests/test_options.py::test_hide_false_default_boolean_flag_value[False]"
+]
+},
+{
+"t": "g13",
+"repo": "marshmallow",
+"c": "82d27e7",
+"tests": [
+"tests/base.py",
+"tests/test_deserialization.py",
+"tests/test_serialization.py"
+],
+"chars": 30,
+"fails_before": 17,
+"passes_after": 475,
+"fails_after": 0,
+"hidden": [
+"tests/test_deserialization.py::TestDeserializingNone::test_fields_allow_none_deserialize_to_none[<lambda>1]",
+"tests/test_deserialization.py::TestDeserializingNone::test_fields_allow_none_deserialize_to_none[<lambda>2]",
+"tests/test_deserialization.py::TestDeserializingNone::test_fields_dont_allow_none_by_default[<lambda>1]",
+"tests/test_deserialization.py::TestDeserializingNone::test_fields_dont_allow_none_by_default[<lambda>2]",
+"tests/test_deserialization.py::TestFieldDeserialization::test_enum_field_invalid_value",
+"tests/test_deserialization.py::TestFieldDeserialization::test_integerenum_field_deserialization",
+"tests/test_deserialization.py::TestFieldDeserialization::test_integerenum_field_invalid_value",
+"tests/test_deserialization.py::TestFieldDeserialization::test_integerenum_field_not_integer",
+"tests/test_deserialization.py::TestFieldDeserialization::test_invalid_datetime_deserialization[12-22-2026 14:31:24]",
+"tests/test_deserialization.py::TestFieldDeserialization::test_invalid_datetime_deserialization[14:31:24 2026-12-22]",
+"tests/test_deserialization.py::TestFieldDeserialization::test_stringenum_field_deserialization",
+"tests/test_deserialization.py::TestFieldDeserialization::test_stringenum_field_invalid_value",
+"tests/test_deserialization.py::TestFieldDeserialization::test_stringenum_field_not_string",
+"tests/test_deserialization.py::test_required_field_failure[<lambda>1]",
+"tests/test_deserialization.py::test_required_field_failure[<lambda>2]",
+"tests/test_serialization.py::TestFieldSerialization::test_all_fields_serialize_none_to_none[<lambda>1]",
+"tests/test_serialization.py::TestFieldSerialization::test_all_fields_serialize_none_to_none[<lambda>2]",
+"tests/test_serialization.py::TestFieldSerialization::test_integerenum_field_serialization",
+"tests/test_serialization.py::TestFieldSerialization::test_stringenum_field_serialization"
+]
+},
+{
+"t": "g14",
+"repo": "sqlparse",
+"c": "1a3bfbd",
+"tests": [
+"tests/test_split.py"
+],
+"chars": 233,
+"fails_before": 1,
+"passes_after": 41,
+"fails_after": 0,
+"hidden": [
+"tests/test_split.py::test_split_begin_end_semicolons"
+]
+},
+{
+"t": "g15",
+"repo": "validators",
+"c": "4973c49",
+"tests": [
+"tests/crypto_addresses/test_eth_address.py"
+],
+"chars": 1312,
+"fails_before": 1,
+"passes_after": 17,
+"fails_after": 0,
+"hidden": [
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x742d35Cc6634C0532925a3b844Bc454e4438f44]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x742d35Cc6634C0532925a3b844Bc454e4438f44g]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x7Fb21a171205f3B8d8E4d88A2d2f8A56E45DdB5c]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x7c8EE9977c6f96b6b9774b3e8e4Cc9B93B12b2c72]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x7c8EE9977c6f96b6b9774b3e8e4Cc9B93B12b2c7g]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x7c8EE9977c6f96b6b9774b3e8e4Cc9B93B12b2c]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x80fBD7F8B3f81D0e1d6EACAb69AF104A6508AFB1]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0xAbcdefg1234567890Abcdefg1234567890Abcdefg]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[validators.eth]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x1234567890123456789012345678901234567890]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x57Ab1ec28D129707052df4dF418D58a2D46d5f51]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x5AEDA56215b167893e80B4fE645BA6d5Bab767DE]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x742d35Cc6634C0532925a3b844Bc454e4438f44e]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x8ba1f109551bd432803012645ac136ddd64dba72]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x9cc14ba4f9f68ca159ea4ebf2c292a808aaeb598]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]"
+]
+},
+{
+"t": "g17",
+"repo": "click",
+"c": "6de2121",
+"tests": [
+"tests/test_defaults.py"
+],
+"chars": 246,
+"fails_before": 1,
+"passes_after": 34,
+"fails_after": 0,
+"hidden": [
+"tests/test_defaults.py::test_unset_in_default_map"
+]
+},
+{
+"t": "g20",
+"repo": "validators",
+"c": "f1acf4f",
+"tests": [
+"tests/test_cron.py"
+],
+"chars": 680,
+"fails_before": 1,
+"passes_after": 26,
+"fails_after": 0,
+"hidden": [
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[& * * & * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[*",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[* * * * * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[* * * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[*/15 0,6,12,24 * * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[*/5 * *-1 * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[*/5 25 * * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[0 */0 * * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[0 12 * * 8]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[0 12 32 * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[10-* * * * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[30-20 * * * *]",
+"tests/test_cron.py::test_returns_failed_validation_on_invalid_cron[32-30 * * * *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[* * * * *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[*/15 0,6,12,18 * * *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[*/5 * * * *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[*/61 * * * *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[0 */3 * * *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[0 0 * * *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[0 0 1 1 *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[0 12 * * 0]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[0 12 * 1-6 1-5]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[0 12 1 */2 *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[0 3-6 * * *]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[15 5 * * 1,3,5]",
+"tests/test_cron.py::test_returns_true_on_valid_cron[30 3 * * 1-5]"
+]
+},
+{
+"t": "g21",
+"repo": "boltons",
+"c": "d885f05",
+"tests": [
+"tests/test_ioutils.py"
+],
+"chars": 111,
+"fails_before": 3,
+"passes_after": 95,
+"fails_after": 0,
+"hidden": [
+"tests/test_ioutils.py::TestMultiFileReader::test_read_zero_and_negative",
+"tests/test_ioutils.py::TestSpooledBytesIO::test_readline_zero_length",
+"tests/test_ioutils.py::TestSpooledStringIO::test_rollover_after_readline_keeps_position"
+]
+},
+{
+"t": "g22",
+"repo": "packaging",
+"c": "2d873eb",
+"tests": [
+"tests/test_metadata.py"
+],
+"chars": 776,
+"fails_before": 12,
+"passes_after": 342,
+"fails_after": 0,
+"hidden": [
+"tests/test_metadata.py::TestMetadata::test_invalid_summary[Hello\\rAgain]",
+"tests/test_metadata.py::TestMetadata::test_invalid_summary[Hello\\u2028Again]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\r]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\u2028]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\u2029]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\x0b]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\x0c]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\x1c]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\x1d]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\x1e]",
+"tests/test_metadata.py::TestMetadataWriting::test_headers_fold_every_line_boundary[\\x85]",
+"tests/test_metadata.py::TestMetadataWriting::test_write_metadata_with_carriage_return"
+]
+},
+{
+"t": "g24",
+"repo": "packaging",
+"c": "0019d11",
+"tests": [
+"tests/property/test_ranges_pubgrub.py",
+"tests/property/test_ranges_set_relations.py",
+"tests/test_ranges.py"
+],
+"chars": 48,
+"fails_before": 34,
+"passes_after": 178,
+"fails_after": 0,
+"hidden": [
+"tests/test_ranges.py::TestSetAlgebra::test_difference",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_allows_mismatched_policy",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_excludes_only_named_literal",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_keeps_minuend_prerelease_policy",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_method_matches_operator",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_minuend_with_reject_literal",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_punches_hole",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_with_empty_is_self",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_with_empty_preserves_arbitrary",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_with_empty_preserves_literals",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_with_full_is_empty",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_with_literals",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_with_self_is_empty",
+"tests/test_ranges.py::TestSetAlgebra::test_difference_wrong_type_raises",
+"tests/test_ranges.py::TestSetRelations::test_disjoint_false",
+"tests/test_ranges.py::TestSetRelations::test_disjoint_higher_range_on_left",
+"tests/test_ranges.py::TestSetRelations::test_disjoint_nonempty_excludes_subset",
+"tests/test_ranges.py::TestSetRelations::test_disjoint_shared_inclusive_endpoint",
+"tests/test_ranges.py::TestSetRelations::test_empty_is_subset_of_everything",
+"tests/test_ranges.py::TestSetRelations::test_everything_is_subset_of_full",
+"tests/test_ranges.py::TestSetRelations::test_full_arbitrary_matches_algebra",
+"tests/test_ranges.py::TestSetRelations::test_literal_range_subset_matches_algebra",
+"tests/test_ranges.py::TestSetRelations::test_literal_ranges_disjoint",
+"tests/test_ranges.py::TestSetRelations::test_multi_interval_subset",
+"tests/test_ranges.py::TestSetRelations::test_nonempty_not_subset_of_empty",
+"tests/test_ranges.py::TestSetRelations::test_policy_mismatch_raises",
+"tests/test_ranges.py::TestSetRelations::test_prerelease_excluding_policy_matches_algebra",
+"tests/test_ranges.py::TestSetRelations::test_subset_false",
+"tests/test_ranges.py::TestSetRelations::test_subset_partial_overlap_false",
+"tests/test_ranges.py::TestSetRelations::test_subset_reflexive",
+"tests/test_ranges.py::TestSetRelations::test_subset_true",
+"tests/test_ranges.py::TestSetRelations::test_superset_mirrors_subset",
+"tests/test_ranges.py::TestSetRelations::test_wrong_type_raises"
+]
+},
+{
+"t": "g26",
+"repo": "click",
+"c": "948d7a7",
+"tests": [
+"tests/test_options.py"
+],
+"chars": 234,
+"fails_before": 25,
+"passes_after": 118,
+"fails_after": 0,
+"hidden": [
+"tests/test_options.py::test_show_default_precedence[False-False-extra_value4-False]",
+"tests/test_options.py::test_show_default_precedence[False-None-extra_value3-False]",
+"tests/test_options.py::test_show_default_precedence[False-True-extra_value5-True]",
+"tests/test_options.py::test_show_default_precedence[False-one-extra_value9-True]",
+"tests/test_options.py::test_show_default_precedence[None-False-extra_value1-False]",
+"tests/test_options.py::test_show_default_precedence[None-None-extra_value0-False]",
+"tests/test_options.py::test_show_default_precedence[None-True-extra_value2-True]",
+"tests/test_options.py::test_show_default_precedence[True-False-extra_value7-False]",
+"tests/test_options.py::test_show_default_precedence[True-None-extra_value6-True]",
+"tests/test_options.py::test_show_default_precedence[True-True-extra_value8-True]"
+]
+},
+{
+"t": "g28",
+"repo": "mistune",
+"c": "96d0f57",
+"tests": [
+"tests/test_security_formatting.py"
+],
+"chars": 45,
+"fails_before": 1,
+"passes_after": 1,
+"fails_after": 0,
+"hidden": [
+"tests/test_security_formatting.py::TestFormattingSecurity::test_repeated_formatting_pairs_return_quickly"
+]
+},
+{
+"t": "g29",
+"repo": "click",
+"c": "546f285",
+"tests": [
+"tests/test_defaults.py",
+"tests/test_options.py"
+],
+"chars": 235,
+"fails_before": 7,
+"passes_after": 584,
+"fails_after": 0,
+"hidden": [
+"tests/test_defaults.py::test_default_map_with_callable_flag_value[None-args0-_Marker]",
+"tests/test_options.py::test_callable_flag_value_get_default_override[opt_params0-True-Class1]",
+"tests/test_options.py::test_callable_flag_value_get_default_override[opt_params1-True-upper]",
+"tests/test_options.py::test_callable_flag_value_not_instantiated[opt_params0-args0-Class1]",
+"tests/test_options.py::test_callable_flag_value_not_instantiated[opt_params2-args2-<class 'test_options.Class1'>]",
+"tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params3-opt2_params3-args3-<class 'test_options.Class1'>]",
+"tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params8-opt2_params8-args8-Class1]"
+]
+},
+{
+"t": "g30",
+"repo": "packaging",
+"c": "9f5249f",
+"tests": [
+"tests/test_metadata.py"
+],
+"chars": 870,
+"fails_before": 10,
+"passes_after": 299,
+"fails_after": 0,
+"hidden": [
+"tests/test_metadata.py::TestMetadata::test_pep808_dynamic_with_static_values",
+"tests/test_metadata.py::TestMetadata::test_valid_metadata_version[2.6]"
+]
+},
+{
+"t": "g31",
+"repo": "packaging",
+"c": "349abfa",
+"tests": [
+"tests/test_dependency_groups.py"
+],
+"chars": 442,
+"fails_before": 2,
+"passes_after": 37,
+"fails_after": 0,
+"hidden": [
+"tests/test_dependency_groups.py::test_malformed_group_entries_are_not_cached_on_resolver_instance[item0-InvalidDependencyGroupObject-Invalid dependency group item:]",
+"tests/test_dependency_groups.py::test_malformed_group_entries_are_not_cached_on_resolver_instance[item1-TypeError-include-group value is not a string]"
+]
+},
+{
+"t": "g33",
+"repo": "attrs",
+"c": "a71fbba",
+"tests": [
+"tests/test_next_gen.py"
+],
+"chars": 205,
+"fails_before": 2,
+"passes_after": 32,
+"fails_after": 0,
+"hidden": [
+"tests/test_next_gen.py::TestNextGen::test_setting_traceback_on_exception[decorator0]",
+"tests/test_next_gen.py::TestNextGen::test_setting_traceback_on_exception[decorator1]"
+]
+},
+{
+"t": "g34",
+"repo": "click",
+"c": "4e4c7a6",
+"tests": [
+"tests/test_options.py"
+],
+"chars": 442,
+"fails_before": 11,
+"passes_after": 560,
+"fails_after": 0,
+"hidden": [
+"tests/test_options.py::test_callable_flag_value_not_instantiated[opt_params2-args2-Class1]",
+"tests/test_options.py::test_callable_flag_value_not_instantiated[opt_params3-args3-Class1]",
+"tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params11-opt2_params11-args11-<test_options.Class1 object at 0x[0-9A-Fa-f]+>]",
+"tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params12-opt2_params12-args12-<test_options.Class2 object at 0x[0-9A-Fa-f]+>]",
+"tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params3-opt2_params3-args3-Class1]",
+"tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params4-opt2_params4-args4-Class1]",
+"tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params5-opt2_params5-args5-Class2]",
+"tests/test_options.py::test_flag_value_not_stringified_for_custom_types"
+]
+},
+{
+"t": "g39",
+"repo": "more-itertools",
+"c": "4f39922",
+"tests": [
+"tests/test_more.py"
+],
+"chars": 27,
+"fails_before": 1,
+"passes_after": 557,
+"fails_after": 0,
+"hidden": [
+"tests/test_more.py::TestSerialize::test_concurrent_calls"
+]
+},
+{
+"t": "g41",
+"repo": "more-itertools",
+"c": "7807902",
+"tests": [
+"tests/test_recipes.py"
+],
+"chars": 61,
+"fails_before": 2,
+"passes_after": 150,
+"fails_after": 0,
+"hidden": [
+"tests/test_recipes.py::RandomProductTests::test_zero_repeat_does_not_open_input",
+"tests/test_recipes.py::RandomProductTests::test_zero_repeat_preserves_input"
+]
+},
+{
+"t": "g44",
+"repo": "jinja",
+"c": "d4fb0e8",
+"tests": [
+"tests/test_api.py",
+"tests/test_runtime.py"
+],
+"chars": 164,
+"fails_before": 12,
+"passes_after": 52,
+"fails_after": 0,
+"hidden": [
+"tests/test_runtime.py::test_undefined_copy[ChainableUndefined]",
+"tests/test_runtime.py::test_undefined_copy[DebugUndefined]",
+"tests/test_runtime.py::test_undefined_copy[StrictUndefined]",
+"tests/test_runtime.py::test_undefined_copy[Undefined]",
+"tests/test_runtime.py::test_undefined_deepcopy[ChainableUndefined]",
+"tests/test_runtime.py::test_undefined_deepcopy[DebugUndefined]",
+"tests/test_runtime.py::test_undefined_deepcopy[StrictUndefined]",
+"tests/test_runtime.py::test_undefined_deepcopy[Undefined]",
+"tests/test_runtime.py::test_undefined_pickle[ChainableUndefined]",
+"tests/test_runtime.py::test_undefined_pickle[DebugUndefined]",
+"tests/test_runtime.py::test_undefined_pickle[StrictUndefined]",
+"tests/test_runtime.py::test_undefined_pickle[Undefined]"
+]
+},
+{
+"t": "g45",
+"repo": "boltons",
+"c": "9decba3",
+"tests": [
+"tests/test_ecoutils.py"
+],
+"chars": 49,
+"fails_before": 2,
+"passes_after": 4,
+"fails_after": 0,
+"hidden": [
+"tests/test_ecoutils.py::test_scrub_does_not_read_the_cwd",
+"tests/test_ecoutils.py::test_scrub_does_not_resolve_the_host"
+]
+},
+{
+"t": "g48",
+"repo": "marshmallow",
+"c": "2fc8207",
+"tests": [
+"tests/test_context.py",
+"tests/test_decorators.py",
+"tests/test_schema.py"
+],
+"chars": 447,
+"fails_before": 1,
+"passes_after": 257,
+"fails_after": 0,
+"hidden": [
+"tests/test_decorators.py::TestValidatesDecorator::test_validates_accepts_multiple_fields"
+]
+},
+{
+"t": "g49",
+"repo": "marshmallow",
+"c": "f07eadc",
+"tests": [
+"tests/test_validate.py"
+],
+"chars": 416,
+"fails_before": 2,
+"passes_after": 217,
+"fails_after": 0,
+"hidden": [
+"tests/test_validate.py::test_email_idn_invalid[user@-m\\xfcnchen.de]",
+"tests/test_validate.py::test_email_idn_invalid[user@m\\xfcnchen-.de]"
+]
+},
+{
+"t": "g52",
+"repo": "mistune",
+"c": "cca5ee6",
+"tests": [
+"tests/test_misc.py",
+"tests/test_security_inline.py"
+],
+"chars": 24,
+"fails_before": 4,
+"passes_after": 43,
+"fails_after": 1,
+"hidden": [
+"tests/test_misc.py::TestMiscCases::test_max_image_depth_setting",
+"tests/test_security_inline.py::TestInlineParserSecurity::test_deep_image_input_does_not_recurse_forever",
+"tests/test_security_inline.py::TestInlineParserSecurity::test_link_with_deep_image_input_does_not_recurse_forever"
+]
+},
+{
+"t": "g53",
+"repo": "boltons",
+"c": "9511902",
+"tests": [
+"tests/test_urlutils.py"
+],
+"chars": 126,
+"fails_before": 5,
+"passes_after": 132,
+"fails_after": 0,
+"hidden": [
+"tests/test_urlutils.py::test_find_all_links_rejected_without_text",
+"tests/test_urlutils.py::test_navigate_absolute_normalizes",
+"tests/test_urlutils.py::test_navigate_ipv6_keeps_brackets",
+"tests/test_urlutils.py::test_port_zero_roundtrips",
+"tests/test_urlutils.py::test_register_scheme_reclassify"
+]
+},
+{
+"t": "g54",
+"repo": "more-itertools",
+"c": "6b58ea7",
+"tests": [
+"tests/test_more.py"
+],
+"chars": 24,
+"fails_before": 5,
+"passes_after": 486,
+"fails_after": 1,
+"hidden": [
+"tests/test_more.py::IterSuppressTests::test_early_suppression",
+"tests/test_more.py::IterSuppressTests::test_no_error",
+"tests/test_more.py::IterSuppressTests::test_raises_error",
+"tests/test_more.py::IterSuppressTests::test_suppression"
+]
+},
+{
+"t": "g58",
+"repo": "marshmallow",
+"c": "5f6aa36",
+"tests": [
+"tests/test_deserialization.py",
+"tests/test_serialization.py"
+],
+"chars": 73,
+"fails_before": 2,
+"passes_after": 451,
+"fails_after": 0,
+"hidden": [
+"tests/test_deserialization.py::TestFieldDeserialization::test_invalid_datetime_deserialization[12-22-2026 14:31:17]",
+"tests/test_deserialization.py::TestFieldDeserialization::test_invalid_datetime_deserialization[14:31:17 2026-12-22]"
+]
+},
+{
+"t": "g59",
+"repo": "more-itertools",
+"c": "7f21fb1",
+"tests": [
+"tests/test_more.py"
+],
+"chars": 23,
+"fails_before": 5,
+"passes_after": 549,
+"fails_after": 0,
+"hidden": [
+"tests/test_more.py::InterleaveRandomlyTests::test_all_empty",
+"tests/test_more.py::InterleaveRandomlyTests::test_bad_type",
+"tests/test_more.py::InterleaveRandomlyTests::test_basic",
+"tests/test_more.py::InterleaveRandomlyTests::test_no_args",
+"tests/test_more.py::InterleaveRandomlyTests::test_some_empty"
+]
+},
+{
+"t": "g61",
+"repo": "more-itertools",
+"c": "906b394",
+"tests": [
+"tests/test_more.py"
+],
+"chars": 69,
+"fails_before": 5,
+"passes_after": 472,
+"fails_after": 1,
+"hidden": [
+"tests/test_more.py::CombinationWithReplacmenetIndexTests::test_long",
+"tests/test_more.py::CombinationWithReplacmenetIndexTests::test_multiplicity",
+"tests/test_more.py::CombinationWithReplacmenetIndexTests::test_r_equal_to_n",
+"tests/test_more.py::CombinationWithReplacmenetIndexTests::test_r_less_than_n"
+]
+},
+{
+"t": "g62",
+"repo": "inflect",
+"c": "847d202",
+"tests": [
+"tests/test_inflections.py"
+],
+"chars": 665,
+"fails_before": 1,
+"passes_after": 10,
+"fails_after": 0,
+"hidden": [
+"tests/test_inflections.py::test_negative_ordinals"
+]
+},
+{
+"t": "g66",
+"repo": "marshmallow",
+"c": "e140f7d",
+"tests": [
+"tests/test_version_attributes.py"
+],
+"chars": 341,
+"fails_before": 1,
+"passes_after": 1,
+"fails_after": 0,
+"hidden": [
+"tests/test_version_attributes.py::test_version_attributes_deprecated"
+]
+},
+{
+"t": "g68",
+"repo": "boltons",
+"c": "eb65901",
+"tests": [
+"tests/test_tableutils.py"
+],
+"chars": 748,
+"fails_before": 4,
+"passes_after": 7,
+"fails_after": 0,
+"hidden": [
+"tests/test_tableutils.py::test_to_text_empty_table",
+"tests/test_tableutils.py::test_to_text_no_headers",
+"tests/test_tableutils.py::test_to_text_none_headers",
+"tests/test_tableutils.py::test_to_text_short_headers_padded"
+]
+},
+{
+"t": "g69",
+"repo": "attrs",
+"c": "c7308a6",
+"tests": [
+"tests/test_annotations.py"
+],
+"chars": 382,
+"fails_before": 1,
+"passes_after": 47,
+"fails_after": 0,
+"hidden": [
+"tests/test_annotations.py::TestAnnotations::test_extra_resolve"
+]
+},
+{
+"t": "g70",
+"repo": "validators",
+"c": "ebcea68",
+"tests": [
+"tests/test_domain.py"
+],
+"chars": 106,
+"fails_before": 10,
+"passes_after": 50,
+"fails_after": 0,
+"hidden": [
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[11.com-True-False-False]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[3.cn.-True-True-False]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[_example.com-True-False-True]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[exa_mple.com-True-False-True]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[example.com-True-False-False]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[example_.com-True-False-True]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[someThing.versicherung.-True-True-False]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[somerandomexample.xn--fiqs8s-True-False-False]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[underscore_subdomain.example.com-True-False-True]",
+"tests/test_domain.py::test_returns_true_on_valid_top_level_domain[xn----gtbspbbmkef.xn--p1ai-True-False-False]"
+]
+},
+{
+"t": "g71",
+"repo": "marshmallow",
+"c": "cf9c3a8",
+"tests": [
+"tests/test_decorators.py"
+],
+"chars": 245,
+"fails_before": 10,
+"passes_after": 35,
+"fails_after": 0,
+"hidden": [
+"tests/test_decorators.py::TestValidatesSchemaDecorator::test_validator_nested_many_pass_original_and_pass_collection[False-expected_data1-expected_original_data1-data0]",
+"tests/test_decorators.py::TestValidatesSchemaDecorator::test_validator_nested_many_pass_original_and_pass_collection[True-expected_data0-expected_original_data0-data0]",
+"tests/test_decorators.py::test_decorator_post_dump_with_nested_original_and_pass_collection[data0-expected_data0-expected_original_data0]",
+"tests/test_decorators.py::test_decorator_post_load_with_nested_original_and_pass_collection[data0-expected_data0-expected_original_data0]"
+]
+},
+{
+"t": "g72",
+"repo": "mistune",
+"c": "b042996",
+"tests": [
+"tests/test_renderers.py"
+],
+"chars": 1777,
+"fails_before": 1,
+"passes_after": 16,
+"fails_after": 0,
+"hidden": [
+"tests/test_renderers.py::TestMarkdownRendererRoundTrip::test_escaped_emphasis_markers"
+]
+},
+{
+"t": "g73",
+"repo": "boltons",
+"c": "8408ab5",
+"tests": [
+"tests/test_cacheutils.py"
+],
+"chars": 99,
+"fails_before": 10,
+"passes_after": 33,
+"fails_after": 0,
+"hidden": [
+"tests/test_cacheutils.py::test_cache_copy[LRI]",
+"tests/test_cacheutils.py::test_cache_copy[LRU]",
+"tests/test_cacheutils.py::test_cache_eq_non_mapping",
+"tests/test_cacheutils.py::test_cache_falsey_on_miss[LRI]",
+"tests/test_cacheutils.py::test_cache_falsey_on_miss[LRU]",
+"tests/test_cacheutils.py::test_cache_ior[LRI]",
+"tests/test_cacheutils.py::test_cache_ior[LRU]",
+"tests/test_cacheutils.py::test_cachedmethod_bound_unbound_share_key",
+"tests/test_cacheutils.py::test_scoped_cached_dec",
+"tests/test_cacheutils.py::test_threshold_counter_non_reciprocal_threshold"
+]
+},
+{
+"t": "g75",
+"repo": "tomlkit",
+"c": "f466807",
+"tests": [
+"tests/test_api.py"
+],
+"chars": 692,
+"fails_before": 15,
+"passes_after": 186,
+"fails_after": 0,
+"hidden": [
+"tests/test_api.py::test_integer_emission_matches_parse[+1_000]",
+"tests/test_api.py::test_integer_emission_matches_parse[0o7_7]",
+"tests/test_api.py::test_integer_emission_matches_parse[0xdead_beef]",
+"tests/test_api.py::test_integer_emission_matches_parse[1_000]",
+"tests/test_api.py::test_integer_preserves_grouping_underscores[+1_000]",
+"tests/test_api.py::test_integer_preserves_grouping_underscores[-1_000]",
+"tests/test_api.py::test_integer_preserves_grouping_underscores[0b1_0]",
+"tests/test_api.py::test_integer_preserves_grouping_underscores[0o7_7]",
+"tests/test_api.py::test_integer_preserves_grouping_underscores[0xDEAD_BEEF]",
+"tests/test_api.py::test_integer_preserves_grouping_underscores[0xdead_beef]",
+"tests/test_api.py::test_integer_preserves_grouping_underscores[1_000]",
+"tests/test_api.py::test_integer_preserves_grouping_underscores[5_349_221]",
+"tests/test_api.py::test_integer_rejects_invalid_strings[ 1]",
+"tests/test_api.py::test_integer_rejects_invalid_strings[01_2]",
+"tests/test_api.py::test_integer_rejects_invalid_strings[1 ]"
+]
+},
+{
+"t": "g76",
+"repo": "attrs",
+"c": "5d6d21a",
+"tests": [
+"tests/test_converters.py"
+],
+"chars": 94,
+"fails_before": 2,
+"passes_after": 33,
+"fails_after": 0,
+"hidden": [
+"tests/test_converters.py::TestConverter::test_annotations_if_last_in_pipe",
+"tests/test_converters.py::TestPipe::test_wrapped_annotation"
+]
+},
+{
+"t": "g77",
+"repo": "tomlkit",
+"c": "a963fe1",
+"tests": [
+"tests/test_api.py"
+],
+"chars": 1292,
+"fails_before": 1,
+"passes_after": 197,
+"fails_after": 0,
+"hidden": [
+"tests/test_api.py::test_item_inline_table_preserves_key_order"
+]
+},
+{
+"t": "g80",
+"repo": "tomlkit",
+"c": "ce8f8ee",
+"tests": [
+"tests/test_items.py"
+],
+"chars": 474,
+"fails_before": 1,
+"passes_after": 96,
+"fails_after": 0,
+"hidden": [
+"tests/test_items.py::test_time_with_tzinfo_renders_as_local_time"
+]
+},
+{
+"t": "g81",
+"repo": "mistune",
+"c": "4a38298",
+"tests": [
+"tests/test_security_toc.py"
+],
+"chars": 41,
+"fails_before": 3,
+"passes_after": 7,
+"fails_after": 0,
+"hidden": [
+"tests/test_security_toc.py::TestTocSecurity::test_directive_toc_avoids_sequential_html_id_collisions",
+"tests/test_security_toc.py::TestTocSecurity::test_hook_preserves_existing_heading_id",
+"tests/test_security_toc.py::TestTocSecurity::test_toc_hooks_preserve_existing_heading_id"
+]
+},
+{
+"t": "g82",
+"repo": "attrs",
+"c": "dbb25ce",
+"tests": [
+"tests/test_functional.py"
+],
+"chars": 564,
+"fails_before": 2,
+"passes_after": 406,
+"fails_after": 0,
+"hidden": [
+"tests/test_functional.py::TestFunctional::test_init_subclass[False]",
+"tests/test_functional.py::TestFunctional::test_init_subclass[True]"
+]
+},
+{
+"t": "g84",
+"repo": "validators",
+"c": "10c2787",
+"tests": [
+"tests/i18n/test_ind.py"
+],
+"chars": 93,
+"fails_before": 1,
+"passes_after": 10,
+"fails_after": 0,
+"hidden": [
+"tests/i18n/test_ind.py::test_returns_failed_validation_on_invalid_ind_aadhar[3675 9834 6012 8]",
+"tests/i18n/test_ind.py::test_returns_failed_validation_on_invalid_ind_aadhar[3675 98AF 60#2]",
+"tests/i18n/test_ind.py::test_returns_failed_validation_on_invalid_ind_aadhar[417598346012]",
+"tests/i18n/test_ind.py::test_returns_failed_validation_on_invalid_ind_pan[417598346012]",
+"tests/i18n/test_ind.py::test_returns_failed_validation_on_invalid_ind_pan[ABC5d7896B]",
+"tests/i18n/test_ind.py::test_returns_failed_validation_on_invalid_ind_pan[AaaPL1234C]",
+"tests/i18n/test_ind.py::test_returns_true_on_valid_ind_aadhar[3675 9834 6012]",
+"tests/i18n/test_ind.py::test_returns_true_on_valid_ind_aadhar[5046 3182 4299]",
+"tests/i18n/test_ind.py::test_returns_true_on_valid_ind_pan[AAAPL1234C]",
+"tests/i18n/test_ind.py::test_returns_true_on_valid_ind_pan[ABCDE9999K]"
+]
+},
+{
+"t": "g86",
+"repo": "tomlkit",
+"c": "f9b4b22",
+"tests": [
+"tests/test_toml_document.py"
+],
+"chars": 687,
+"fails_before": 1,
+"passes_after": 52,
+"fails_after": 0,
+"hidden": [
+"tests/test_toml_document.py::test_replace_middle_table_with_value"
+]
+},
+{
+"t": "g87",
+"repo": "tomlkit",
+"c": "e67098d",
+"tests": [
+"tests/test_toml_document.py"
+],
+"chars": 543,
+"fails_before": 10,
+"passes_after": 112,
+"fails_after": 0,
+"hidden": [
+"tests/test_toml_document.py::test_replace_literal_string_preserves_table_style[[table.a]\\nx = 1\\n[other]\\ny = 2\\n[table]\\nvalue = 'old' # keep\\n-path4]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_table_style[[table]\\nbefore = 1\\n  value  =  'old' # keep\\nafter = 2\\n-path2]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_table_style[before = 1\\n  value  =  'old' # keep\\nafter = 2\\n-path0]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_table_style[before = 1\\r\\nvalue = 'old' # keep\\r\\nafter = 2\\r\\n-path1]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_table_style[table = {before = 1, value = 'old', after = 2}\\n-path3]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_value[]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_value[a\"b]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_value[a\\\\b]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_value[a\\tb]",
+"tests/test_toml_document.py::test_replace_literal_string_preserves_value[unicode \\u03bb]"
+]
+},
+{
+"t": "g90",
+"repo": "attrs",
+"c": "7c9b31e",
+"tests": [
+"tests/test_validators.py"
+],
+"chars": 1355,
+"fails_before": 1,
+"passes_after": 152,
+"fails_after": 0,
+"hidden": [
+"tests/test_validators.py::TestOr::test_fail",
+"tests/test_validators.py::TestOr::test_in_all",
+"tests/test_validators.py::TestOr::test_repr",
+"tests/test_validators.py::TestOr::test_success"
+]
+},
+{
+"t": "g91",
+"repo": "validators",
+"c": "cd01b4b",
+"tests": [
+"tests/test_hashes.py"
+],
+"chars": 529,
+"fails_before": 1,
+"passes_after": 45,
+"fails_after": 0,
+"hidden": [
+"tests/test_hashes.py::test_returns_failed_validation_on_invalid_sha384[c753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7]",
+"tests/test_hashes.py::test_returns_failed_validation_on_invalid_sha384[cb00aaaa753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7]",
+"tests/test_hashes.py::test_returns_failed_validation_on_invalid_sha384[zb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7]",
+"tests/test_hashes.py::test_returns_true_on_valid_sha384[CB00753F45A35E8BB5A03D699AC65007272C32AB0EDED1631A8B605A43FF5BED8086072BA1E7CC2358BAECA134C825A7]",
+"tests/test_hashes.py::test_returns_true_on_valid_sha384[F21EF1F8DBF806106813C8504AF864D8D9BFDFA8D67FA9B7DFF1C5B61C2584394A05897C4F157CEEE0E8FBC29205BB8B]",
+"tests/test_hashes.py::test_returns_true_on_valid_sha384[bfd76c0ebbd006fee583410547c1887b0292be76d582d96c242d2a792723e3fd6fd061f9d5cfd13b8f961358e6adba4a]",
+"tests/test_hashes.py::test_returns_true_on_valid_sha384[cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7]"
+]
+},
+{
+"t": "g92",
+"repo": "mistune",
+"c": "e001d51",
+"tests": [
+"tests/test_security_inline.py"
+],
+"chars": 44,
+"fails_before": 2,
+"passes_after": 10,
+"fails_after": 1,
+"hidden": [
+"tests/test_security_inline.py::TestInlineParserSecurity::test_deep_link_input_does_not_recurse_forever"
+]
+},
+{
+"t": "g93",
+"repo": "validators",
+"c": "60c5314",
+"tests": [
+"tests/crypto_addresses/__init__.py",
+"tests/crypto_addresses/test_eth_address.py"
+],
+"chars": 746,
+"fails_before": 1,
+"passes_after": 17,
+"fails_after": 0,
+"hidden": [
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x742d35Cc6634C0532925a3b844Bc454e4438f44]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x742d35Cc6634C0532925a3b844Bc454e4438f44g]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x7Fb21a171205f3B8d8E4d88A2d2f8A56E45DdB5c]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x7c8EE9977c6f96b6b9774b3e8e4Cc9B93B12b2c72]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x7c8EE9977c6f96b6b9774b3e8e4Cc9B93B12b2c7g]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x7c8EE9977c6f96b6b9774b3e8e4Cc9B93B12b2c]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0x80fBD7F8B3f81D0e1d6EACAb69AF104A6508AFB1]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[0xAbcdefg1234567890Abcdefg1234567890Abcdefg]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_failed_validation_on_invalid_eth_address[validators.eth]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x1234567890123456789012345678901234567890]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x57Ab1ec28D129707052df4dF418D58a2D46d5f51]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x5AEDA56215b167893e80B4fE645BA6d5Bab767DE]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x742d35Cc6634C0532925a3b844Bc454e4438f44e]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x8ba1f109551bd432803012645ac136ddd64dba72]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0x9cc14ba4f9f68ca159ea4ebf2c292a808aaeb598]",
+"tests/crypto_addresses/test_eth_address.py::test_returns_true_on_valid_eth_address[0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]"
+]
+},
+{
+"t": "g95",
+"repo": "mistune",
+"c": "2b04d7b",
+"tests": [
+"tests/test_security_ref_links.py"
+],
+"chars": 42,
+"fails_before": 1,
+"passes_after": 1,
+"fails_after": 0,
+"hidden": [
+"tests/test_security_ref_links.py::TestRefLinkSecurity::test_many_reference_links_return_quickly"
+]
+}
+]

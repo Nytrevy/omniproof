@@ -1,0 +1,5 @@
+Fix handling of semicolons inside BEGIN...END blocks.
+
+Even though the logic in StatementSplitter gets more and more fragile, this approach is a bit simpler than the proposal in #810 as it focusses only on that part.
+
+AI helped here.

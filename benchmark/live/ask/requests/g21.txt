@@ -1,0 +1,1 @@
+ioutils: fix SpooledStringIO len/seek/rollover positions, truncate cursor, readline(0), MultiFileReader.read(0)

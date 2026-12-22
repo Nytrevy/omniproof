@@ -1,0 +1,1 @@
+Validate platform range before random_product consumes inputs

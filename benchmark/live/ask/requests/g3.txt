@@ -1,0 +1,1 @@
+Issue 820: add powerset_of_sets

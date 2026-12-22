@@ -1,0 +1,53 @@
+Add support for __attrs_init_subclass__
+
+* Add support for __attrs_init_subclass__
+
+
+
+* Fix test docstring
+
+
+
+* Fix import
+
+
+
+* Add versionadded
+
+
+
+* Invert logic and add example
+
+
+
+* Explain behavior in API docs
+
+
+
+* Move to narrative docs
+
+
+
+* Link
+
+
+
+* once is enough
+
+
+
+* why hide
+
+
+
+* endash
+
+
+
+* better phrasing
+
+Changelog entry:
+
+If a class has an *inherited* method called `__attrs_init_subclass__`, it is now called once the class is done assembling.
+
+This is a replacement for Python's `__init_subclass__` and useful for registering classes, and similar.

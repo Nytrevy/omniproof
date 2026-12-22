@@ -1,0 +1,1 @@
+fix(block): avoid quadratic ref link scans

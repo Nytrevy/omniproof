@@ -1,0 +1,13 @@
+feat(pylock): allow select() to prefer source distributions
+
+* feat(pylock): allow select() to prefer source distributions
+
+* test(pylock): preserve fallback coverage for sdist preference
+
+* Apply review suggestion for sdist predicate
+
+* Cover sdist-only predicate calls
+
+* test(pylock): clarify distribution fixture name
+
+---------

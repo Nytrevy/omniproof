@@ -1,0 +1,14 @@
+Handle negative numbers in ordinal()
+
+ordinal() raised a TypeError for negative integers (they fell through to
+_sub_ord, which runs re.sub on the value) and returned a bare 'th' suffix
+for negative strings (e.g. '-1th'), because DIGIT.match() does not match a
+leading '-'.
+
+Accept an optional leading '-' and base the suffix on abs(n) (since
+'-1 % 10' is 9 in Python), so ordinal(-1) is '-1st', ordinal(-113) is
+'-113th', etc. Positive and word inputs are unchanged.
+
+Changelog entry:
+
+``ordinal`` now handles negative numbers: it no longer raises a ``TypeError`` on negative integers and returns a suffix based on the last digit (e.g. ``ordinal(-1)`` is ``-1st``).

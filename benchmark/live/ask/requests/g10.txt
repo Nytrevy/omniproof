@@ -1,0 +1,6 @@
+show_default doesn't show False default for single boolean flag
+
+Changelog entry:
+
+-   Single options boolean flags with ``show_default=True`` only show
+    the default if it is ``True``. :issue:`1971`:

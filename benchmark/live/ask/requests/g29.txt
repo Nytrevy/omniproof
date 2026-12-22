@@ -1,0 +1,6 @@
+Fix callable ``flag_value`` being instantiated when used as a default
+
+Changelog entry:
+
+-   Fix callable ``flag_value`` being instantiated when used as a default via
+    ``default=True``. :issue:`3121` :pr:`3201` :pr:`3213` :pr:`3225`

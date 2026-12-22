@@ -1,0 +1,1 @@
+fix(formatting): avoid quadratic marker scans

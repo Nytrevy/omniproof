@@ -1,0 +1,12 @@
+Move a value replacing a table out of the table region
+
+Replacing a table with a plain value reused the forward scan meant for
+the value-to-table direction, so the value was inserted just before the
+next table header, inside the preceding table's body region. On
+round-trip the key became a child of that table. Route the
+table-to-value direction through append(), which already places values
+before the first table.
+
+Changelog entry:
+
+- Fix a table replaced by a plain value being serialized inside the preceding table's body when other tables follow; the value now moves before the first table like other root-level values. ([#504](https://github.com/python-poetry/tomlkit/issues/504))

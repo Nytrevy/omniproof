@@ -1,0 +1,11 @@
+Rename pass_many to pass_collection
+
+* Rename pass_many to pass_collection
+
+
+
+* Update changelog
+
+Changelog entry:
+
+- *Backwards-incompatible*: Rename ``pass_many`` parameter to ``pass_collection`` in pre/post processing methods (:issue:`1369`).

@@ -1,0 +1,1 @@
+Add support for all precisions when (de)serializing TimeDelta's as floats

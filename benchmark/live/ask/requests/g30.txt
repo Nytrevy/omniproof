@@ -1,0 +1,25 @@
+feat: add METADATA 2.6 support (PEP 808)
+
+* feat: add METADATA 2.6 support (PEP 808)
+
+Add support for METADATA 2.6 as defined by PEP 808 - Including static values in
+dynamic metadata. This PEP relaxes constraints on dynamic metadata by allowing
+static portions of list/table fields to be defined alongside dynamic metadata.
+
+Since PEP 808 does not introduce any new metadata fields (only changes the
+semantic behavior of the Dynamic field in source distributions), the library only
+needs to recognize 2.6 as a valid metadata version.
+
+Changes:
+- Add "2.6" to _VALID_METADATA_VERSIONS and _MetadataVersion
+- Add Metadata 2.6 comment in RawMetadata
+- Update test fixtures and examples to use 2.6
+- Update docs example to reference current version
+
+Assisted-by: OpenCode:NRP/kimi
+
+* tests: add a test for dynamic metadata entries
+
+Assisted-by: OpenCode:Kimi-K2.6
+
+---------

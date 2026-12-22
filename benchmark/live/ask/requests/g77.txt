@@ -1,0 +1,29 @@
+Preserve inline table key order in item()
+
+* Preserve inline table key order in item()
+
+`item()` sorted dict-valued keys last in the list/tuple branch even under the
+default ``sort_keys=False``, because the sort key kept ``isinstance(i[1],
+dict)`` in the tuple unconditionally (unlike the dict branch). For an inline
+table this silently reordered keys, e.g.
+``item([[{"a": {"x": 1}, "b": 2}]])`` produced ``[[{b = 2, a = {x = 1}}]]``.
+
+Only apply the dicts-last ordering to arrays of tables (which render as
+``[[table]]`` headers, where a dict-valued key would otherwise capture the
+following keys). Inline tables cannot capture, so their insertion order is now
+preserved unless sorting is explicitly requested.
+
+* Sort inline table keys purely alphabetically with sort_keys=True
+
+Inline tables have no capture concern, so there is no reason to force
+dict-valued keys last when sorting: dicts-last is a capture-avoidance
+mechanism for [[table]] headers, not a sorting preference. Sort inline
+table keys purely by key when sort_keys=True.
+
+Addresses review feedback on #552.
+
+---------
+
+Changelog entry:
+
+- Fix `item()` reordering the keys of an inline table (dict-valued keys were forced last) under the default `sort_keys=False`. ([#546](https://github.com/python-poetry/tomlkit/issues/546))

@@ -1,0 +1,22 @@
+fix(metadata): fold every line boundary when writing headers
+
+* fix(metadata): fold every line boundary when writing headers
+
+* fix(metadata): clarify fold rationale, add end-to-end regression test
+
+The header injection only happens on CPython releases without the
+CVE-2024-6923 fix; patched releases raise HeaderWriteError for a bare
+carriage return instead. Reword the comment and changelog to say so, add
+the PR reference, and test the fold through Metadata.as_rfc822() and the
+exotic-boundary rejection in Summary validation.
+
+Assisted-by: ClaudeCode:claude-fable-5
+
+* docs: reduce changelog entry
+
+---------
+
+Changelog entry:
+
+* Fold every line boundary ``str.splitlines`` recognizes when writing a header
+  with :class:`~packaging.metadata.RFC822Message`. (:pull:`1356`)

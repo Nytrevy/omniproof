@@ -1,0 +1,18 @@
+fix: preserve underscores when creating integers from strings
+
+* fix: preserve underscores when creating integers from strings
+
+TOML 1.0 allows grouping underscores in integers (1_000,
+0xdead_beef), and tomlkit parses them fine, but api.integer("1_000")
+silently normalized the raw text to "1000" because it built the
+item via item(int(raw)), discarding the original string.
+
+Validate string input against the TOML v1.0.0 integer grammar and
+preserve it verbatim as the item's raw text; invalid strings raise
+ValueError. The parse path and integer(int) behavior are unchanged.
+
+* [pre-commit.ci] auto fixes from pre-commit.com hooks
+
+for more information, see https://pre-commit.ci
+
+---------

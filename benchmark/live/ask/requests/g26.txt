@@ -1,0 +1,7 @@
+Split generation of help extra items and rendering
+
+Changelog entry:
+
+-   Add ``get_help_extra`` method on ``Option`` to fetch the generated extra
+    items used in ``get_help_record`` to render help text. :issue:`2516`
+    :pr:`2517`

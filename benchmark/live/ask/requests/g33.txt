@@ -1,0 +1,5 @@
+Fix @frozen exceptions to allow __traceback__ to be set.
+
+Changelog entry:
+
+Fix frozen exception classes when raised within e.g. `contextlib.contextmanager`, which mutates their `__traceback__` attributes.

@@ -1,0 +1,6 @@
+preserve `__slots__` on Undefined classes
+
+Changelog entry:
+
+-   Fix dunder protocol (`copy`/`pickle`/etc) interaction with ``Undefined``
+    objects. :issue:`2025`

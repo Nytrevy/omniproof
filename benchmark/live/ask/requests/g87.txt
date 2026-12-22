@@ -1,0 +1,15 @@
+Preserve literal quotes when replacing table strings
+
+* Preserve single-line literal quotes when replacing table strings
+
+* Avoid repeating the plain-string check during assignment
+
+* Keep the Python 3.9 Linux job on Ubuntu 24.04
+
+(cherry picked from commit cd46e5d01f9d2724876c2be14635d637f0f8bed7)
+
+---------
+
+Changelog entry:
+
+- Preserve single-line literal quotes when replacing a table field with a plain string, falling back to basic quoting when the value requires escaping. ([#325](https://github.com/python-poetry/tomlkit/issues/325))

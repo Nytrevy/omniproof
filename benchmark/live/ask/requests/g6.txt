@@ -1,0 +1,14 @@
+feat: adds `hostname` validator
+
+- hostname can be
+  - a simple alpha-numeral, in the context of system names
+  - an ip address, in the context of URLs
+  - a domain name, in the context of URLs
+  - in all the above cases, it can be with or without port number
+- adds tests, update docs
+
+**Related items**
+
+*PRs*
+
+-

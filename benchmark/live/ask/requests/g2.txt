@@ -1,0 +1,9 @@
+Ability to install `armv7l manylinux/musllinux` wheels on `armv8l`
+
+aarch64 systems running under linux32 emulation will report an armv8l
+
+machine rather than armv7l. This shall not prevent packaging to report
+
+musllinux/manylinux armv7l compatibiility as long as the running python
+
+has a compatible ABI.

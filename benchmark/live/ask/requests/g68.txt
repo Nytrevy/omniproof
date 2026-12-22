@@ -1,0 +1,14 @@
+tableutils: fix Table.to_text crashes on degenerate tables and headers
+
+Three crashes and a rendering inconsistency:
+
+- Table([[]]) raised ValueError from max() over an empty sequence in
+  _set_width (an always-truthy islice bypasses the emptiness guard)
+- None (or any non-str) header values raised AttributeError from
+  .center(); header cells now go through the same to_text() value
+  rendering path as data cells
+- tables with fewer headers than columns raised IndexError; short
+  header rows are now padded to full width with None, matching to_html
+- to_text now renders no header row at all when headers are empty,
+  matching to_html's 'if with_headers and self.headers' convention,
+  instead of crashing (or inventing an all-None header row)

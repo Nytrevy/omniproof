@@ -1,0 +1,19 @@
+@validates accepts multiple field names
+
+* multiple fields in validates decorator
+
+* authors.rst
+
+* Add test and update docs
+
+* Pass data_key
+
+* Update docs
+
+---------
+
+Changelog entry:
+
+- `@validates <marshmallow.validates>` accepts multiple field names (:issue:`1960`).
+  *Backwards-incompatible*: Decorated methods now receive ``data_key`` as a keyword argument.
+  Thanks :user:`dpriskorn` for the suggestion and :user:`dharani7998` for the PR.

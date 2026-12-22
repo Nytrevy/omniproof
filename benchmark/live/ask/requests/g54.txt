@@ -1,0 +1,1 @@
+Issue 735: iter_suppress

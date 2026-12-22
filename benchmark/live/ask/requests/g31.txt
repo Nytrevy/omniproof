@@ -1,0 +1,13 @@
+fix: dependency group malformed parse caching
+
+* Fix dependency group malformed parse caching
+
+* style: format dependency group include
+
+* Address review: assign message to a variable before errors.error()
+
+henryiii: prefer the 'msg = ...; errors.error(TypeError(msg))' form for the include-group type error.
+
+* Return () instead of partial tuple in the error path (the value is discarded by the raising caller; clearer per review)
+
+---------

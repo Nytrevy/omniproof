@@ -1,0 +1,43 @@
+feat: adds ETH addresses (ERC20) validator
+
+- add validator for etherium addresses
+
+- add test for eth address validator
+
+- add pysha3 dependency
+
+- move eth and btc validators to a new submodule
+
+- move eth and btc validators' tests to a new submodule
+
+- add init files for new submodules
+
+- add trx validator to init
+
+- fix bug in importing validator
+
+- revert moving btc validator and its tests to new submodules
+
+- fix import
+
+- remove faulty test value
+
+- use relative import
+
+- remove trx_validator
+
+- fix bugs in test values
+
+- combine eth regex checks into one check
+
+- check length in checksum validation
+
+- use eth-hash instead of pysha3
+
+- use external tag
+
+- fix import tags
+
+- add eth-hash backends dependency
+
+- reformat using black
