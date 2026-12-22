@@ -142,7 +142,7 @@
   },
   {
    "id": "R6",
-   "text": "Go and Rust support works with the real toolchains (needs go and cargo on PATH; UNVERIFIED where they are missing)",
+   "text": "Go and Rust support works with the real toolchains (needs go and cargo on PATH; not proven where they are missing)",
    "mandatory": false,
    "checks": [
     {
