@@ -41,6 +41,8 @@ runs. All results, including the ones against the skill, are in [benchmark/live/
 - The output says that `.omniproof/` is the proof: agents asked to clean up were deleting it.
 - Go and Rust support was run against the real toolchains (go, cargo) on Windows; it and the injection detector are now
   marked experimental.
+- `dogfood/contract.json`: the two tests that need the Go and Rust compilers are an optional requirement, UNVERIFIED where they
+  are not installed. The rest of the suite stays mandatory, with no skipped test allowed.
 
 ## 0.8.0
 First live test on bugs from **other people's projects** (humanize, inflect, more-itertools, mistune, boltons), judged

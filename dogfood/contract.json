@@ -12,7 +12,8 @@
      "type": "pytest",
      "args": {
       "args": [
-       "tests"
+       "tests",
+       "--ignore=tests/test_native_toolchains.py"
       ],
       "min_tests": 70
      }
@@ -135,6 +136,23 @@
       "keywords": [
        "holdout3"
       ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "R6",
+   "text": "Go and Rust support works with the real toolchains (needs go and cargo on PATH; UNVERIFIED where they are missing)",
+   "mandatory": false,
+   "checks": [
+    {
+     "verifier": "code",
+     "type": "pytest",
+     "args": {
+      "args": [
+       "tests/test_native_toolchains.py"
+      ],
+      "min_tests": 2
      }
     }
    ]
