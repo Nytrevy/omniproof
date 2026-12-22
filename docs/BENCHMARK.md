@@ -97,7 +97,7 @@ Report integrity (`check-report`) was valid in every case.
 - **Simulated agent.** The agent outputs are fixed files, not live model runs. A small live evaluation with real
   agents and hidden checks is in [benchmark/live/RESULTS.md](../benchmark/live/RESULTS.md) (24 tasks in 6 rounds). The benchmark measures the verifier,
   not how well a model writes contracts. **A weak contract is the biggest real-world risk**, and it is not measured here.
-  The pre-work steps added in 0.5 (`review`, `red`, the stop rule) act before or between runs, so these fixed cases
+  The pre-work steps (`review`, `red`, the stop rule) act before or between runs, so these fixed cases
   cannot show their effect either. What was checked: `review` raises no blocking finding on any of the 66 contracts,
   and the benchmark verdicts did not change.
 - **Python-centric.** Mutation testing and API/regression tracking only work for Python. Other languages get command

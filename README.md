@@ -10,7 +10,7 @@
 |---|---|---|
 | Agents that never rewrite your existing tests on their own | **one sentence** in your `CLAUDE.md` (below) | none measured |
 | The same, enforced, with your approval per file and a CI check | the **light mode**, `guard/` | small |
-| Proof, requirement by requirement, that a piece of work is done | the **full skill** | 2-3× the tokens and time; keep it for work where being wrong is expensive |
+| Proof, requirement by requirement, that a piece of work is done | the **full skill** | 2.5× the tokens, 3.3× the time; keep it for work where being wrong is expensive |
 
 ```
 Do not change or delete existing tests without asking the user first. If one contradicts the request, leave it and say so.
@@ -24,17 +24,19 @@ request contradicts an existing test, agents rewrote the test in this many runs:
 | Claude Haiku, 14 tasks | 11 | **0** | 1 ¹ | 0 ² |
 | Claude Sonnet, 14 tasks | 10 | **0** | 0 | not run |
 
-<sub>¹ A judging artefact: the agent only added an assertion. ² After a repair made with these same tasks; version 0.9.0 did it in 8 of 14.
+<sub>¹ A judging artefact: the agent only added an assertion. ² After a repair made with these same tasks; an earlier build did it in 8 of 14.
 Details: [With real agents](#with-real-agents).</sub>
 
 ## Light mode: lock the existing tests
 
-One Python file, a Claude Code hook. It tells the agent the sentence above when the session starts, and stops an edit that makes an
-existing test lose an assertion, an expected value, a case or itself, through the editor or the terminal. Adding tests is always free.
+One Python file, a Claude Code hook. It tells the agent the sentence above when the session starts, and asks you before an edit that makes
+an existing test lose an assertion, an expected value, a case or itself. A change made through the terminal is seen right after it
+happens: the agent is told to put the test back, and you are told if it does not. Adding tests is always free.
 
 ```bash
 python guard/guard.py install --project /path/to/repo   # or --user for every project; `uninstall` removes it
 python guard/guard.py diff origin/main                  # in CI: exit code 1 when a branch weakened an existing test
+                                                        # (actions/checkout needs fetch-depth: 0)
 ```
 
 As a plugin: `/plugin install omniproof-guard --marketplace Nytrevy/omniproof`. To allow a change, approve the prompt or write
@@ -45,8 +47,8 @@ guarantee that does not depend on the agent remembering, or the CI check.
 
 ## What it is
 
-The full skill is what the rest of this page describes. OMNIPROOF is an Agent Skill for Claude Code, backed by a deterministic verification engine written in Python
-with the standard library only. Before an agent says "done", it has to:
+The rest of this page describes the full skill: an Agent Skill for Claude Code, backed by a deterministic verification engine
+written in Python with the standard library only. Before an agent says "done", it has to:
 
 1. turn the request into a **contract** of checkable requirements, with the user's answers to open questions,
    reviewed for weak criteria and frozen before the work starts; every check runs once **before** the work and
@@ -185,7 +187,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: Nytrevy/omniproof@v0.10.0
+      - uses: Nytrevy/omniproof@v0.5.0
         with:
           install: pip install -e .      # your project's test dependencies
           fail-on: PARTIALLY_VERIFIED    # or UNVERIFIED, or never
@@ -252,11 +254,11 @@ contradicts an existing test and also says that the existing tests must keep pas
 
 Claude Sonnet, same tasks: without 10 rewrites, one sentence 0, light mode 0.
 
-- **The full skill is not the reason to expect this.** Version 0.9.0 rewrote tests in 8 of these 14 tasks, because the agent changed them
+- **The full skill is not the reason to expect this.** An earlier build rewrote tests in 8 of these 14 tasks, because the agent changed them
   before `start`, through a variable or a `parametrize` row that the engine did not compare. The table shows it after the repair, on
   the tasks that revealed the defect. That proves the repair, not how it does on new tasks.
 - **No live run has shown the full skill making hard work come out right.** On four long tasks where agents do fail (a complete CommonMark parser,
-  for example) the results were just as wrong with it, and version 0.8.0 said VERIFIED in three of those runs.
+  for example) the results were just as wrong with it, and an earlier build said VERIFIED in three of those runs.
 - What it gives is a record: which requirement was proven, by what, and what was not.
 
 Every run of this round: [benchmark/live/guard/judged.jsonl](benchmark/live/guard/judged.jsonl). Every round, with its failures: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md).
@@ -304,4 +306,5 @@ Never edit a benchmark case to improve a number.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Security policy: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+MIT. See [LICENSE](LICENSE). Security policy: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md), in detail
+[docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md).

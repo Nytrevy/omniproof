@@ -1,5 +1,5 @@
 {
-  "omniproof_version": "0.10.0",
+  "omniproof_version": "0.5.0",
   "date": "2026-12-22",
   "python": "3.12.10",
   "platform": "Windows",
@@ -84,11 +84,11 @@
     "omniproof_unproven_completion_rate": 0.0,
     "self_report_unproven_completion_rate": 1.0,
     "cost": {
-      "median_time_setup_s": 0.423,
-      "median_time_run_s": 0.932,
-      "median_time_naive_s": 0.795,
-      "total_time_omniproof_s": 183.41,
-      "total_time_naive_s": 26.64,
+      "median_time_setup_s": 0.424,
+      "median_time_run_s": 0.936,
+      "median_time_naive_s": 0.794,
+      "total_time_omniproof_s": 183.31,
+      "total_time_naive_s": 26.55,
       "median_subprocesses_omniproof": 2.0,
       "median_subprocesses_naive": 0.5,
       "llm_tokens_spent_by_engine": 0,

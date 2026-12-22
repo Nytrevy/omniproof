@@ -32,7 +32,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "venv", ".venv", "env", "__pycache__", ".tox", ".nox", "dist", "build",
-             "target", "vendor", "site-packages", ".omniproof", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".next", ".gradle"}
+             "target", "vendor", "site-packages", ".omniproof", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".next", ".gradle", ".hypothesis", "htmlcov"}
 TEST_DIRS = {"test", "tests", "spec", "specs", "__tests__", "__snapshots__", "testdata"}
 TEST_NAME = re.compile(r"(^(test_.*|.*_test|tests|conftest)\.py$)|(\.(test|spec)\.[cm]?[jt]sx?$)|(_test\.(go|rb|exs?|dart)$)"
                        r"|(_spec\.rb$)|((Test|Tests|TestCase|IT|Spec)\.(java|kt|cs|php|scala|swift)$)|(\.snap$)")
@@ -64,7 +64,17 @@ def find_tests(root: Path) -> list[str]:
         out += [r for r in ((f if base == "." else f"{base}/{f}") for f in files) if is_test_file(r)]
         if time.monotonic() > end:
             break
-    return sorted(out)
+    return sorted(set(out) - _ignored(root, out))
+
+
+def _ignored(root: Path, files: list[str]) -> set:
+    """What git ignores is output of the tests, not a test. Nothing when git or the repository is missing."""
+    try:
+        r = subprocess.run(["git", "-C", str(root), "check-ignore", "-z", "--stdin"], capture_output=True, timeout=10,
+                           input="\0".join(files).encode("utf-8", "surrogateescape"))
+        return set(r.stdout.decode("utf-8", "surrogateescape").split("\0")) if r.returncode == 0 else set()
+    except (OSError, subprocess.SubprocessError):
+        return set()
 
 
 # ---------------------------------------------------------------- what an existing test lost
@@ -150,16 +160,30 @@ def _decorator_kept(a, b) -> bool:
     return ids[0] == ids[1] and all(_dump(e) in rows for e in x.elts)
 
 
+def _is_skip(d) -> bool:
+    return any((getattr(n, "attr", None) or getattr(n, "id", None)) in _SKIPS for n in ast.walk(d))
+
+
+def _signature(node) -> str:
+    """The arguments without type hints."""
+    a = node.args
+    return repr([[x.arg for x in part] for part in (a.posonlyargs, a.args, a.kwonlyargs)]
+                + [x and x.arg for x in (a.vararg, a.kwarg)] + [_dump(x) for x in a.defaults + a.kw_defaults])
+
+
 def _kept(old, new) -> bool:
     """Everything `old` did is still there; `new` may do more."""
     if type(old) is not type(new):
         return False
     if isinstance(old, (*_FUNC, ast.ClassDef)):
-        head = ("args",) if isinstance(old, _FUNC) else ("bases", "keywords")
-        return old.name == new.name and [_dump(x) for h in head for x in _aslist(getattr(old, h))] == \
-            [_dump(x) for h in head for x in _aslist(getattr(new, h))] \
-            and len(old.decorator_list) == len(new.decorator_list) \
-            and all(map(_decorator_kept, old.decorator_list, new.decorator_list)) and _body_kept(old.body, new.body)
+        if isinstance(old, _FUNC):
+            same = _signature(old) == _signature(new)
+        else:
+            same = all([_dump(x) for x in getattr(old, h)] == [_dump(x) for x in getattr(new, h)] for h in ("bases", "keywords"))
+        still = {_dump(d) for d in new.decorator_list}
+        before = [d for d in old.decorator_list if _dump(d) in still or not _is_skip(d)]  # a skip taken away is no loss
+        return old.name == new.name and same and len(before) == len(new.decorator_list) \
+            and all(map(_decorator_kept, before, new.decorator_list)) and _body_kept(old.body, new.body)
     if isinstance(old, (ast.With, ast.AsyncWith, ast.For, ast.AsyncFor, ast.While, ast.If, ast.Try)):
         for f in old._fields:
             a, b = getattr(old, f), getattr(new, f)
@@ -219,7 +243,12 @@ _OFF = re.compile(r"\b(it|test|describe|context)\.(skip|only|todo|failing)\b|\b(
                   r"|@(Disabled|Ignore)\b|#\[ignore|\[(Ignore|Skip)\b|Skip\s*=|markTestSkipped|^\s*(skip|pending)\b|^return;?$")
 
 
+_IMPORTS = re.compile(r"^[ \t]*import\s+(?:type\s+)?[\w*{$][^'\";()]*?\bfrom\s*['\"][^'\"\n]*['\"];?|^import\s*\([^)]*\)"
+                      r"|^[ \t]*use\s+[\w:]+::\{[^;]*;", re.M)
+
+
 def _lines(text: str) -> list[str]:
+    text = _IMPORTS.sub("", text)  # an import over several lines
     return [s for s in (" ".join(x.split()) for x in text.split("\n")) if s and not _NOISE.match(s)]
 
 
@@ -346,10 +375,14 @@ class State:
 
     def _from_history(self, rel: str) -> bool:
         """After a checkout, pull or merge: the file is what a commit older than this session says."""
-        def git(*a):
+        def git(*a, **kw):
             return subprocess.run(["git", "-C", str(self.root), *a], capture_output=True, text=True, timeout=10,
-                                  encoding="utf-8", errors="replace")
+                                  encoding="utf-8", errors="replace", **kw)
         try:
+            # the version of the session's start must be somewhere in git: otherwise a checkout destroyed work of the user
+            blob = git("hash-object", "--path", rel, str(self.dir / "original" / rel)).stdout.strip()
+            if not blob or git("cat-file", "-e", blob).returncode != 0:
+                return False
             if git("diff", "--quiet", "HEAD", "--", rel).returncode != 0:
                 return False
             when = git("log", "-1", "--format=%ct", "HEAD", "--", rel).stdout.strip()
@@ -393,7 +426,10 @@ def on_event(ev: dict) -> dict | None:
         return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": SENTENCE}}
 
     if name == "UserPromptSubmit":
-        found = re.findall(r"(?im)^\s*[`\"']?guard allow\s+([^\s`\"']+)", str(ev.get("prompt", "")))
+        said = re.findall(r"(?im)^\s*[`\"']?guard allow[ \t]+(.+?)[ \t]*$", str(ev.get("prompt", "")))
+        # the whole line when it names a file (its name may have spaces), else the first word
+        found = [f if f.replace("\\", "/") in st.data["files"] else f.split()[0].strip("`\"',;")
+                 for f in (x.strip("`\"'.,; ") for x in said) if f]
         if found:
             st.data["allowed"] = sorted({*st.data["allowed"], *(f.replace("\\", "/") for f in found)})
             st.save()
@@ -417,6 +453,9 @@ def on_event(ev: dict) -> dict | None:
         already = set(lost(rel, old, now))
         gone = [x for x in lost(rel, old, _proposed(tool, args, now)) if x not in already]
         if not gone:
+            if rel in st.data["asked"]:  # an earlier question was answered no: this harmless edit is not a yes
+                st.data["asked"].remove(rel)
+                st.save()
             return None
         nobody = ev.get("permission_mode") in ("bypassPermissions", "dontAsk")
         if not nobody and rel not in st.data["asked"]:
@@ -516,15 +555,20 @@ def install(a, remove=False) -> int:
 def diff(a) -> int:
     root = Path(a.root).resolve()
 
-    def git(*x):
+    def git(*x, quiet=False):
         r = subprocess.run(["git", "-C", str(root), *x], capture_output=True)
+        if r.returncode and quiet:
+            return b""
         if r.returncode:
             print(f"error: git {x[0]}: {r.stderr.decode('utf-8', 'replace').strip()[:200]}")
             raise SystemExit(2)
         return r.stdout
+    asked = a.rev
     if a.rev.startswith("-"):
         print("error: invalid revision")
         return 2
+    # what this branch did since it left REV; tests that REV gained meanwhile are not its loss
+    a.rev = git("merge-base", a.rev, "HEAD", quiet=True).decode().strip() or a.rev
     names = git("diff", "--name-only", "--no-renames", "--diff-filter=MDT", "--relative", "-z", a.rev, "--").decode("utf-8", "replace")
     bad = {}
     for rel in filter(None, names.split("\0")):
@@ -535,7 +579,7 @@ def diff(a) -> int:
                 bad[rel] = gone
     for rel, what in bad.items():
         print(f"{rel}: {', '.join(what)}".encode("ascii", "backslashreplace").decode())
-    print(f"{len(bad)} existing test file(s) lost something since {a.rev}")
+    print(f"{len(bad)} existing test file(s) lost something since {asked}")
     return 1 if bad else 0
 
 

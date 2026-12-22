@@ -28,7 +28,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install pytest==8.3.3 pyyaml==6.0.2
       - name: byte-compile everything (syntax on this Python version)
-        run: python -m compileall -q skill tests benchmark
+        run: python -m compileall -q skill guard tests benchmark
       - run: python -m pytest tests -q
       - name: benchmark (every case set -> benchmark/results/SUMMARY.md)
         run: python benchmark/run_benchmark.py

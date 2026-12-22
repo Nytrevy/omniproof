@@ -317,6 +317,85 @@ def test_a_project_without_tests_hears_nothing(tmp_path):
     assert r.returncode == 0 and r.stdout == b""
 
 
+@pytest.mark.parametrize("old,new", [
+    ("import pytest\n@pytest.mark.skip(reason='x')\ndef test_a():\n    assert f() == 1\n", "def test_a():\n    assert f() == 1\n"),
+    ("def test_a(x, y=1):\n    assert x\n", "def test_a(x: int, y: int = 1) -> None:\n    assert x\n"),
+])
+def test_unskipping_and_type_hints_are_free(old, new):
+    assert lost(new, old) == []
+
+
+def test_a_new_skip_and_another_default_are_losses():
+    old = "@slow\ndef test_a(x=1):\n    assert x\n"
+    assert lost(old.replace("@slow", "@pytest.mark.skip"), old) and lost(old.replace("x=1", "x=2"), old)
+    assert lost(old.replace("@slow\n", ""), old)
+
+
+def test_imports_over_several_lines_are_not_tests():
+    js = "import {\n  a,\n} from 'x';\nit('a', () => {\n  expect(a).toBe(1);\n});\n"
+    assert lost(js.replace("  a,\n", "  a,\n  b,\n").replace("'x'", "'y'"), js, "a.test.js") == []
+    assert lost(js.replace("toBe(1)", "toBe(2)"), js, "a.test.js")
+    go = 'package m\n\nimport (\n\t"testing"\n)\n\nfunc TestA(t *testing.T) {\n\tt.Fatal("x")\n}\n'
+    assert lost(go.replace('\t"testing"\n', '\t"os"\n\t"fmt"\n'), go, "m_test.go") == []
+    assert lost(go.replace("Fatal", "Log"), go, "m_test.go")
+
+
+def test_a_harmless_edit_after_a_no_is_not_a_yes(project):
+    t = project.path / "tests/test_m.py"
+    project.send("SessionStart")
+    assert decision(project.send("PreToolUse", "Edit", file_path=str(t), old_string="assert r == 2", new_string="assert r == 3")) == "ask"
+    t.write_text(t.read_text(encoding="utf-8").replace("assert r == 2", "assert r == 3"), encoding="utf-8")  # through the shell
+    args = dict(file_path=str(t), old_string="r = f(1)\n", new_string="r = f(1)  # c\n")
+    assert project.send("PreToolUse", "Edit", **args) is None
+    project.send("PostToolUse", "Edit", **args)
+    assert project.send("Stop")["decision"] == "block"
+
+
+def test_allow_a_file_whose_name_has_spaces(project):
+    t = project.path / "tests/test_a b.py"
+    t.write_text("def test_a():\n    assert 1\n", encoding="utf-8")
+    project.send("SessionStart", session="s2")
+    project.send("UserPromptSubmit", session="s2", prompt="guard allow tests/test_a b.py")
+    t.write_text("", encoding="utf-8")
+    assert project.send("PostToolUse", "Bash", session="s2", command="x") is None
+    assert "Approved: tests/test_a b.py" in project.send("Stop", session="s2")["systemMessage"]
+
+
+def test_files_git_ignores_are_not_tests(project):
+    git(project.path, "init", "-q")
+    (project.path / ".gitignore").write_text("tests/out/\n", encoding="utf-8")
+    (project.path / "tests/out").mkdir()
+    (project.path / "tests/out/log.txt").write_text("1", encoding="utf-8")
+    found = guard.find_tests(project.path)
+    assert "tests/test_m.py" in found and "tests/out/log.txt" not in found
+
+
+def test_a_checkout_that_destroys_uncommitted_tests_is_seen(project):
+    git(project.path, "init", "-q")
+    git(project.path, "add", "-A")
+    git(project.path, "commit", "-qm", "a", GIT_COMMITTER_DATE="2020-01-01T00:00:00Z")
+    t = project.path / "tests/test_m.py"
+    t.write_text(t.read_text(encoding="utf-8") + "\n\ndef test_mine():\n    assert f(9) == 10\n", encoding="utf-8")
+    project.send("SessionStart", session="s2")
+    git(project.path, "checkout", "--", "tests/test_m.py")
+    assert "test_mine" in project.send("PostToolUse", "Bash", session="s2", command="git checkout -- tests/test_m.py")["reason"]
+
+
+def test_diff_ignores_what_the_other_branch_gained(tmp_path):
+    t = tmp_path / "tests/test_a.py"
+    t.parent.mkdir()
+    t.write_text("def test_a():\n    assert 1\n", encoding="utf-8")
+    git(tmp_path, "init", "-q", "-b", "main"), git(tmp_path, "add", "-A"), git(tmp_path, "commit", "-qm", "a")
+    git(tmp_path, "checkout", "-qb", "feat")
+    (tmp_path / "x.py").write_text("x = 1\n", encoding="utf-8")
+    git(tmp_path, "add", "-A"), git(tmp_path, "commit", "-qm", "f"), git(tmp_path, "checkout", "-q", "main")
+    t.write_text("def test_a():\n    assert 1\n    assert 2\n", encoding="utf-8")
+    git(tmp_path, "commit", "-qam", "b"), git(tmp_path, "checkout", "-q", "feat")
+    assert run("diff", "main", cwd=tmp_path).returncode == 0
+    t.write_text("def test_a():\n    pass\n", encoding="utf-8")
+    assert run("diff", "main", cwd=tmp_path).returncode == 1
+
+
 def test_the_skill_carries_the_same_file():
     twin = GUARD.parent.parent / "skill/omniproof/lib/omniproof/guard.py"
     assert twin.read_bytes() == GUARD.read_bytes(), "copy guard/guard.py over the skill's copy"

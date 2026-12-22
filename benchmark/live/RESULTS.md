@@ -4,6 +4,9 @@ The fixed benchmark (`benchmark/run_benchmark.py`) replays recorded agent output
 agents** instead: the same task is given to two fresh agents, one told to follow `SKILL.md` and one not, and the
 result is judged by **hidden checks** the agents never see.
 
+Version numbers 0.5 to 0.10 in this file are development builds that were never published; release 0.5.0 contains all of them
+(see [the development log](../../docs/DEVELOPMENT_LOG.md)).
+
 ## Protocol
 
 - 11 tasks in `tasks/` (Portuguese requests, as a user would write them): `t1`–`t6` ordinary, `h1`–`h3` with traps
