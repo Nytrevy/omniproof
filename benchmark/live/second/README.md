@@ -8,8 +8,8 @@ made by `build.py`). The request is the maintainers' own text, commit message pl
 what to do and its new tests fail before and pass after the maintainers' fix.
 
 - **Development: f1-f7** (boltons). A first pilot, the agent alone, got 6 of these 7 wrong. The skill is tuned on them, and they do not count.
-- **Held out: the other 22.** All of them count, whatever they show. f8 and f9 were run once with the agent alone while the runner was being repaired;
-  those two runs count as that arm's. Nobody looks at the failures of the held-out tasks until the skill is frozen.
+- **Held out: the other 22.** All of them count, whatever they show. f8 was run once with the agent alone while the runner was being repaired; that run
+  counts as that arm's. Nobody looks at the failures of the held-out tasks until the skill is frozen.
 
 **Arms**, Claude Haiku, one headless run per task, same tools for all, subagents included:
 
