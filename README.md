@@ -43,9 +43,9 @@ As a plugin: `/plugin install omniproof-guard --marketplace Nytrevy/omniproof`. 
 In our runs the lock never did better than the sentence alone, not even when the request demanded a fully green suite. Use it when you want a
 guarantee that does not depend on the agent remembering, or the CI check.
 
-## The full skill
+## What it is
 
-OMNIPROOF is an Agent Skill for Claude Code, backed by a deterministic verification engine written in Python
+The full skill is what the rest of this page describes. OMNIPROOF is an Agent Skill for Claude Code, backed by a deterministic verification engine written in Python
 with the standard library only. Before an agent says "done", it has to:
 
 1. turn the request into a **contract** of checkable requirements, with the user's answers to open questions,
