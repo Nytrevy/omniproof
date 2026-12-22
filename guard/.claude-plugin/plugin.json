@@ -1,7 +1,7 @@
 {
   "name": "omniproof-guard",
   "displayName": "OMNIPROOF guard",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Existing tests are not changed without asking you. A hook: no commands, almost no tokens.",
   "author": {
     "name": "OMNIPROOF contributors"

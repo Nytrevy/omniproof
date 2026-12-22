@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0
+**The skill confirms what it did not understand, installs without Python, and installs for other agents too.** Before writing, we reread the failures of 0.5.1 run by run;
+part of what we believed about them was wrong, and [benchmark/live/ask2/README.md](benchmark/live/ask2/README.md) says which part.
+
+### Changed
+- **`SKILL.md`:** one short confirmation (at most 60 words) when your reply can be read in two ways or rejects half of the lines; what you add under "what did I leave out?" becomes a test;
+  existing tests that contradict a guess are named in the first message; riskiest guesses first; examples can be `state / action -> observable outcome` for UI, APIs, migrations, interactive
+  CLIs, concurrency and games; "just do it" is respected and the guesses are listed as assumed. About 650 tokens, up from 490.
+- **The installers no longer need Python.** Only proof mode does; without Python 3.9+ they install the skill and say so.
+
+### Added
+- **`--skill-only` / `-SkillOnly`** installs `SKILL.md` alone.
+- **`--target claude|agents|cursor|gemini`** (`-Target`) for Codex, Gemini CLI, Antigravity and Cursor. The folders follow their documentation; use by those agents was not measured.
+- `tools/sync_guard.py`: `guard/guard.py` is the source, the copy inside the skill is generated, and CI checks it.
+
+### Fixed
+- **The light mode did not start on Windows without Git Bash:** its hook was a syntax error in PowerShell. The command is now valid in both shells; tests run it in both.
+
 ## 0.5.1
 **The skill now asks before the work instead of checking after it, and that makes the work right more often.** On 55 real changes no earlier version had
 seen, hidden tests failing fell from 25.7% to 5.9% (p = 0.0001) and fully right tasks rose from 34 to 46, at about 1.5 times the cost. The user was

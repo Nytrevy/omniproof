@@ -7,7 +7,7 @@
       "name": "omniproof",
       "source": "./",
       "description": "Agrees on names and examples with you before code is written, then turns them into tests. Proof mode adds a verified record.",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "category": "development",
       "tags": ["verification", "testing", "tdd"]
     },
@@ -15,7 +15,7 @@
       "name": "omniproof-guard",
       "source": "./guard",
       "description": "Light mode: existing tests are not changed without asking you. A hook, almost no tokens.",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "category": "development",
       "tags": ["testing", "hooks"]
     }
