@@ -47,10 +47,20 @@ Paired by task, exact McNemar test. Written now, whatever comes out:
 ## Amendment 1 (after 50 of 64 runs, none judged)
 
 - **The arms line and full were void.** Headless Claude Code did not load the project's `CLAUDE.md` in these new folders (checked with a secret
-  word: not known to the agent), so 25 runs had neither the sentence nor the skill: they were "none" under another name. They are
+  word: not known to the agent), so 24 finished runs had neither the sentence nor the skill: they were "none" under another name. They are
   repeated. The text now goes in with `--append-system-prompt`, checked the same way: it arrives. That is a stronger place than
   `CLAUDE.md`, which favours the arm line. The skill arm is told to read `SKILL.md` and follow it, as in the earlier rounds.
-- The 25 void runs are judged too and listed apart, as what they were: more runs with nothing.
+- The 24 void runs are judged too and listed apart, as what they were: more runs with nothing.
 - The account's own global `CLAUDE.md` is loaded in every arm. It says nothing about tests.
 - The batch stopped by itself (exit code 1, no message) with five runs unfinished; those are repeated.
 - none and guard keep their finished runs (e1-e13): nothing changed for them.
+
+## Amendment 2 (Haiku finished and judged; before any Sonnet run)
+
+- Haiku, 16 tasks, `rewrote`: none 13, **line 0**, guard 1, full **9 or more** (final table in RESULTS.md). The guard's 1 and one of the 13 are the same
+  judge artefact (e15): the agent only added an assertion about new behaviour to the old test function. The registered number stays, with this note.
+- **The skill did not keep what round 7 measured** (0 of 12). The agents change the old test before `start`, while they write their own
+  tests, and the engine takes its "before" picture afterwards; one such run was VERIFIED. That is a defect of the engine, being fixed. The
+  numbers of this round are those of 0.9.0.
+- **Sonnet runs without e13 and e14.** Werkzeug's whole suite hangs on this machine: three of ten runs there hit the 25-minute limit and two more
+  needed over 12 minutes, in every arm. 14 tasks, arms none, line, guard: 42 runs.
