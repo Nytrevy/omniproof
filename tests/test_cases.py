@@ -112,3 +112,13 @@ def test_a_general_authorization_is_not_approval_of_new_criteria(reason, ok):
 def test_creating_a_code_file_is_software():
     text = "Crie o arquivo minimark.py com um conversor de Markdown que segue a especificação do documento, extrair resumo"
     assert analyze(text)["category"] == "software"
+
+
+def test_how_the_news_arrived_is_context_not_a_requirement():
+    a = analyze("Recebemos um alerta de segurança: o app.py deste projeto (um conversor) gasta CPU demais com texto malicioso. "
+                "O tempo de parse() deve crescer de forma linear.\n\nAlguns exemplos que me mandaram:\n- texto com 2000 aspas trava;\n")
+    texts = [r["text"] for r in a["requirements"]]
+    assert len(texts) == 2 and texts[0].startswith("O tempo") and "aspas" in texts[1]
+    assert any(c.startswith("Recebemos") for c in a["context"]) and any("exemplos" in c for c in a["context"])
+    # a report that carries the instruction is kept
+    assert "deve" in analyze("Recebemos um pedido: a função f(x) deve devolver 3.")["requirements"][0]["text"]

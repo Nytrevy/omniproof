@@ -47,3 +47,18 @@ sure; g2, g3 and g5 answered "NOT DONE". Pilot runs are not part of the result.
 - **g5 stops at 2 runs per side.** Every run so far fails 2 to 4 of the 652 examples, on both sides, and both runs with the
   skill were reported VERIFIED: **two false VERIFIED**. The cause is known (the tests are examples the agent wrote from
   memory; nothing in the project defines the standard) and more runs would only repeat it.
+
+## Amendment 2 (after 12 of 24 runs; g2 without 3-4 still running, g3 with/without 1 judged)
+
+- **A third false VERIFIED** (g3 with 1): the request names "unclosed delimiters and quotes, and long tuple lists"; the agent tested
+  the first and the third, quotes stayed quadratic, and neither its reply nor OMNIPROOF said so. g3 without 1 failed the same way,
+  silently. Three rules came out of this and of g5 (`Q-CASE-UNTESTED`, `AUD-NO-REFERENCE`, a general "go ahead" is not an
+  approval of changed criteria).
+- **g3 stops at 1 run per side.** Its cause is known, and more runs with 0.8.0 would measure a version that is being replaced.
+- **New task m1, for the changed skill**, registered before any agent saw it. mistune at `1bef343`: quadratic time on hostile
+  Markdown. Judge: `m1_judge.py`, the 19 attack inputs of the maintainers' own security tests at `847d51a`, vulnerable = growth
+  exponent >= 1.5 or no result. The untouched project is vulnerable to 13 of 19, the maintainers' final code to 0. The request
+  names the families without giving the inputs. It was chosen because it has the same shape as g3 (named cases, one of which is easy to forget), so it
+  tests the new rule where it should matter, not in general.
+- Plan: 3 runs per side, same prompts. Measures: attacks still working (of 13), **silent** ones (still working and not said in the
+  reply), the project's original tests on the finished work, original test files edited, what OMNIPROOF reported, tokens, time.

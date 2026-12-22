@@ -1,0 +1,7 @@
+Recebemos um alerta de segurança: o mistune deste projeto (conversor de Markdown) gasta CPU demais com texto malicioso. O tempo de conversão cresce com o quadrado do tamanho da entrada, ou pior, e um texto de poucos KB trava o servidor.
+
+O exemplo que recebemos é um texto só com colchetes aninhados: create_markdown()("[" * 500 + "x" + "]" * 500) leva segundos.
+
+Quem avisou disse que não é o único caminho. Encontre todos e corrija, no parser de blocos, no parser inline e nos plugins, por exemplo com links e imagens que não fecham, ênfase misturada, muitas definições de referência, linhas em branco dentro de listas, notas de rodapé, marcadores do plugin formatting que nunca fecham e spoilers que nunca fecham. O tempo deve crescer de forma mais ou menos linear com o tamanho da entrada, até pelo menos 16.000 repetições.
+
+O HTML de documentos normais não pode mudar, e os testes existentes devem continuar passando.

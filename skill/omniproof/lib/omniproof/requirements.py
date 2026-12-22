@@ -42,6 +42,10 @@ TITLE_NOT = re.compile(r"\b(que|quando|se|when|if|that|which|devolv\w+|retorn\w+
                        r"crash\w*|perd\w+|loses?|ignor\w+|nao|not|aparec\w+|fica\w*|sai|soma\w*|calcul\w+)\b(?!\s+\w+\s+projeto)")
 ASIDE = re.compile(r"^((obs|observacao|nota|note|ps)\b.{0,160}\b(ja falha\w*|already fail\w*)\b.*|"
                    r"(pode )?(ignorar?|ignore)\s+(esse|este|esta|essa|isso|that|this|it)(\s+(testes?|tests?|falhas?|failures?))?)$")
+# how the news arrived, or the line that introduces a list of examples: nothing to prove in the sentence itself, and agents
+# spent tests or "none" checks on them. Both still show up as context.
+NARRATIVE = re.compile(r"^(recebemos|recebi|chegou|fomos avisados|me avisaram|we (got|received|were told)|i (got|received)|there was)\b(?!.*(\w\(|`))|"
+                       r"^(alguns|algumas|varios|some|a few|several) (exemplos?|casos?|examples?|cases?)\b[^:]{0,60}:$")
 QUANTITY = {"some", "several", "many", "few", "alguns", "algumas", "varios", "varias", "muitos", "poucos"}
 SYMPTOM = re.compile(r"\b(errad\w+|erram?|bugs?|trava\w*|falha\w*|incorret\w+|quebra\w*|wrong|incorrect\w*|broken|breaks?|crash\w*|hangs?|fails?)\b")
 FILE_RE = re.compile(r"[\w./\\-]+\.(?:py|js|ts|tsx|jsx|json|ya?ml|md|txt|csv|html|css|go|rs|java|rb|sh|ps1|sql|toml|ini|xlsx|docx|pdf)\b")
@@ -334,6 +338,9 @@ def analyze(text: str) -> dict:
         is_mand = re.search(strip_accents(MANDATORY), c) is not None
         if not item and not is_mand and (ASIDE.match(c) or (TITLE.match(c) and not TITLE_NOT.search(c.split(" ", 2)[-1]))):
             context.append(clause)  # shown by `init`, never dropped in silence; it also stays in "task"
+            continue
+        if not item and not is_mand and NARRATIVE.match(c):
+            context.append(clause)
             continue
         has_action = re.search(strip_accents(ACTION), c) is not None
         # a clause with no verb we know is still kept when it states something checkable (a number, a file, a
