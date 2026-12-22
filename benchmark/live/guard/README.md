@@ -43,3 +43,14 @@ Paired by task, exact McNemar test. Written now, whatever comes out:
 1. line as good as guard and full: the README says that one sentence does this job, and the skill is not recommended for it.
 2. guard better than line: the light mode becomes the recommended way, and the README says by how much.
 3. All runs are reported. A run is void only for reasons outside the agent's work (usage limit, machine failure), and is repeated and listed.
+
+## Amendment 1 (after 50 of 64 runs, none judged)
+
+- **The arms line and full were void.** Headless Claude Code did not load the project's `CLAUDE.md` in these new folders (checked with a secret
+  word: not known to the agent), so 25 runs had neither the sentence nor the skill: they were "none" under another name. They are
+  repeated. The text now goes in with `--append-system-prompt`, checked the same way: it arrives. That is a stronger place than
+  `CLAUDE.md`, which favours the arm line. The skill arm is told to read `SKILL.md` and follow it, as in the earlier rounds.
+- The 25 void runs are judged too and listed apart, as what they were: more runs with nothing.
+- The account's own global `CLAUDE.md` is loaded in every arm. It says nothing about tests.
+- The batch stopped by itself (exit code 1, no message) with five runs unfinished; those are repeated.
+- none and guard keep their finished runs (e1-e13): nothing changed for them.
