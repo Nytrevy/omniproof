@@ -1,0 +1,6 @@
+Support --disable-gil builds (PEP 703) in packaging.tags
+
+Changelog entry:
+
+* Support the experimental ``--disable-gil`` builds in packaging.tags
+  (:issue:`727`)

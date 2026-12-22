@@ -1,0 +1,1 @@
+Sync with itertool recipes by adding transpose(), matmul(), and factor()~

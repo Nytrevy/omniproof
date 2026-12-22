@@ -1,0 +1,7 @@
+Close contexts created during shell completion #2644.
+
+Changelog entry:
+
+-   Contexts created during shell completion are closed properly, fixing
+    ``ResourceWarning``s when using ``click.File``. :issue:`2644` :pr:`2800`
+    :pr:`2767`

@@ -1,0 +1,1 @@
+fix IndexedSet slicing after removals: keep iter_slice bounds in apparent index space

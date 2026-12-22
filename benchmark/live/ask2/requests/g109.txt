@@ -1,0 +1,5 @@
+support 'extras' and 'dependency_groups' markers
+
+Changelog entry:
+
+* PEP 751: Add support for ``extras`` and ``dependency_groups`` markers. (:issue:`885`)

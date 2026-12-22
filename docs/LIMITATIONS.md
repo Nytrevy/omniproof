@@ -2,6 +2,12 @@
 
 These are stated honestly so nobody reads VERIFIED as more than it is.
 
+## The skill (without proof mode)
+- **Measured in Claude Code, on Python libraries, with a simulated user.** The folders for Codex, Gemini CLI, Antigravity and Cursor follow their documentation; whether those agents use the
+  skill by themselves was not measured. The wording for UI, APIs, migrations and games has not been tested either.
+- **It needs your answer.** Without a reply the agent builds its own guesses and says so.
+- **The light mode is a Claude Code hook.** Other agents get the sentence, not the lock.
+
 ## What VERIFIED does and does not mean
 VERIFIED means that **every mandatory requirement *in the contract* has passing evidence the engine observed itself,
 and the auditor found nothing blocking.** It does not mean the work is correct in every respect the contract leaves out.

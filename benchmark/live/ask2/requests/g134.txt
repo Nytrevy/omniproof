@@ -1,0 +1,10 @@
+Expose original file descriptor in `CliRunner`
+
+Fix #2865
+
+Changelog entry:
+
+-   ``CliRunner``'s redirected streams now expose the original file descriptor
+    via ``fileno()``, so that ``faulthandler``, ``subprocess``, and other
+    C-level consumers no longer crash with ``io.UnsupportedOperation``.
+    :issue:`2865`

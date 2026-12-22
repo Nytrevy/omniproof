@@ -1,0 +1,6 @@
+Always return a help record for an `Argument`
+
+Changelog entry:
+
+- {meth}`Argument.get_help_record` always returns a tuple. It used to return
+  `None` for an argument with no `help`. {pr}`3860`

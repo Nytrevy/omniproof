@@ -1,0 +1,1 @@
+Fix semicolon handling in TINY parser; add overall grammar tests; add TINY tests to tox.ini

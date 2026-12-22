@@ -1,0 +1,28 @@
+fix(markers): only parse versions on certain keys
+
+* fix(markers): only parse versions on certain keys
+
+According to the [environment
+markers](https://packaging.python.org/en/latest/specifications/dependency-specifiers/#environment-markers),
+most markers are strings, with only a small subset being use to handle
+versions.
+
+This commit ensures that only those keys which _are_ versions get
+compared as versions, and all other keys are compared as string
+literals.
+
+* fix: support platform_release too
+
+* fix: follow current spec update
+
+Comparisons relying on order are always False.
+
+* Update CHANGELOG with recent changes and fixes
+
+* Clarify parsing behavior for Version in CHANGELOG
+
+---------
+
+Changelog entry:
+
+* Only try to parse as ``Version`` on certain marker keys, return ``False`` on unequal ordered comparisons (:pull:`939`)

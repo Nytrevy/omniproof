@@ -1,0 +1,18 @@
+fix: preserve Requirement specifier prereleases across pickle
+
+The stable pickle format introduced in 26.2 stored only the requirement
+string, which does not encode the specifier's explicit prereleases
+override. Setting r.specifier.prereleases and pickling dropped it back to
+None on load.
+
+__getstate__ now returns a (requirement_string, prereleases) tuple, and
+__setstate__ restores the override while still accepting the 26.2
+string-only format and the pre-26.2 __dict__ format. Adds round-trip
+tests plus embedded 26.1 and 26.3 pickle binaries covering the override.
+
+Assisted-by: ClaudeCode:claude-opus-4.8
+
+Changelog entry:
+
+* Preserve a ``Requirement``'s specifier ``prereleases`` override across a
+  pickle round trip. (:issue:`1204`)

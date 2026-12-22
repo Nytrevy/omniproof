@@ -28,7 +28,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install pytest==8.3.3 pyyaml==6.0.2
       - name: byte-compile everything (syntax on this Python version)
-        run: python -m compileall -q skill guard tests benchmark
+        run: python -m compileall -q skill guard tests benchmark tools
+      - name: the skill carries the same guard.py as guard/
+        run: python tools/sync_guard.py --check
       - run: python -m pytest tests -q
       - name: benchmark (every case set -> benchmark/results/SUMMARY.md)
         run: python benchmark/run_benchmark.py
@@ -92,6 +94,9 @@ jobs:
           ./install.sh "$RUNNER_TEMP/proj"
           test -f "$RUNNER_TEMP/proj/.claude/skills/omniproof/SKILL.md"
           if ./install.sh "$RUNNER_TEMP/proj"; then echo "should refuse to overwrite"; exit 1; fi
+          ./install.sh "$RUNNER_TEMP/proj" --target agents --skill-only
+          test -f "$RUNNER_TEMP/proj/.agents/skills/omniproof/SKILL.md"
+          test ! -e "$RUNNER_TEMP/proj/.agents/skills/omniproof/lib"
       - name: install.ps1 into a temporary project
         if: runner.os == 'Windows'
         shell: pwsh
@@ -99,3 +104,6 @@ jobs:
           $p = Join-Path $env:RUNNER_TEMP "proj"; New-Item -ItemType Directory $p | Out-Null
           ./install.ps1 -Project $p
           if (-not (Test-Path (Join-Path $p ".claude/skills/omniproof/SKILL.md"))) { exit 1 }
+          ./install.ps1 -Project $p -Target agents -SkillOnly
+          if (-not (Test-Path (Join-Path $p ".agents/skills/omniproof/SKILL.md"))) { exit 1 }
+          if (Test-Path (Join-Path $p ".agents/skills/omniproof/lib")) { exit 1 }

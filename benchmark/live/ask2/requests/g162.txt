@@ -1,0 +1,5 @@
+Canonicalize names for requirements comparison
+
+Changelog entry:
+
+* Canonicalize names for requirements comparison (:issue:`644`)

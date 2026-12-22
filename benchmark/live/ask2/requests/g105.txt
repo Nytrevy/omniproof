@@ -1,0 +1,19 @@
+feat: add Mir card validation support
+
+* feat(validators): add Mir card number validation
+
+* feat: add mir method to __init__
+
+* test(card): add Mir card validation tests
+
+* docs(mir): update example valid mir card
+
+* fix(tests): update examples mir_cards and drop mir_cards from failed_on_valid_mastercard
+
+* fix: rearrangement of imports
+
+* fix(tests): update imports
+
+* chore: formatting
+
+---------

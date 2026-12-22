@@ -10,7 +10,7 @@ python guard/guard.py diff origin/main                  # in CI: exit code 1 whe
                                                         # (actions/checkout needs fetch-depth: 0)
 ```
 
-As a plugin: `/plugin install omniproof-guard --marketplace Nytrevy/omniproof`. To allow a change, approve the prompt or write
+As a plugin: `/plugin install omniproof-guard --marketplace Nytrevy/omniproof`. The hook runs in `sh` and in PowerShell, so Windows does not need Git Bash. To allow a change, approve the prompt or write
 `guard allow tests/test_x.py` in the chat. On 1,320 commits of 12 open source projects it would have asked in 14%.
 
 In our runs the lock never did better than the sentence alone, not even when the request demanded a fully green suite. Use it when you want a

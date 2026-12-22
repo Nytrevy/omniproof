@@ -1,0 +1,1 @@
+fix: support out-of-order table header after dotted keys

@@ -1,0 +1,1 @@
+Supporting no stdout, tests

@@ -1,0 +1,7 @@
+fix(ranges): preserve autodetected prerelease policy when union collapses to full
+
+* fix: preserve prerelease policy in full range unions
+
+* refactor: drop vestigial union collapse branch
+
+---------

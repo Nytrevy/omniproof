@@ -1,0 +1,15 @@
+Fix top-level scalar captured by a table rendered from a dotted key
+
+Appending a scalar to a document after a dotted-key entry (a.b = 1)
+whose super table had gained a child that renders a [a.c]-style header
+placed the scalar textually inside that table's scope, so it silently
+re-nested as a.c.z on round-trip.
+
+_get_last_index_before_table treated every dotted-key table as inline;
+now it also stops at a dotted-key table whose children render a table
+header, so new scalars are inserted before it, matching the existing
+behavior for regular tables. Purely inline dotted keys are unaffected.
+
+Changelog entry:
+
+- Fix a new top-level scalar being captured by a table rendered from a dotted key: appending a scalar after a dotted-key entry (e.g. `a.b = 1`) whose table had gained a `[a.c]`-style child placed the scalar inside that table's scope, silently re-nesting it on round-trip. Scalars now move before such an entry, like they do before regular tables. ([#543](https://github.com/python-poetry/tomlkit/issues/543))

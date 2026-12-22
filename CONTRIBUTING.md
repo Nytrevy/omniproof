@@ -8,3 +8,4 @@
    The fuzz test in `tests/test_intelligence_planner_report.py` guards it.
 5. No new runtime dependencies without a measured benefit (ADR 1 in `docs/ARCHITECTURE.md`).
 6. Keep `skill/omniproof/SKILL.md` under 500 lines. `tests/test_verifiers.py::test_skill_verifier_dogfood_and_invalid` checks it with OMNIPROOF's own skill verifier.
+7. `guard/guard.py` is the source of the light mode. Its copy inside the skill is generated: after an edit run `python tools/sync_guard.py` (CI runs it with `--check`).

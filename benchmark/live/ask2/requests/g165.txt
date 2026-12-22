@@ -1,0 +1,9 @@
+List every argument in the `Positional arguments` help section
+
+Cloup already renders the section this way: https://github.com/janluke/cloup/issues/210
+
+Changelog entry:
+
+- The `Positional arguments` help section lists every argument of the command,
+  not only the documented ones. An argument with no `help` gets an empty
+  description, the same way an option with no `help` does. {pr}`3860`

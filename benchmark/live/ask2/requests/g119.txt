@@ -1,0 +1,14 @@
+Reconcile default value passing and default activation
+
+Fix pallets#3111
+Reintroduce a commit pushed by mistake in 6c4a77ba24854dab793a8ff72110a0a24c403c9f and reverted in bb7be1f6a91f3fd1267d1a6d68771273d593f9c7
+Refine tests introduced in 06847da9126a99c88bf347adf213d33bfe4e4af2 for #3030
+Document the interaction between `default` and `flag_value`
+
+Changelog entry:
+
+-   Fix ``default=True`` with boolean ``flag_value`` always returning the
+    ``flag_value`` instead of ``True``. The ``default=True`` to ``flag_value``
+    substitution now only applies to non-boolean flags, where ``True`` acts as a
+    sentinel meaning "activate this flag by default". For boolean flags,
+    ``default=True`` is returned as a literal value. :issue:`3111` :pr:`3239`

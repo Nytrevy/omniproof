@@ -1,0 +1,15 @@
+fix: make Requirements/Markers pickle-safe
+
+* fix: make Requirements/Markers pickle-safe
+
+* tests: restore full coverage
+
+Assisted-by: OpenCode:Qwen3.6-27B
+
+* fix: address copilot review
+
+Assisted-by: Copilot:Kimi-K2.6
+
+* docs: fix mentioned version number
+
+---------

@@ -1,0 +1,5 @@
+Pass only supported context to custom encoders
+
+* Pass only supported context to custom encoders
+
+* test: defer encoder annotations on Python 3.9

@@ -1,0 +1,8 @@
+Address review feedback on preserve-case
+
+- Replace the boolean preserve_case= with case={normalize,preserve}.
+- Seed self.pl_sb_preserve_case from a module-level preserve_case_default
+  ({"I"}), consolidating the hardcoded "I" special-case in postprocess.
+- De-branch the defnoun mutation via getattr dispatch over add/discard.
+- Document the set, reword the stale postprocess comment, update the README.
+- Add tests for case=normalize discard and default "I" preservation.

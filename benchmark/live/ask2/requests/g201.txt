@@ -1,0 +1,7 @@
+TTY_INTERACTIVE env var
+
+Changelog entry:
+
+### Addedd
+
+- Added `TTY_INTERACTIVE` environment variable to force interactive mode off or on.

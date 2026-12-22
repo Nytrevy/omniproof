@@ -1,0 +1,12 @@
+Limit parser nesting depth instead of crashing with RecursionError
+
+Deeply nested arrays/inline tables and long dotted keys recursed
+without bound, so crafted input could kill the process.
+Values nested beyond 100 levels and keys with more than 100 dotted
+fragments now raise ParseError. Dotted-key parsing itself is now
+iterative; the cap there guards the recursive container machinery
+downstream.
+
+Changelog entry:
+
+- Fix uncontrolled recursion when parsing deeply nested documents: crafted input could crash the process with a `RecursionError`. Values nested more than 100 levels deep and keys with more than 100 dotted fragments now raise `ParseError`. ([#459](https://github.com/python-poetry/tomlkit/issues/459))

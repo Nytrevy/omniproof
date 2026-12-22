@@ -1,0 +1,1 @@
+reject surrogate code points in \U unicode escapes

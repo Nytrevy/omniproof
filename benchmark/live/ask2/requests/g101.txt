@@ -1,0 +1,13 @@
+feat: support writing metadata
+
+* feat: support writing metadata
+
+* refactor: remove JSON output option
+
+* tests: add a few more tests from pyproject-metadata
+
+* Apply suggestions from code review
+
+* chore: apply pre-commit changes
+
+---------

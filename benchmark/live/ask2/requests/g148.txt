@@ -1,0 +1,1 @@
+Issue: #898: Sync recipe with main docs. Eliminate quadratic fallback.

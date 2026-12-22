@@ -1,0 +1,11 @@
+Add support for IDNs to validate.URL
+
+Changelog entry:
+
+(unreleased)
+------------
+
+Bug fixes:
+
+- `marshmallow.validate.URL` accepts Internationalized Domain Names (IDNs) (:issue:`2821`).
+  Thanks :user:`touhidurrr` for the report.

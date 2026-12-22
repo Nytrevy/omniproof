@@ -1,0 +1,37 @@
+# Round 11: is the 0.6.0 text as good as the one it replaces? (registered before the runs)
+
+**Why.** 0.6.0 changes `SKILL.md`: one short confirmation when the user's reply can be read in two ways or rejects half of the lines; what the user adds becomes a test; conflicts
+with existing tests go into the first message; examples can describe a state or an action, not only a call; the riskiest guesses come first; "just do it" is respected. The numbers of
+[round 10](../ask/README.md) belong to the 0.5.1 text, so the new text needs its own.
+
+**Where the changes come from.** From reading the failures of round 10, so those tasks cannot test them. Rereading the raw data corrected part of the reasoning:
+
+| Case | What happened |
+|---|---|
+| g24 | The user added a point about `===`; the agent called it out of scope. A confirmation could help. |
+| g54 | The agent did test what the user added, but chose the opposite behaviour. The miss was not asking. |
+| g29 | Failed on `param.default`, which the user had named under "what did I leave out?", not on the conflict with an old test. |
+| g73 | Reported the conflict in its first message and failed on something else. |
+| g2 | The simulated user's reply contradicts the maintainers' tests. No instruction can fix that. |
+
+**Tasks.** 60 commits of 15 open source projects that no earlier round used, from the same list as round 10 (407 commits left). A fixed seed draws 108, at most 11 per project; 72 have
+tests that fail before and pass after the maintainers' change. Out before any run: g159, g196 and g156, whose text asks for no behaviour (test format, packaging, an internal
+rewrite), and g169, whose test names change from run to run. A second seed draws 60 of the remaining 68. Every hidden test was checked to pass twice on the maintainers' version and to
+fail on the original.
+
+**Arms**, Claude Haiku, one headless run per task: **none**; **old** (`../ask/SKILL.frozen.md`, 0.5.1); **new** (`SKILL.frozen.md`, 0.6.0). User, judge and prompts are those of round 10.
+
+**Decision, fixed now.** The new text ships only if **all** hold; otherwise 0.6.0 keeps the 0.5.1 text:
+
+1. its mean share of failing hidden tests is at most 2 points above old;
+2. it is lower than none with p < 0.05 (paired sign-flip test);
+3. its median cost is at most 1.15 times old;
+4. it breaks no more old tests than old.
+
+All 60 tasks run whatever the first ones show, and nothing is judged before the last run. Runs that fail for lack of quota are voided and repeated.
+
+**What this cannot show.** With 60 tasks and one run each, a small difference between old and new stays invisible: passing means "no sign of being worse", not "better". The simulated user
+always replies and knows the result. Python libraries only, so the wording for UI, APIs and games is not tested, and neither is "just do it".
+
+**Development** (the five tasks above, which do not count; hidden tests failing, old text then new): g24 4, 3; g2 4, 3; g29 2, 0; g54 1, 0; g73 2, 2. The new text cost 1.3 times as much on them.
+A first draft with the confirmation inside "Build it" never triggered it, so the reply became a step of its own.

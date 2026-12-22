@@ -1,0 +1,1 @@
+Bring over the multinomial() recipe from the itertool docs

@@ -53,7 +53,7 @@ The first did as well as the skill in the test above (7.6% failing, p = 0.58 bet
 
 ## Installation
 
-Requires Python 3.9+ for proof mode and light mode. The skill itself is plain instructions.
+The skill itself is plain instructions and needs nothing. Proof mode and light mode need Python 3.9+; without it, the installers say so and install the skill anyway.
 
 **As a Claude Code plugin**, the easiest way (Claude Code 2.1.275 or later; the skill is then `/omniproof:omniproof`):
 
@@ -61,7 +61,7 @@ Requires Python 3.9+ for proof mode and light mode. The skill itself is plain in
 /plugin install omniproof --marketplace Nytrevy/omniproof
 ```
 
-**From a clone:**
+**From a clone**, for Claude Code and other agents:
 
 ```bash
 git clone https://github.com/Nytrevy/omniproof.git
@@ -73,13 +73,27 @@ cd omniproof
 | Windows (PowerShell) | `.\install.ps1` | `.\install.ps1 -Project C:\path\repo` |
 | macOS / Linux | `./install.sh` | `./install.sh /path/to/repo` |
 
-The installer never overwrites an existing installation; pass `-Force` or `FORCE=1` to replace it. **Then add this line to your `CLAUDE.md`** and start a new session:
+| Option | Effect |
+|---|---|
+| `--skill-only` / `-SkillOnly` | copies `SKILL.md` alone, without proof mode |
+| `FORCE=1` / `-Force` | replaces an existing installation; without it nothing is overwritten |
+| `--target` / `-Target` | which agent, see below; the default is `claude` |
+
+| Target | Skill folder, in the project or your home folder | The reminder goes in |
+|---|---|---|
+| `claude` | `.claude/skills/` | `CLAUDE.md` |
+| `agents` (Codex and others) | `.agents/skills/` | `AGENTS.md` |
+| `gemini` (Gemini CLI, Antigravity) | `.agents/skills/` | `GEMINI.md` |
+| `cursor` | `.cursor/skills/` | `AGENTS.md` |
+
+`agents` and `gemini` share one folder, so one installation serves both. **Then add this line to the file in the last column** and start a new session:
 
 ```
 Before you write code for a request that adds or changes behaviour (feature, bug fix, validation), invoke the omniproof skill. Not for typos, renames, docs or questions.
 ```
 
-It matters: without it Claude sees the skill but does not use it on its own (0 of 6 requests in our check; 5 of 6 with the line, and never on the trivial ones). The plugin brings the line itself.
+It matters: without it Claude sees the skill but does not use it on its own (0 of 6 requests in our check; 5 of 6 with the line, and never on the trivial ones). The plugin
+brings the line itself. We measured this in Claude Code only; in the other agents we checked the folders against their documentation, not the behaviour.
 
 ## Usage
 

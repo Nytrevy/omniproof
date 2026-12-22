@@ -1,0 +1,28 @@
+Fix ParseError when a sub-table extends an array of tables out of order
+
+* Fix ParseError when a sub-table extends the last array-of-tables element after an unrelated table
+
+When a sub-table header such as [fruit.apple.texture] follows the array
+[[fruit]] with an unrelated table in between, the parser rebuilds it as a
+fresh super table named "fruit" and tries to append it to the document,
+colliding with the existing array of tables and raising
+
+    ParseError: Key "fruit" already exists.
+
+even though the document is valid TOML 1.0.0. The contiguous form (no
+intervening table) already worked because the sub-table is consumed while
+the array element is still being parsed.
+
+A sub-table header that refers to an existing array of tables extends the
+array's last element, regardless of any tables defined in between, so merge
+its contents into that element instead of treating it as a redefinition.
+Defining a non-super table with the same name as an array (e.g. [fruit]
+after [[fruit]]) is still a genuine conflict and continues to raise.
+
+* Document the out-of-order array-of-tables round-trip limitation
+
+---------
+
+Changelog entry:
+
+- Fix `ParseError` when a sub-table extends the last element of an array of tables after an unrelated table. ([#261](https://github.com/python-poetry/tomlkit/issues/261))

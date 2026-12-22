@@ -1,0 +1,1 @@
+fix: improve nested bracket link input

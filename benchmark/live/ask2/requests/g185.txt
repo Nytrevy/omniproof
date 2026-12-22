@@ -1,0 +1,24 @@
+feat: adds `base58` and `base64` validators
+
+Changelog entry:
+
+## 0.26.0 (2024-04-02)
+
+_**Breaking**_
+
+> No breaking changes were introduced in this version.
+
+_**Features**_
+
+- feat: adds `base58` and `base64` validators by @yozachar in [#351](https://github.com/python-validators/validators/pull/351)
+
+_**Maintenance**_
+
+- fix: regex ignore-case uses only `a-z` by @yozachar in [#349](https://github.com/python-validators/validators/pull/349)
+- patch: supported extended latin in username by @yozachar in [#350](https://github.com/python-validators/validators/pull/350)
+
+**Full Changelog**: [`0.25.0...0.26.0`](https://github.com/python-validators/validators/compare/0.25.0...0.26.0)
+
+---
+
+**Full Changelog**: [`0.24.2...0.25.0`](https://github.com/python-validators/validators/compare/0.24.2...0.25.0)

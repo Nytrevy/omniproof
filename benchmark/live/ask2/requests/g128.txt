@@ -1,0 +1,14 @@
+Slotted cached property reference
+
+* Remove undesirable original class reference when using slotted cached_property
+
+* Update closure cells for slotted cached property functions
+
+* Changelog
+
+* fixup py 3.7 test
+
+Changelog entry:
+
+Allow original slotted cached_property classes to be cleaned by GC.
+Allow super calls in slotted cached properties.
