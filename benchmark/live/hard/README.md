@@ -37,3 +37,13 @@ sure; g2, g3 and g5 answered "NOT DONE". Pilot runs are not part of the result.
   work (machine failure, reading the judge), and void runs are listed.
 - If the skill is changed because of these runs, the new version is measured on **other** tasks; g2, g3 and g5 then only
   count as development.
+
+## Amendment 1 (after 6 of 24 runs: g5 with/without 1, g5 with 2, g2 with/without 1, g2 without 2)
+
+- **New outcome: broken constraint.** g2 says "the existing tests must keep passing". Both g2 runs without the skill
+  edited four existing expectations to fit their change (and said so); the run with the skill left them alone and asked.
+  This was noticed in the data, so those three runs only suggest it. It is confirmed or refuted by the runs not seen yet
+  (g2 with 2-4, without 3-4) and by a new task. Measure: the project's **original** tests, run on the finished work.
+- **g5 stops at 2 runs per side.** Every run so far fails 2 to 4 of the 652 examples, on both sides, and both runs with the
+  skill were reported VERIFIED: **two false VERIFIED**. The cause is known (the tests are examples the agent wrote from
+  memory; nothing in the project defines the standard) and more runs would only repeat it.
