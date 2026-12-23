@@ -20,7 +20,8 @@ def harness(tmp_path, *cmd):
 
 @pytest.fixture(scope="module")
 def plan():
-    out = subprocess.run([sys.executable, "run12.py", "plan", "-v"], cwd=R12, capture_output=True, text=True, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("R12_")}
+    out = subprocess.run([sys.executable, "run12.py", "plan", "-v"], cwd=R12, env=env, capture_output=True, text=True, encoding="utf-8")
     return [line.split() for line in out.stdout.splitlines()[1:]]
 
 

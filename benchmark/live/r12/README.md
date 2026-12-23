@@ -104,6 +104,10 @@ the position in the list, never on the arm. What the user did with every item is
 **Runs that do not count.** A run that fails for lack of quota, network, or because the simulated user could not answer is set aside and repeated. A run that hits the 25-minute or 150-turn limit
 counts as it stands. If the spending limit (`R12_BUDGET`, $110) stops the round, no rule is applied and what there is gets reported as incomplete.
 
+**Changed after the first block (16 runs), before anything was judged.** The whole test suite of datasette, llm and filelock does not finish on this machine, and that of anyio takes minutes. The
+agents of all four arms of the first datasette task spent 17 to 25 minutes on it. The prompt of these 13 tasks now says, in every arm, to run only the test files that are needed. The four runs of that task
+were set aside and repeated. A run that hits the time limit reports no cost: it now counts as more expensive than the median, not as free.
+
 ## Cost
 
 About **$75** at list price, between $50 and $110. For Haiku this uses the mean cost per run in rounds 10 and 11; for Sonnet it is a calculation, not a measurement: Haiku's tokens at Sonnet's prices.

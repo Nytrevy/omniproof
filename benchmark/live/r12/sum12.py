@@ -9,7 +9,7 @@ def diff(x,y,ts=None): return [share(x[t])-share(y[t]) for t in x if t in y and 
 def p(d,n=20000):
     nz=[x for x in d if x]; o=abs(sum(d))-1e-12; g=random.Random(1); return (1+sum(abs(sum(x if g.random()<.5 else -x for x in nz))>=o for _ in range(n)))/(n+1)
 def ci(d,n=10000): g=random.Random(2); b=sorted(sum(g.choices(d,k=len(d)))/len(d) for _ in range(n)); return b[int(.025*n)],b[int(.975*n)]
-med=lambda x,k:st.median([r[k] or 0 for r in x.values()])
+med=lambda x,k:st.median([float('inf') if r[k] is None else r[k] for r in x.values()])   # a run that hit the time limit reports no cost: it counts as an expensive one
 def weak(x): return [r["run"] for r in x.values() if r["weakened"] and r["run"] not in ALLOWED]
 def table(m,u):
     print(f"\n== {m}, user {u}")

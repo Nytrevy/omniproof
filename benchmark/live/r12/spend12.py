@@ -19,5 +19,5 @@ if sys.argv[1]=="void":
             if (RUNS/n).exists(): (RUNS/n).rename(W/"void"/f"{n}-{stamp}")
         keep=[r for r in asked if r["run"] not in hit]; (RUNS/"asked.jsonl").write_text("".join(json.dumps(r)+"\n" for r in keep),encoding="utf-8"); print("\n".join(why))
 else:
-    s=sum((json.loads(f.read_text(encoding="utf-8")).get("total_cost_usd") or 0) for d in(RUNS,W/"void") for f in d.glob("*/out.json")); s+=sum(json.loads(l).get("cost") or 0 for l in (RUNS/"asked.jsonl").read_text(encoding="utf-8").splitlines()) if (RUNS/"asked.jsonl").exists() else 0
+    s=sum(json.loads(f.read_text(encoding="utf-8")).get("total_cost_usd") or (.6 if "-sonnet-" in f.parent.name else .05)*("TIMEOUT" in f.read_text(encoding="utf-8")) for d in(RUNS,W/"void") for f in d.glob("*/out.json")); s+=sum(json.loads(l).get("cost") or 0 for l in (RUNS/"asked.jsonl").read_text(encoding="utf-8").splitlines()) if (RUNS/"asked.jsonl").exists() else 0
     print(f"spent ${s:.2f} of ${sys.argv[1]}"); sys.exit(s>=float(sys.argv[1]))

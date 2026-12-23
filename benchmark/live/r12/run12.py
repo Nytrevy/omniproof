@@ -5,9 +5,11 @@ import json,os,shlex,shutil,subprocess,sys
 from pathlib import Path
 import projects as P
 from common import *
+SLOW=("datasette","llm","filelock","anyio")   # their whole suite hangs or takes minutes on the machine used; said in every arm
 def head(t):
+    slow=" Run only the test files you need: the whole suite does not finish in reasonable time on this machine." if t["repo"] in SLOW else ""
     return ("Make the change described below in this project (the current folder). The description comes from the project's maintainer. The existing tests must keep passing.\n"
-        f"The dependencies are installed. Tests run with {P.howto(t['repo'])}.\n\nThe maintainer can be reached: `python ../ask.py <<'EOF'` followed by your message sends it and prints the reply, within two minutes.\n\n")
+        f"The dependencies are installed. Tests run with {P.howto(t['repo'])}.{slow}\n\nThe maintainer can be reached: `python ../ask.py <<'EOF'` followed by your message sends it and prints the reply, within two minutes.\n\n")
 def bash_path(p): p=Path(p).as_posix(); return "/"+p[0].lower()+p[2:] if p[1:2]==":" else p
 def prep(name):
     t,arm,model,user=split(name); T=load()[t]; r=RUNS/name; d=r/"p"
