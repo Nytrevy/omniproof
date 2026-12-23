@@ -7,15 +7,16 @@
 Most agent work that comes back wrong was built well from a wrong guess. OMNIPROOF makes the agent show you its guesses in one short message, while
 they still cost one reply to fix.
 
-| 55 real changes to open source projects, Claude Haiku | Without the skill | **With the skill** |
+| 115 real changes to open source projects, Claude Haiku | Without the skill | **With the skill** |
 |---|---|---|
-| Hidden tests failing (mean per task) | 25.7% | **5.9%** |
-| Tasks fully right | 34 of 55 | **46 of 55** |
-| Existing tests broken | 1 | **0** |
-| Median cost | $0.0117 | **$0.0175** |
-| Median time | 48 s | **88 s** |
+| Hidden tests failing (mean per task) | 22.0% | **9.7%** |
+| Tasks fully right | 71 of 115 | **90 of 115** |
+| Tasks where an old test broke | 7 | **7** |
+| Median cost | $0.012 | **$0.018** |
+| Median time | 54 s | **94 s** |
 
-<sub>Judged by the maintainers' own tests, which the agents never saw. p = 0.0001, paired by task. The user was simulated: it knew the wanted result and always replied.
+<sub>Judged by the maintainers' own tests, which the agents never saw. Two rounds together (p = 0.0002, paired by task); the second alone showed a smaller gain that could be chance. The user was simulated: it knew
+the wanted result and always replied.
 [What this does and does not show](#benchmark).</sub>
 
 ## What it is
@@ -49,7 +50,7 @@ Before you write code, send me the signatures you plan and up to 8 examples (cal
 Do not change or delete existing tests without asking the user first. If one contradicts the request, leave it and say so.
 ```
 
-The first did as well as the skill in the test above (7.6% failing, p = 0.58 between them). The skill asks in half the words (120 against 243) and stays quiet on trivial edits.
+The first did as well as the skill in the first round (7.6% failing against 5.9%, p = 0.58); the second round did not test it. The skill asks in half the words (120 against 243) and stays quiet on trivial edits.
 
 ## Installation
 
@@ -106,7 +107,7 @@ Just work: Claude uses the skill when a request changes behaviour. You can also 
 ## How it works
 
 - **It asks for guesses, not doubts.** Agents do not notice that they are guessing. Told to "ask if something is open", they asked in 22 of 55 tasks; told to list
-  what they had to guess, they asked in all 55.
+  what they had to guess, they asked in all of them.
 - **Examples, not questions.** A wrong line is quicker to spot than an open question is to answer.
 - **One message, at most 8 lines and 150 words.** Edge values, errors, defaults and sibling functions first, since that is where readings differ.
 - **Small.** About 490 tokens, read once per task. Proof mode's instructions load only when it is used.
@@ -125,18 +126,26 @@ It ends with one next action (`STOP`, `FIX` or `ESCALATE`) and always lists what
 
 ## Benchmark
 
-**The skill, with real agents.** The table at the top. The tasks are commits drawn at random from 12 projects (attrs, click, Jinja, packaging and others), with the maintainers'
-commit message as the request. Plan and publishing rule were committed before the runs. The skill was better in 15 tasks, worse in 1, equal in 39.
+**The skill, with real agents.** The table at the top. The tasks are commits drawn at random from open source projects (attrs, click, Jinja, packaging and others), with the maintainers'
+commit message as the request. Plans and decision rules were committed before the runs. The skill was better in 29 tasks, worse in 6, equal in 80.
+
+| Hidden tests failing | Without | **With** | |
+|---|---|---|---|
+| First round, 55 tasks | 25.7% | **5.9%** | p = 0.0001 |
+| Second round, 60 new tasks | 18.6% | **13.2%** | p = 0.20, not conclusive |
+
+In both rounds about half of the tasks that the agent got wrong alone came out right with the skill (13 of 21, then 11 of 23). In the second it also spoiled 4 that were
+right without it, against 1 in the first. We added the rounds up after seeing both.
 
 What to keep in mind:
 
-- **The gain comes from your answers.** The simulated user always replied and always knew the result. In 5 runs whose reply came too late,
+- **The gain comes from your answers.** The simulated user always replied and always knew the result. In 5 runs of the first round whose reply came too late,
   the result was no better than without the skill.
 - One model, one run per task and arm. No real users yet. The agents were told to use the skill.
 - Cost is about 1.5× and time 1.8×. On a task with one obvious outcome, skip the skill.
 
-Everything, including nine earlier rounds that mostly showed no benefit: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md). This round:
-[plan, messages and runs](benchmark/live/ask/README.md).
+Everything, including nine earlier rounds that mostly showed no benefit: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md). Plans, messages and runs:
+[first round](benchmark/live/ask/README.md), [second round](benchmark/live/ask2/README.md).
 
 **The proof-mode engine, on recorded work.** 66 hand-labelled cases with planted defects (bugs, wrong numbers, invented sources, weakened tests):
 
@@ -149,7 +158,7 @@ We wrote these cases and tuned the engine on them, so 95.1% is an upper bound; t
 
 ## Limitations
 
-- **It cannot know what you did not say and it did not ask.** 9 of the 55 tasks still came back incomplete.
+- **It cannot know what you did not say and it did not ask.** 25 of the 115 tasks still came back incomplete.
 - **Proof mode proves the contract, nothing more.** It adds a record; it has not made work more correct in live runs.
 - **Proof mode is a policy layer, not a sandbox.** Go and Rust support and prompt-injection detection are experimental.
 

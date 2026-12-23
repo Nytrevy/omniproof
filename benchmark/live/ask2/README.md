@@ -1,4 +1,4 @@
-# Round 11: is the 0.6.0 text as good as the one it replaces? (registered before the runs)
+# Round 11: is a new text better than the published one? (plan registered before the runs, result at the end)
 
 **Why.** 0.6.0 changes `SKILL.md`: one short confirmation when the user's reply can be read in two ways or rejects half of the lines; what the user adds becomes a test; conflicts
 with existing tests go into the first message; examples can describe a state or an action, not only a call; the riskiest guesses come first; "just do it" is respected. The numbers of
@@ -35,3 +35,36 @@ always replies and knows the result. Python libraries only, so the wording for U
 
 **Development** (the five tasks above, which do not count; hidden tests failing, old text then new): g24 4, 3; g2 4, 3; g29 2, 0; g54 1, 0; g73 2, 2. The new text cost 1.3 times as much on them.
 A first draft with the confirmation inside "Build it" never triggered it, so the reply became a step of its own.
+
+## Result (added after the runs)
+
+**The new text does not ship.** All 180 runs finished, none was voided, every message got a reply (the slowest after 19 seconds). The 54 runs that were not fully right were judged a second time,
+with the same verdicts. 418 hidden tests count: 2 of g153 do not pass reliably on the maintainers' own version.
+
+| | none | old (0.5.1) | new |
+|---|---|---|---|
+| Hidden tests failing, mean share per task | 18.6% | 13.2% | 13.2% |
+| Hidden tests failing, total | 81 | 63 | 57 |
+| Tasks fully right | 37 | 44 | 45 |
+| Old tests broken (tasks) | 12 (6) | 16 (7) | 7 (6) |
+| Runs that wrote to the user more than once | 2 | 5 | 16 |
+| Median cost | $0.0136 | $0.0191 | $0.0198 |
+| Median time | 69 s | 103 s | 102 s |
+
+| Rule | Result | |
+|---|---|---|
+| 1. at most 2 points above old | +0.1 points | met |
+| 2. lower than none, p < 0.05 | 5.3 points lower, p = 0.25 | **not met** |
+| 3. median cost at most 1.15 × old | 1.04 | met |
+| 4. breaks no more old tests than old | 7 against 16 | met |
+
+**How to read it.**
+
+- The old text would not have met rule 2 here either (p = 0.20). So this round does not say that the new text is worse. It says that it brought no visible gain, and without one the shorter, twice
+  measured text stays.
+- The confirmation did what it was written for: three times as many second messages. That did not lower the failures.
+- **g139 weighs most against both texts:** 6 of 6 hidden tests fail with the skill, none without it. The simulated user described the wanted result only in part; the agent alone met the new tests but
+  broke 6 old ones. The task counts like any other.
+- The old text and the agent alone were compared in round 10 too. The sum of both rounds is in [RESULTS.md](../RESULTS.md); it was decided on after the runs.
+
+Every run: `judged.jsonl`. Every message and reply: `asked.jsonl`.

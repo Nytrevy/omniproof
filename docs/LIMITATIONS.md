@@ -4,7 +4,9 @@ These are stated honestly so nobody reads VERIFIED as more than it is.
 
 ## The skill (without proof mode)
 - **Measured in Claude Code, on Python libraries, with a simulated user.** The folders for Codex, Gemini CLI, Antigravity and Cursor follow their documentation; whether those agents use the
-  skill by themselves was not measured. The wording for UI, APIs, migrations and games has not been tested either.
+  skill by themselves was not measured. UI, APIs, migrations and games were not tested.
+- **The size of the gain is uncertain.** The first round (55 tasks) showed a large one, the second (60 tasks) a small one that alone could be chance. In 5 of 115 tasks the agent alone was
+  right and the one with the skill was not.
 - **It needs your answer.** Without a reply the agent builds its own guesses and says so.
 - **The light mode is a Claude Code hook.** Other agents get the sentence, not the lock.
 
@@ -75,7 +77,7 @@ side-effect-free module-level Python functions, not methods. A lost behaviour ou
 ## Next steps
 1. A behaviour the agent never implemented and never tested is still the main blind spot: mutation can only change
    code that exists. Acceptance examples and per-requirement tests are the defence; drafting them from prose is next.
-2. Long tasks where the agent really fails (round 7): neither proof mode nor a second reader (round 9) improved the result there. Asking first did on 55 ordinary
-   tasks (round 10), but with a simulated user who always answers and knows the result. Next: real users, longer tasks, other models.
+2. Long tasks where the agent really fails (round 7): neither proof mode nor a second reader (round 9) improved the result there. Asking first did on 115 ordinary
+   tasks (rounds 10 and 11 together), but with a simulated user who always answers and knows the result. Next: real users, longer tasks, other models.
 3. Run the Go and Rust support in CI (so far only by hand, on Windows), and in a live agent run.
 4. A larger benchmark written by independent authors.

@@ -1,19 +1,21 @@
 # Changelog
 
 ## 0.6.0
-**The skill confirms what it did not understand, installs without Python, and installs for other agents too.** Before writing, we reread the failures of 0.5.1 run by run;
-part of what we believed about them was wrong, and [benchmark/live/ask2/README.md](benchmark/live/ask2/README.md) says which part.
+**The skill installs without Python and for other agents too. Its text did not change: we wrote a new one, measured it, and it did not pass.**
 
 ### Changed
-- **`SKILL.md`:** one short confirmation (at most 60 words) when your reply can be read in two ways or rejects half of the lines; what you add under "what did I leave out?" becomes a test;
-  existing tests that contradict a guess are named in the first message; riskiest guesses first; examples can be `state / action -> observable outcome` for UI, APIs, migrations, interactive
-  CLIs, concurrency and games; "just do it" is respected and the guesses are listed as assumed. About 650 tokens, up from 490.
 - **The installers no longer need Python.** Only proof mode does; without Python 3.9+ they install the skill and say so.
 
 ### Added
 - **`--skill-only` / `-SkillOnly`** installs `SKILL.md` alone.
 - **`--target claude|agents|cursor|gemini`** (`-Target`) for Codex, Gemini CLI, Antigravity and Cursor. The folders follow their documentation; use by those agents was not measured.
 - `tools/sync_guard.py`: `guard/guard.py` is the source, the copy inside the skill is generated, and CI checks it.
+
+### Measured
+- **A second round for the skill: 60 new tasks, same method.** Hidden tests failing: 18.6% without the skill, 13.2% with it. The direction is that of 0.5.1, but smaller, and alone it could be
+  chance (p = 0.20). Both rounds together, 115 tasks: 22.0% against 9.7% (p = 0.0002). The README now shows these numbers.
+- **A longer `SKILL.md` was not adopted.** It confirmed unclear replies, turned what the user adds into tests and covered UI, APIs and state. It failed as often as the current text (13.2%), at 1.04 times
+  the cost, and missed the rule registered before the runs. Text and result: [benchmark/live/ask2/README.md](benchmark/live/ask2/README.md).
 
 ### Fixed
 - **The light mode did not start on Windows without Git Bash:** its hook was a syntax error in PowerShell. The command is now valid in both shells; tests run it in both.

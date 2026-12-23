@@ -394,14 +394,14 @@ def test_token_budget_of_what_the_agent_always_reads():
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     description = re.search(r"^description: (.*)$", text, re.M).group(1)
     assert len(description) <= 500, len(description)       # ~125 tokens
-    assert len(text) / 4 <= 650, round(len(text) / 4)     # chars/4 estimate, same as the benchmark
+    assert len(text) / 4 <= 500, round(len(text) / 4)     # chars/4 estimate, same as the benchmark
     proof = (SKILL / "reference" / "proof.md").read_text(encoding="utf-8")
     assert len(proof) / 4 <= 900, round(len(proof) / 4)   # read only in proof mode
 
 
 def test_the_shipped_skill_is_the_one_that_was_measured():
-    """The numbers in the README belong to this exact text. Changed SKILL.md? Measure it again (benchmark/live/ask2) and freeze the new text."""
-    frozen = REPO / "benchmark" / "live" / "ask2" / "SKILL.frozen.md"
+    """The numbers in the README belong to this exact text. Changed SKILL.md? Measure it again and freeze the new text; benchmark/live/ask2 is a text that was measured and did not ship."""
+    frozen = REPO / "benchmark" / "live" / "ask" / "SKILL.frozen.md"
     assert (SKILL / "SKILL.md").read_text(encoding="utf-8") == frozen.read_text(encoding="utf-8")
 
 

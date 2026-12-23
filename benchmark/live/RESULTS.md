@@ -410,7 +410,27 @@ could reach a simulated maintainer who knows the wanted result and answers only 
 - **The gain comes from the user's answer.** The simulated user always replies and always knows. Someone who does not know what they want, or does not answer, gets less.
 - Two judging problems were repaired after the runs, and the cost limit was met narrowly (1.47 to 1.50 times). Details in the plan's result section.
 
+## Round 11: a second round for the skill, and a new text that did not ship (December 2026)
+
+**The gain came back smaller, and the new text was no better.** 60 new tasks of 15 projects, same user, judge and prompts as round 10. Two texts: the published one (0.5.1) and a longer
+one that confirms unclear replies. Plan, decision rule, messages and runs: [ask2/](ask2/README.md).
+
+| | Alone | **Published text** | New text |
+|---|---|---|---|
+| Hidden tests failing, mean share per task | 18.6% | **13.2%** | 13.2% |
+| Tasks fully right (of 60) | 37 | **44** | 45 |
+| Tasks where an old test broke | 6 | **7** | 6 |
+| Median cost | $0.0136 | **$0.0191** | $0.0198 |
+| Median time | 69 s | **103 s** | 102 s |
+
+- **Published text against alone:** better in 14 tasks, worse in 5, equal in 41 (p = 0.20). Round 10 had 15, 1 and 39 (p = 0.0001).
+- **New text:** against the published one 9, 6 and 45 (p = 0.99); against alone 16, 5 and 39 (p = 0.25). The rule asked for p < 0.05 against alone, so it did not ship.
+- **Rounds 10 and 11 together** (a sum we decided on after seeing both), 115 tasks: 22.0% against 9.7%, better in 29, worse in 6, equal in 80 (p = 0.0002). Fully right: 71 against 90.
+- **In both rounds the skill repaired about half of what the agent alone got wrong** (13 of 21, 11 of 23). It spoiled 1 and 4 tasks that were right without it.
+
 ## What this shows, honestly
+
+- **Round 11: the gain is real in the sum of both rounds, and its size is uncertain.** It lies between "large" (round 10) and "too small to prove with 60 tasks" (round 11).
 
 - **Round 10: asking before the work makes it right more often; checking after it did not.** Rounds 1 to 9 never showed a skill that improves the correctness of
   the work, and round 9 showed why: what failed was mostly what the request did not say.
