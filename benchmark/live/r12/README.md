@@ -115,6 +115,20 @@ variants stand. `AGENTS.md` is not loaded at the start by Claude Code in either 
 
 **The main runs are not affected:** there every arm gets its text with `--append-system-prompt`.
 
+**The first judging is void; everything is judged again (written before any result was read).** Two things had happened to the work folder, which lay in the system's temporary folder:
+
+- Windows' clean-up of temporary files (Storage Sense) deleted files that nobody had read for more than 7 days, at 16:23 and 18:19 on 2026-12-23: 3,883 empty files such as `__init__.py` in 387 of the 608
+  run folders, after their agents had finished, and unread files of the shared environments. It hit every arm of a task alike. The 384 runs of the main block had ended by 14:55. We noticed it
+  because the check for weakened tests reported untouched files as removed. The empty files are put back from each run's first commit; no other file of a run was missing.
+- At 17:00 an agent of the oracle block deleted `node_modules` of axios, a link to the shared environment. The three runs of that task (k66, oracle block) are set aside and repeated; no later run used it.
+
+To see what the damage could have changed, the maintainers' own version of all 96 tasks was run in the damaged environments: 93 pass in full, and the 3 others are the axios tasks. So the runs that came
+after the clean-up stand. The axios environment is rebuilt. **Do not put `R12_WORK` in a temporary folder.**
+
+**What could not be checked.** The agents' commands were not recorded, so we cannot prove that none of them looked at the maintainers' version. No file of an agent names that folder, and the
+access times that the clean-up and our own search had left intact (86% of its files) show no reading during the runs. The account's own global `CLAUDE.md` was loaded in every arm, as in all earlier rounds,
+because the runs lie inside the user's home folder. It asks for short answers and few tokens, and says to ask first if a task is expensive and ambiguous. That may raise the number of questions in every arm, `none` included.
+
 ## Cost
 
 About **$75** at list price, between $50 and $110. For Haiku this uses the mean cost per run in rounds 10 and 11; for Sonnet it is a calculation, not a measurement: Haiku's tokens at Sonnet's prices.
