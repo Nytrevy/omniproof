@@ -28,14 +28,15 @@ def users():
         d=diff(A[("haiku","real",a)],A[("haiku","oracle",a)],ts); print(f"{a:6} real - oracle {100*st.mean(d):+5.1f} points  p={p(d):.4f}") if d else None
 def rules():
     H={a:A[("haiku","real",a)] for a in ARMS}; S={a:A.get(("sonnet","real",a),{}) for a in ARMS}
-    full=all(len(H[a])==len(T) for a in ARMS) and all(len(S[a])==sum(x["sonnet"] for x in T.values()) for a in ARMS); print("\n== decision",("" if full else "(INCOMPLETE: not a decision)"))
-    if not all(H.values()) or not all(S.values()): return print('runs are missing: no rule is applied')
+    full=all(len(H[a])==len(T) for a in ARMS) and all(len(S[a])==sum(x["sonnet"] for x in T.values()) for a in SONNET_ARMS); print("\n== decision",("" if full else "(INCOMPLETE: not a decision)"))
+    if not all(H.values()) or not all(S[a] for a in SONNET_ARMS): return print('runs are missing: no rule is applied')
     def yes(k,v,why): print(f"{'met    ' if v else 'NOT MET'} {k}: {why}"); return v
     d=diff(H["old"],H["none"]); r1=yes("1  the skill stays recommended",st.mean(d)<0 and p(d)<.05,f"old - none {100*st.mean(d):+.1f} points, p={p(d):.4f}")
     e=diff(H["new"],H["old"]); hi=ci(e)[1]; c=med(H["new"],"cost")/med(H["short"],"cost"); win=st.mean(e)<0 and p(e)<.05; tie=hi<=.03 and c<=1.15
     a=yes("2a new beats old, or ties and is cheap",win or tie,f"new - old {100*st.mean(e):+.1f} points, p={p(e):.4f}, upper end {100*hi:+.1f} (limit +3.0), cost {c:.2f} x short (limit 1.15)")
     n,o=(sum(r["broke"] for r in H[k].values()) for k in("none","new")); w=weak(H["new"])+weak(S["new"]); b=yes("2b old tests",o<=n and not w,f"broken {o} against {n} with none; weakened without permission {len(w)} {w[:3]}")
-    s=diff(S["new"],S["old"]); g=yes("2c Sonnet",st.mean(s)<=.05,f"new - old {100*st.mean(s):+.1f} points (limit +5.0)")
+    s=diff(S["new"],S["old"]); g=bool(s) and yes("2c Sonnet",st.mean(s)<=.05,f"new - old {100*st.mean(s):+.1f} points (limit +5.0)")
+    if not s: print('NOT MET 2c Sonnet: the new text did not run on Sonnet, so it cannot be adopted in this round')
     f=diff(H["old"],H["short"]); k=med(H["old"],"cost")/med(H["short"],"cost"); r3=not(st.mean(f)<0 and p(f)<.05) and k>1.15
     if not full: return
     print("->","the NEW text replaces the old one" if a and b and g else "the OLD text stays"); print("->",f"the README recommends {'the sentences first' if r3 or not r1 else 'the skill first'} (old - short {100*st.mean(f):+.1f} points, p={p(f):.4f}, cost {k:.2f} x)")

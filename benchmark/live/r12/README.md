@@ -1,7 +1,9 @@
-# Round 12: a user who is not an oracle, more than Python libraries, a second model (registered, not run)
+# Round 12: a user who is not an oracle, more than Python libraries, a second model (registered, running)
 
-**Status: plan only.** No agent has run. Tasks, texts, scripts and decision rules are fixed in the commit that adds this folder. Running it costs money, and the decision to
-do so is the maintainer's; `drive12.sh` refuses to start without `R12_PAID=yes`.
+**Status: started on 2026-12-23, not judged.** Tasks, texts, scripts and decision rules were fixed in the commit that added this folder, before any run. `drive12.sh` refuses to start without `R12_PAID=yes`.
+
+**Scope, fixed before the first run.** The maintainer chose the cheaper version named under "Cost": on Sonnet only `none` and `old` run (80 runs instead of 160). Rule 2c therefore cannot be met, so **the
+new text cannot be adopted in this round**, whatever it does on Haiku. Rules 1, 3 and 4 are unchanged. The spending limit drops from $110 to $80. The tables below show the plan as first registered. A file `scope` with the word `cheap` in the work folder selects this version for every script.
 
 **Why.** Rounds 10 and 11 left four gaps: only Claude Haiku, only Python libraries, a user who always knew the answer, and no price limit against the two free sentences of the
 README. Round 11 also made the size of the gain uncertain (25.7% to 5.9%, then 18.6% to 13.2%).
@@ -134,7 +136,8 @@ export R12_KEY=/another/folder                             # clones, hidden test
 bash drive12.sh --dry-run 5                                 # free: a stand-in takes the place of Claude
 python judge12.py --dry-run $(python run12.py plan -v | awk 'NR>1{print $2}') && python sum12.py --dry-run
 
-R12_PAID=yes R12_BUDGET=110 bash drive12.sh 5               # PAID: all blocks; it can be started again where it stopped
+echo cheap > "$R12_WORK/scope"                             # the version that was chosen; without this file all 688 runs
+R12_PAID=yes R12_BUDGET=80 bash drive12.sh 5                # PAID: all blocks; it can be started again where it stopped
 R12_PAID=yes python act12.py run                            # PAID: activation
 python judge12.py $(python run12.py plan -v | awk 'NR>1{print $2}') && python sum12.py
 ```

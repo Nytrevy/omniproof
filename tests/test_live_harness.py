@@ -122,3 +122,16 @@ def test_a_test_must_fail_twice_to_count(tmp_path):
                   "                  (j.judge(name, [flaky]), j.judge(name, [flaky, (old | set(h), {})]), j.judge(name, [flaky, flaky]))]))")
     hidden = len(task["hidden"])
     assert json.loads(out) == [[False, hidden - 1, 0], [True, hidden, 0], [False, hidden - 1, 0]]
+
+
+def test_the_cheaper_version_never_adopts_the_new_text(tmp_path):
+    """Without the new text on Sonnet, rule 2c was not measured. A great result on Haiku must not hide that."""
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "scope").write_text("cheap\n", encoding="utf-8")
+    lines = harness(tmp_path, "run12.py", "plan", "-v").splitlines()
+    cheap = [line.split() for line in lines[1:]]
+    assert lines[0].startswith("608 ")
+    assert {name.split("-")[1] for _, name in cheap if "-sonnet-" in name} == {"none", "old"}
+    out = decide(tmp_path, cheap, {"none": 5, "short": 4, "old": 4, "new": 0})
+    assert "met     2a" in out and "INCOMPLETE" not in out
+    assert "NOT MET 2c" in out and "the OLD text stays" in out

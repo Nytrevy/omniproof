@@ -13,9 +13,9 @@ for b in $(cut -d' ' -f1 plan.tmp | uniq); do
     "$PY" spend12.py "${R12_BUDGET:-110}" || exit 2
     bash batch12.sh "$1" $R > "batch-$b.log" 2>&1
     bad=$("$PY" spend12.py void $R); [ -z "$bad" ] && break
-    echo "$bad"; tries=$((tries+1)); [ $tries -gt 12 ] && { echo "gave up at $b"; exit 1; }
+    echo "$bad"; tries=$((tries+1)); [ $tries -gt 14 ] && { echo "gave up at $b"; exit 1; }
     sleep "${R12_WAIT:-1800}"
-  done
+  done; tries=0
   echo "block $b done $(date -u +%H:%MZ)"
 done
 rm -f plan.tmp
