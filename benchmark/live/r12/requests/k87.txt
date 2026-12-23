@@ -1,0 +1,1 @@
+Parse enum names inside list values with `env_parse_enums`

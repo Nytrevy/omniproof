@@ -1,0 +1,15 @@
+fix: key the serialization cache by httpStatus and contentType
+
+`compileSerializationSchema` forwards `httpStatus` and `contentType` to
+the serializer compiler, but the cache was keyed on the schema object
+alone, so a second call with the same schema and different metadata
+returned the serializer built for the first call.
+
+With a custom serializer compiler, the WeakMap now holds a per-schema
+toad-cache `FifoMap` keyed by the `httpStatus`/`contentType` pair, so
+each pair gets its own serializer and repeated calls with the same pair
+still hit the cache. The default compiler ignores both values, so it
+still compiles each schema once and every pair shares that function.
+`getSerializationFunction(schema)` has no metadata argument to look up
+with, so it keeps returning the function compiled first for that schema,
+which is what it returned before; the docs now say so.

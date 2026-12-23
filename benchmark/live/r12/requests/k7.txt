@@ -1,0 +1,7 @@
+feat(factory): add `respondWith()` to a handler defined by `defineHandler()`
+
+* feat(factory): add `respondWith()` to a handler defined by `defineHandler()`
+
+* docs(factory): trim comments
+
+* feat(factory): pass a Response from the handler to `respondWith()`

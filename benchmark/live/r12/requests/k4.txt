@@ -1,0 +1,11 @@
+[Fix] `parse`: `comma`: flatten an oversized comma group appended to an existing value
+
+`combine` only spread an overflow object passed as its first argument,
+so a comma group past `arrayLimit` that came after another value was nested under one index,
+instead of being flattened as it is when it comes first.
+`combineDuplicate`'s in-place fast path also appended such a group as one element.
+A `[]=` group still stays one element.
+
+See #647, finding 4.
+
+Backport of da9a38675ceaf060102d64f454100cde295128eb.

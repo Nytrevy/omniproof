@@ -1,0 +1,1 @@
+fix(cache): honor request methods when evaluating cache headers

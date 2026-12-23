@@ -1,0 +1,12 @@
+Only send schema names the actor can view
+
+names_in_use in GET /-/m2m and namesInUse in the database page's create
+table data listed every table, view, index and trigger, including ones
+the actor has no view-table on. They now list only tables and views the
+actor can view, and the indexes and triggers of those tables.
+
+Creating a relationship whose name is taken by something the actor
+cannot see now says "that name is not available" instead of naming what
+has it, for the create relationship API, the create table m2m key and
+add_m2m in alter table. Leaving the name out still picks a free name.
+Creating a table with m2m whose name is a hidden table says the same.

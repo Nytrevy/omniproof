@@ -1,0 +1,9 @@
+Skip dot directories, node_modules and virtualenvs when finding migrations.py
+
+migrate, --record and create-migration no longer search inside directories
+whose names start with a ".", node_modules directories, or Python virtual
+environments (any directory containing a pyvenv.cfg file). This stops
+migrations.py files from installed packages being picked up.
+
+A directory passed explicitly to migrate is still searched, even if its
+name would otherwise be skipped.

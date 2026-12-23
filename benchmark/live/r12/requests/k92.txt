@@ -1,0 +1,3 @@
+BUG: Fix group_closeness_centrality for unreachable nodes and add wf_improved
+
+* BUG: Fix group_closeness_centrality for unreachable nodes and add wf_improved

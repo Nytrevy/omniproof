@@ -1,0 +1,13 @@
+[Fix] `parse`: `interpretNumericEntities`: decode a lone surrogate-half entity to U+FFFD
+
+A numeric entity in the surrogate range,
+such as `&#55296;`,
+decoded to an unpaired UTF-16 code unit,
+which `encodeURIComponent` and `querystring.stringify` reject.
+HTML decodes such a number to U+FFFD,
+and so does `parse` now.
+A high and low surrogate half written as two entities in a row,
+which iso-8859-1 `stringify` output from older versions contains,
+still decode to the one character they encode.
+
+Backport of ccbda97e70d032d9697cdaabe72ffa2804156ded.

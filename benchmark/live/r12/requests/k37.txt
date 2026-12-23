@@ -1,0 +1,1 @@
+Preserve enum name conversion in JSON union containers

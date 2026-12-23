@@ -1,0 +1,7 @@
+fix[isError]: match lodash for DOMException and error-like objects
+
+* fix[compat/isError]: match lodash for DOMException and error-like objects
+
+* fix[compat/isError]: mirror lodash's isError structure
+
+Check isPlainObject only in the name/message branch, as lodash does.

@@ -1,0 +1,1 @@
+Keep HTTP/2 connections open until queued response bytes are sent

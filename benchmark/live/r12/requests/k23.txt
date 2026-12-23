@@ -1,0 +1,6 @@
+🐛 fix(soft): ignore hard-linked markers when checking ownership
+
+Changelog entry:
+
+When a soft lock marker has another hard link, ``is_lock_held_by_us`` returns ``False`` and ``owner`` returns ``None``
+on locks that expose it, including ``SoftFileLease``.

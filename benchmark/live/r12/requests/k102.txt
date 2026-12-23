@@ -1,0 +1,1 @@
+Updated ParseResults.as_list and _flatten utility to use captive stack of iterators instead of recursive calls

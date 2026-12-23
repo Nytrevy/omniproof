@@ -1,0 +1,8 @@
+Fix name clash after normalization such that name becomes unreachable
+
+Changelog entry:
+
+- Option names that only become equal after `token_normalize_func`, such as
+  `-v` and `-V` with a lower-casing function, raise a `TypeError` when parsing
+  instead of one silently making the other unreachable. This includes the on
+  and off names of a boolean flag, such as `-s/-S`.

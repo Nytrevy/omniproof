@@ -1,0 +1,3 @@
+🐛 FIX: Exponential backtracking in HTML tag regexps
+
+Port of upstream markdown-it d685772 (15.1.0, also in 14.3.4): whitespace inside an HTML tag (between attributes, around `=`, before `>`) is now ASCII `[ \t\n\r]`, not `\s`, which removes exponential backtracking on tags holding non-ASCII spaces and follows the spec and markdown-it 15.1.0 on what is a tag.

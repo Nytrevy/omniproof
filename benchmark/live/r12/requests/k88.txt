@@ -1,0 +1,1 @@
+Prefer `zuvloop` over `uvloop` and `asyncio` in `--loop auto`

@@ -1,0 +1,17 @@
+fix(handler): don't share a pending lazy handler load between requests
+
+* fix(handler): don't share a pending lazy handler load between requests
+
+defineLazyEventHandler kept the first request's load promise and gave it
+to every later request. If that promise never settled (a cancelled
+request on Cloudflare Workers) or rejected, the route stayed broken
+until the process or isolate restarted.
+
+Cache only the resolved handler. Until then each request calls the
+loader itself.
+
+* docs(handler): describe when a lazy handler's loader can run again
+
+* fix(handler): share the pending lazy load and retry once when it fails
+
+Concurrent first requests share one load again, so the loader still runs only once. A failed load is not cached: the next request loads again, and calls that joined someone else's pending load retry once with their own load when it fails (on Cloudflare Workers, a load started by a request that was cancelled rejects in every other request awaiting it). Once resolved, the handler is called directly.

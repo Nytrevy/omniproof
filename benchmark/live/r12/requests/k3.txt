@@ -1,0 +1,7 @@
+ENH: Make attribute name configurable for `prefix_tree`
+
+* TST: Add tests for new proposed behavior.
+
+* ENH: Add attr_name kwarg to prefix_tree.
+
+* tweak attr_name description

@@ -1,0 +1,8 @@
+Fix async tools in sync chains inside running event loops
+
+* fix: support async tools in running event loops
+* fix: preserve context in async tool threads
+* test: async tools run on the calling thread when no loop is running
+* fix: only use a worker thread for async tools when a loop is running
+
+* Document how async tools run inside a running event loop

@@ -1,0 +1,1 @@
+Ensure we don't sleep past the timeout when getting result.

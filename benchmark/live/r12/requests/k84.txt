@@ -1,0 +1,10 @@
+[perf] Do not retain the read buffer via the close reason
+
+The close reason is emitted with the `'conclude'` event as a view into
+the buffer the stream delivered, and is kept as
+`websocket._closeMessage`. Consequently, a closed `WebSocket` that is
+still referenced keeps that whole buffer, commonly 64 KiB, alive.
+
+Copy the reason when it is assigned to `websocket._closeMessage`. A
+pooled copy would pin the `Buffer` pool the same way, since
+`Buffer.poolSize` is 64 KiB on recent Node.js versions.

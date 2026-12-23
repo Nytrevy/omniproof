@@ -1,0 +1,21 @@
+Keep invalid tool call arguments from crashing Chat Completions
+
+* Keep invalid tool call arguments from crashing Chat Completions
+
+Chat and AsyncChat parsed tool call arguments with a bare json.loads(),
+so a model that returned arguments that were not valid JSON (for
+example truncated JSON) raised JSONDecodeError and the whole response,
+or tool chain, failed.
+
+The Responses API path and the core StreamEvent assembly already keep
+such arguments as {"_raw": ...}. Do the same for Chat Completions,
+streaming and non-streaming, sync and async. A chain now sends the tool
+error back to the model so it can retry, instead of crashing.
+
+* Don't run a tool when its arguments were not valid JSON
+
+The {"_raw": ...} placeholder reached the tool implementation. A tool
+that accepts **kwargs (or has defaults) then ran with its default
+values instead of failing. Raise in _implementation_arguments so every
+executor returns an error result without calling the tool. This covers
+the Responses API path too, which already used the placeholder.

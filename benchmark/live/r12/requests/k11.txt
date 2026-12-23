@@ -1,0 +1,10 @@
+feat(oauth): enforce max_age with RFC 9470 StepUpAuthentication
+
+StepUpAuthentication reads the login time from the authorization session.
+When it is older than max_age, login is added to grant.interactions.
+
+Changelog entry:
+
+- The ``StepUpAuthentication`` extension of RFC 9470 enforces ``max_age`` for
+  the requests without the ``openid`` scope too. The ``acr_values`` parameter
+  and the rest of RFC 9470 are not supported yet.

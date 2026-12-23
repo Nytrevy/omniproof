@@ -1,0 +1,19 @@
+fix(react): show a value set while hidden in Activity
+
+* fix(react): show a value set while hidden in Activity
+
+A component under a hidden <Activity> unsubscribes from the store. When
+it is shown again, it subscribes again and checks for a missed change by
+comparing the store with the value its state was created with. After the
+component has rendered another value, this misses an atom that went back
+to that first value while hidden, so the component keeps the old value.
+
+The subscription now remembers that the atom changed while subscribed,
+and then always rerenders when it subscribes again. Before the first
+change it still compares with the first value.
+
+* test(react): return to the first value in the pending-at-hide test
+
+With 2, the test also passed without the fix. With 0, the atom goes back
+to the value the component mounted with, so the test fails without the
+fix and passes with it.

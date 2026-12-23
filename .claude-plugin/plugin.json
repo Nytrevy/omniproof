@@ -1,7 +1,7 @@
 {
   "name": "omniproof",
   "displayName": "OMNIPROOF",
-  "version": "0.6.0",
+  "version": "0.5.2",
   "description": "Agrees on names and examples with you before code is written, then turns them into tests. Proof mode adds a verified record.",
   "author": {"name": "OMNIPROOF contributors"},
   "homepage": "https://github.com/Nytrevy/omniproof",

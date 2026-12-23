@@ -1,0 +1,5 @@
+fix: preserve removed drafts with optimized array methods
+
+* fix: preserve drafts returned by optimized array removals
+
+* test: limit removed draft coverage to supported arrays

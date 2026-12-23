@@ -1,0 +1,9 @@
+fix(compat/mergeWith): treat a trailing non-function argument as a source
+
+* fix(compat/mergeWith): treat a trailing non-function argument as a source
+
+* yarn workspace benchmarks check-bundle-size
+
+* Fix docs example syntax
+
+* fix(compat/mergeWith): fix lint:docs and compat-node6 CI failures

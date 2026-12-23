@@ -1,0 +1,36 @@
+feat: reject body content types missing from route schema
+
+Make `schema.body.content` a strict per-route allowlist of media types.
+
+Today, a route with `schema.body.content` validates only the listed
+media types; any other media type a parser accepts (custom, RegExp or
+catch-all `*` parser) is parsed and reaches the handler without body
+validation.
+
+With this change:
+- The keys of `schema.body.content` are collected when the route is
+registered. In `handleRequest`, before the content type parser runs, a
+request whose media type is not listed gets `415 Unsupported Media Type`
+(`FST_ERR_CTP_INVALID_MEDIA_TYPE`). The body is not parsed, and
+`preValidation` hooks, validation, `attachValidation` and the handler
+never see the request (`onRequest` and `preParsing` still run).
+- Matching uses the essence media type, as schema selection does:
+`application/json; charset=utf-8` matches `application/json`.
+- On these routes, a body sent without a `Content-Type` header is
+rejected with 415, since it cannot match any key.
+- A request without a body and without a `Content-Type` (e.g. `DELETE`,
+empty `POST`) is not rejected; its body is not validated and
+`request.body` is `undefined`, as today.
+- `QUERY` without a `Content-Type` keeps the existing 400
+(`FST_ERR_ROUTE_MISSING_CONTENT_TYPE`).
+- A body schema without `content` is unchanged: it validates every
+parsed body regardless of media type.
+
+This is semver-major: unlisted but parseable media types that previously
+reached the handler unvalidated now get a 415. Add them to the `content`
+map, or use a body schema without `content`.
+
+Docs updated: Validation-and-Serialization.md, ContentTypeParser.md,
+Routes.md, Errors.md.
+
+Supersedes #6957.

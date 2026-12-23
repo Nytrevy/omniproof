@@ -1,0 +1,3 @@
+fix(v4): resolve the whole JSON Pointer in a fromJSONSchema $ref
+
+resolveRef read only the definition name and dropped the rest of the pointer, so "#/$defs/A/properties/b" resolved to A itself. It now walks every segment from the root, through own properties only, and a reference to a false schema no longer reads as missing.

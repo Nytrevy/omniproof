@@ -1,0 +1,8 @@
+perf: Walk new plain objects with for-in and classify children when popped
+
+Split the non-strict walk of newly assigned data into an array loop and a
+plain-object for-in loop, so it no longer allocates Object.keys arrays.
+Children are pushed without a draftability check; non-plain objects are
+checked with isDraftable when popped. Enumerable keys added to
+Object.prototype are not filtered out; their values are walked like any
+other child, and only drafts from the current scope are ever written.

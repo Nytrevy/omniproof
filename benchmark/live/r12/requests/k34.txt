@@ -1,0 +1,13 @@
+[Fix] `parse`: object input: keep a Date, RegExp, or other built-in object as a value when it shares a key with a bracket key
+
+`merge` treated any object as a container,
+so it wrote bracket keys onto a caller's Date,
+and dropped a Date or RegExp merged into an array or object,
+since it has no own keys to copy.
+A non-array object whose `toString` tag is not `[object Object]` is now a value, like a primitive,
+so it is wrapped or appended, and never mutated.
+
+See #647, finding 2.
+
+Backport of 7ff812b169929f18715761bdd828d5e123ebd798.
+Adapted for v6.13: dropped the `utils.merge` assertion that passes `strictMerge: true`, since the line has no `strictMerge`.

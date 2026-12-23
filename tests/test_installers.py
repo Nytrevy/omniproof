@@ -123,3 +123,20 @@ def test_install_sh_refuses_what_it_does_not_understand(tmp_path, args):
     out = subprocess.run([_bash(), (REPO / "install.sh").as_posix(), *args], cwd=tmp_path, env={**os.environ, "HOME": tmp_path.as_posix()},
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 1 and "error:" in out.stdout and not list(tmp_path.iterdir())
+
+
+def test_replacing_a_linked_installation_removes_the_link_not_the_folder_behind_it(install):
+    """People who work on a skill often link it. FORCE must not empty their working copy."""
+    real, dest = install.tmp / "real", install.project / ".claude/skills/omniproof"
+    real.mkdir()
+    (real / "mine.txt").write_text("keep", encoding="utf-8")
+    dest.parent.mkdir(parents=True)
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(real), str(dest))
+    else:
+        dest.symlink_to(real, target_is_directory=True)
+    out = install(install.project, force=True)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert files(real) == ["mine.txt"]
+    assert files(dest) == files(REPO / "skill/omniproof")

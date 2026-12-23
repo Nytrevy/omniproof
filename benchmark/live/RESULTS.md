@@ -5,7 +5,9 @@ agents** instead: the same task is given to two fresh agents, one told to follow
 result is judged by **hidden checks** the agents never see.
 
 Version numbers 0.5 to 0.10 in this file are development builds that were never published; release 0.5.0 contains all of them
-(see [the development log](../../docs/DEVELOPMENT_LOG.md)).
+(see [the development log](../../docs/DEVELOPMENT_LOG.md)). In round 11, "0.6.0" is the working name of release 0.5.2.
+
+Round 12 is [planned and registered](r12/README.md), with its tasks and scripts, and has not been run.
 
 ## Protocol
 
@@ -419,13 +421,15 @@ one that confirms unclear replies. Plan, decision rule, messages and runs: [ask2
 |---|---|---|---|
 | Hidden tests failing, mean share per task | 18.6% | **13.2%** | 13.2% |
 | Tasks fully right (of 60) | 37 | **44** | 45 |
-| Tasks where an old test broke | 6 | **7** | 6 |
+| Tasks where an old test broke (corrected, see below) | 2 | **3** | 2 |
 | Median cost | $0.0136 | **$0.0191** | $0.0198 |
 | Median time | 69 s | **103 s** | 102 s |
 
 - **Published text against alone:** better in 14 tasks, worse in 5, equal in 41 (p = 0.20). Round 10 had 15, 1 and 39 (p = 0.0001).
 - **New text:** against the published one 9, 6 and 45 (p = 0.99); against alone 16, 5 and 39 (p = 0.25). The rule asked for p < 0.05 against alone, so it did not ship.
 - **Rounds 10 and 11 together** (a sum we decided on after seeing both), 115 tasks: 22.0% against 9.7%, better in 29, worse in 6, equal in 80 (p = 0.0002). Fully right: 71 against 90.
+- **Correction (23 December 2026):** the last row but two said 6, 7 and 6 at first. The judge had counted tests that the maintainers rewrote in the same change, which cannot pass on the
+  untouched project either. No other number and no decision changes; for both rounds together the count is 3 against 3.
 - **In both rounds the skill repaired about half of what the agent alone got wrong** (13 of 21, 11 of 23). It spoiled 1 and 4 tasks that were right without it.
 
 ## What this shows, honestly

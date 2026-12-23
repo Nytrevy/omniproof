@@ -1,0 +1,9 @@
+🐛 FIX: Honor empty rule lists in custom presets
+
+An empty `rules` or `rules2` list in a custom preset's `components` was
+treated as missing, because an empty list is falsy in Python, so every rule
+in that chain stayed enabled. markdown-it JS treats an empty array as
+present. The lists are now checked against None, so an empty list disables
+the chain. Only core, block and inline have `rules` and only inline has
+`rules2`, as in markdown-it 15.1.0; lists under other keys are ignored.
+The docs describe what an empty list does for each chain.

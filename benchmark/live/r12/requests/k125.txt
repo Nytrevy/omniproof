@@ -1,0 +1,4 @@
+Report unknown embedding models instead of a missing default
+
+* Report unknown embedding models instead of a missing default
+* Report an existing collection's unknown embedding model instead of a traceback

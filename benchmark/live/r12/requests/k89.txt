@@ -1,0 +1,3 @@
+Use module-level __getattr__ for lazy lexers and formatters
+
+Reported by adamchainz.

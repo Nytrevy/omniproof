@@ -1,0 +1,4 @@
+Skip or at least don't crash on bad pyproject.tomls
+
+* If unreadable or malformed, don't crash
+* Skip parsing pyproject.toml files that can't contain Babel configuration altogether

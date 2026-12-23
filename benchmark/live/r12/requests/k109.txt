@@ -1,0 +1,6 @@
+feat(v4): let the error formatters take a failed safeParse result
+
+flattenError, formatError and treeifyError accept any object carrying issues,
+so z.flattenError(result) works on a failed result as well as on
+result.error, with the same typed output. They already read only .issues;
+prettifyError already took any { issues }.

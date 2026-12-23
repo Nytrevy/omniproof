@@ -1,0 +1,21 @@
+fix(v4): list null in nullable enums in openapi-3.0 output
+
+* fix(v4): admit null for nullable refs and enums in openapi-3.0 output
+
+OpenAPI 3.0.3's `nullable` only widens a `type` in the same Schema
+Object, and every other keyword still applies. So `User.nullable()`
+emitted `nullable` beside an `allOf` holding the `$ref`, and
+`z.enum([...]).nullable()` emitted an `enum` without `null`; a
+conformant validator rejected null for both while Zod accepted it.
+
+A nullable now keeps the compact `nullable: true` form only when its
+inner schema has no `$ref` or combinator, appends `null` to an `enum`,
+and otherwise emits `anyOf` with the same null branch `z.null()` uses.
+`z.literal(null)` stops emitting `type: "null"`, which 3.0 lacks.
+
+* fix(v4): keep the allOf + nullable shape for nullable refs
+
+Client generators read `{ allOf: [$ref], nullable: true }` as a
+nullable ref, and Zod-to-OpenAPI library users ask for exactly that
+shape. Keep it, and limit the change to appending `null` to a
+nullable `enum` and to `z.literal(null)`.

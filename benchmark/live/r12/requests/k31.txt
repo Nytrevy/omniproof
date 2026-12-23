@@ -1,0 +1,14 @@
+fix(map/set): treat nullish initialValue as a real accumulator
+
+* fix[reduce, reduceAsync]: keep a nullish accumulator
+
+Map.reduce, Set.reduce, and reduceAsync treated null and undefined as a
+missing initial value. An explicit null seed was dropped, and a callback
+that returned null skipped the next Map or Set entry.
+
+* fix[reduce]: skip the first entry with an iterator instead of a flag
+
+reduceAsync was already fixed in #2176, so only the Map and Set versions
+remain. Take the first entry from the iterator when no initial value is
+given and let the loop run the callback unconditionally. Rewrite the
+tests to check the callback arguments.

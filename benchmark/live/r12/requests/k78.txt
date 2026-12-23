@@ -1,0 +1,20 @@
+perf(parser): parse ordinary marker items in one match
+
+* perf(parser): avoid discarded tokens and unneeded contexts
+
+* perf(parser): recognize ordinary marker items in one match
+
+* perf(parser): recognize marker items before atom token checks
+
+* refactor(parser): simplify the marker item fast path
+
+Compile the marker item pattern on first use, and build it from the
+default rules with their flags and the WS rule. Process all quoted
+strings in the fast path with the same code as the token path. Move
+the position change into Tokenizer.match_pattern, and use the fast
+path only with the default rules.
+
+Make enclosing_tokens require a checked open token, which removes
+the unused no-open-token branch and the second match of the token.
+
+* fix(markers): type join operator as MarkerLogical

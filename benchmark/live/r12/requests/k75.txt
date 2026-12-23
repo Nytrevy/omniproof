@@ -1,0 +1,1 @@
+👌 IMPROVE: Fix quadratic time in the linkify rules on blocks with many links

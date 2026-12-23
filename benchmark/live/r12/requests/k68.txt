@@ -1,0 +1,3 @@
+Fix comparisons between messages and other types
+
+Return NotImplemented so Python can apply reflected comparisons and equality or ordering fallbacks.

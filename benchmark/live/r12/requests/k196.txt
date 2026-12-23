@@ -1,0 +1,15 @@
+Fixes for blocking / waiting on results past Redis socket timeout.
+
+Also fixes for 0 timeout to restore old/intended behavior of 'wait until
+ready'.
+
+Changelog entry:
+
+* A `timeout` of `0` means no timeout when waiting on a result with 
+  `Result.get()` or `aget_result()`.
+* Fix `notify_result` waits being cut short by the redis-py socket timeout,
+  which defaults to 5 seconds as of redis-py 8.
+* Fix a `notify_result` waiter blocking until its timeout when another waiter
+  took the notification.
+* A connection error while waiting on a result with `notify_result` propagates
+  instead of raising `ResultTimeout`.

@@ -1,0 +1,14 @@
+fix(oauth): implement the TokenMixin checks on IntrospectionToken
+
+IntrospectionToken inherits from TokenMixin but did not implement
+check_client, is_expired and is_revoked, so calling them raised
+NotImplementedError. Derive them from the client_id, exp and active
+members of the introspection response.
+
+Changelog entry:
+
+Fixed
+~~~~~
+
+- ``IntrospectionToken`` implements ``check_client``, ``is_expired`` and
+  ``is_revoked``. They used to raise ``NotImplementedError``. :issue:`508`

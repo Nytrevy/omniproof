@@ -11,7 +11,7 @@ they still cost one reply to fix.
 |---|---|---|
 | Hidden tests failing (mean per task) | 22.0% | **9.7%** |
 | Tasks fully right | 71 of 115 | **90 of 115** |
-| Tasks where an old test broke | 7 | **7** |
+| Tasks where an old test broke | 3 | **3** |
 | Median cost | $0.012 | **$0.018** |
 | Median time | 54 s | **94 s** |
 
@@ -141,7 +141,8 @@ What to keep in mind:
 
 - **The gain comes from your answers.** The simulated user always replied and always knew the result. In 5 runs of the first round whose reply came too late,
   the result was no better than without the skill.
-- One model, one run per task and arm. No real users yet. The agents were told to use the skill.
+- One model, one run per task and arm. No real users yet. The agents were told to use the skill. A third round with a less helpful user, a second model, HTTP services and JS/TS is
+  [registered but not run](benchmark/live/r12/README.md).
 - Cost is about 1.5× and time 1.8×. On a task with one obvious outcome, skip the skill.
 
 Everything, including nine earlier rounds that mostly showed no benefit: [benchmark/live/RESULTS.md](benchmark/live/RESULTS.md). Plans, messages and runs:

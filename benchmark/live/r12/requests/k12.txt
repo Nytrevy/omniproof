@@ -1,0 +1,10 @@
+Fix many-to-many cells for WITHOUT ROWID junction tables
+
+The prefetch ordered a unique pair's junction rows by rowid, which a
+WITHOUT ROWID table does not have, so every cell of a relationship
+through one with extra columns showed "timed out" and the m2m extra
+returned an error. A unique pair has at most one junction row and needs
+no order; other pairs are ordered by the junction's primary key, which a
+WITHOUT ROWID table always has. Tests cover the m2m and m2m_through
+extras, the table page, the link API, the row update m2m key, row delete
+with delete_links and the relationships list.

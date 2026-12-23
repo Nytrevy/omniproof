@@ -1,0 +1,8 @@
+Fixed pytest plugin failing one test when KeyboardInterrupt is raised in a task group
+
+A KeyboardInterrupt or SystemExit raised in a task group of an async test or async fixture arrives in a BaseExceptionGroup. The plugin only caught ExceptionGroup around the test, so the code unwrapping these exceptions afterwards never ran, and async fixtures had no unwrapping at all. Ctrl+C in a task group failed one test and the session kept running, unlike a KeyboardInterrupt raised directly in the test. On trio the same happened in async fixture setup and teardown.
+
+Changelog entry:
+
+Fixed the pytest plugin failing a single test, instead of stopping the session, when
+``KeyboardInterrupt`` was raised inside a task group in a test or in an async fixture

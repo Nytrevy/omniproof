@@ -1,0 +1,5 @@
+fix: track Map upserts and protect frozen Maps
+
+* fix: track Map upsert methods and guard frozen Maps
+
+* refactor: add Map upsert methods unconditionally

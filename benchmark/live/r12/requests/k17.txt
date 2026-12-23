@@ -1,0 +1,5 @@
+RegexLexer: make the lazy processing of token definitions thread-safe
+
+The token tables are built on the first instantiation of a lexer class,
+keeping state on the class. A global lock now guards the setup, and
+lexers with token variants get their table through get_variant_tokens().

@@ -1,0 +1,9 @@
+[security] Limit automatically sent pending pongs
+
+A malicious peer could flood the other peer with pings while stopping
+reads, forcing it to buffer response pongs until the process crashes
+due to OOM.
+
+Add a limit on the number of automatically sent pending pongs and
+forcibly close the connection if the threshold is exceeded. The limit
+can be customized via the new `maxPendingAutoPongs` option.

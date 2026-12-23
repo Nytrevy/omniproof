@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0
+## 0.5.2
 **The skill installs without Python and for other agents too. Its text did not change: we wrote a new one, measured it, and it did not pass.**
 
 ### Changed
@@ -9,6 +9,8 @@
 ### Added
 - **`--skill-only` / `-SkillOnly`** installs `SKILL.md` alone.
 - **`--target claude|agents|cursor|gemini`** (`-Target`) for Codex, Gemini CLI, Antigravity and Cursor. The folders follow their documentation; use by those agents was not measured.
+- **The plan of a third live round, registered before any run:** a user who answers only part of the questions, HTTP services, stateful code and JS/TS as well as Python libraries, Claude Sonnet
+  as well as Haiku, and a price limit against the two free sentences. Tasks, scripts and a free rehearsal are in [benchmark/live/r12/](benchmark/live/r12/README.md). It has not been run.
 - `tools/sync_guard.py`: `guard/guard.py` is the source, the copy inside the skill is generated, and CI checks it.
 
 ### Measured
@@ -18,6 +20,8 @@
   the cost, and missed the rule registered before the runs. Text and result: [benchmark/live/ask2/README.md](benchmark/live/ask2/README.md).
 
 ### Fixed
+- **The count of old tests broken in round 11 was too high.** The judge had counted tests that the maintainers rewrote in the same change. Recounted, an old test broke in 3 of 115 tasks without the
+  skill and in 3 with it (first draft: 7 and 7). No other number and no decision changes.
 - **The light mode did not start on Windows without Git Bash:** its hook was a syntax error in PowerShell. The command is now valid in both shells; tests run it in both.
 
 ## 0.5.1

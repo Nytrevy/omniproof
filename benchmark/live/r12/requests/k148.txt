@@ -1,0 +1,222 @@
+⚡️ Store Unicode grapheme ranges in a compact form
+
+## Description
+
+`GraphemeRanges.ts` stores the ranges of autonomous graphemes (779
+ranges) and of autonomous decomposable graphemes (197 ranges) as literal
+arrays of numbers. Once minified, they weigh about 11.8 kB, and every
+arbitrary depending on `string` ships them: `string`, `json`, `object`,
+`anything`, `stringMatching`, `domain`, `emailAddress`, `ipV6` and the
+`web*` ones. They are also built every time fast-check is imported, used
+or not.
+
+This PR stores both lists as compact strings and only decodes them the
+first time they are needed:
+
+- data and decoder take **2.1 kB minified instead of 11.8 kB** (gzip:
+1.6 kB instead of 4.6 kB);
+- importing the module no longer builds anything;
+- the first use decodes both lists in about 0.3 ms, which is what `main`
+spends building its literal arrays at every import.
+
+### Decoded on first use
+
+The two constants become two functions, `getAutonomousGraphemeRanges()`
+and `getAutonomousDecomposableGraphemeRanges()`. Each one decodes its
+list on its first call, then always returns the same instance.
+
+`StringUnitArbitrary` calls them when it builds a kind of unit for the
+first time:
+
+- binary units decode nothing;
+- composite units only decode the first list;
+- grapheme units decode both.
+
+No `/*#__PURE__*/` annotation is needed anymore: bundlers drop an unused
+function and its string on their own.
+
+### Format
+
+Each range becomes two numbers:
+
+- its gap: its start minus the end of the previous range, minus 2
+(ranges are sorted, disjoint and non-adjacent);
+- its length: its end minus its start, 0 for a single code point.
+
+A range ends with one character of code `32 + 16 × (gap % 4) + (length %
+16)`, always in [32, 95]. When the gap is 4 or more, or the length 16 or
+more, the rest comes first, most significant digit first:
+
+- the digits of `floor(gap / 4)` in bijective base 21, as characters of
+code 96 to 116;
+- the digits of `floor(length / 16)` in bijective base 10, as characters
+of code 117 to 126.
+
+Both lists fit in 1,819 printable ASCII characters, 1.86 per range.
+
+```ts
+while ((code = encoded.charCodeAt(++index))) {
+  if (code < 96) {
+    previous += gap * 4 + (code >> 4);
+    length = length * 16 + (code & 15);
+    ranges.push(length ? [previous, (previous += length)] : [previous]);
+    gap = length = 0;
+  } else if (code < 117) {
+    gap = gap * 21 + code - 95;
+  } else {
+    length = length * 10 + code - 116;
+  }
+}
+```
+
+The layout is picked so that the decoder needs no offset: `code >> 4` is
+`(gap % 4) + 2`, the 2 removed from the gap, and `code & 15` is `length
+% 16`. `charCodeAt` returning `NaN` past the end of the string stops the
+loop. Once minified the decoder is 171 bytes; it takes its state as
+extra default parameters only to stay that small, and the doc comment
+says so.
+
+### Why this format
+
+The decoder runs once per list, so the engine never optimizes it: it is
+interpreted from start to end. Its cost is the number of operations the
+interpreter executes, plus the allocation of the 976 small arrays.
+
+The previous version of this PR packed trits into characters. It was the
+smallest option, but needed 4 or 5 inner iterations per character, each
+with a modulo and a division. This format reads each character once and
+applies a comparison or two and one multiply-add to it.
+
+Sizes are for a bundle exposing both lists (rolldown, `minify: true`).
+Timings are medians over 150 fresh Node 22 processes on the machine used
+for this PR; they are noisy, so only the big gaps mean something.
+
+| Approach | Min | Min + gzip | At import | First use of both lists |
+| --- | ---: | ---: | ---: | ---: |
+| Literal arrays (`main`) | 11,854 B | 4,599 B | 0.32 ms | – |
+| Trits decoded at import (previous version of this PR) | 1,926 B |
+1,554 B | 0.65 ms | – |
+| Trits decoded on first use | 1,912 B | 1,549 B | 0.06 ms | 0.61 ms |
+| **This PR** | **2,140 B** | **1,627 B** | **0.06 ms** | **0.29 ms** |
+| `JSON.parse` of decimal gaps and lengths, then one pass to sum them |
+4,628 B | 1,906 B | 0.10 ms | 0.30 ms |
+| `JSON.parse` of the arrays as they are on `main` | 11,893 B | 4,631 B
+| 0.14 ms | 0.23 ms |
+
+Not retained:
+
+- **Trits.** 228 bytes smaller once minified (78 gzipped), but twice
+slower to decode.
+- **`JSON.parse` of decimal numbers.** Parsing is native, but in a cold
+process it is not faster than this decoder, and the data is 2.5 kB
+bigger.
+- **`JSON.parse` of the full arrays.** Its first use is 0.06 ms faster,
+but its import is slower by about as much, and it gives the whole size
+gain back.
+- **Fewer operations per character** (digits stored pre-multiplied,
+separate resets). They save 3 to 9% of the interpreted operations, which
+does not show up in a cold process; the simpler decoder was kept.
+- **`TextEncoder`, non-ASCII alphabets.** The first one is not part of
+ECMAScript. The second one takes more bytes once in UTF-8 and breaks if
+the file is served with the wrong charset.
+
+### Tests
+
+The encoder lives in `GraphemeRanges.spec.ts`. The tests check that the
+decoded ranges are exactly the ones on `main`:
+
+- the SHA-256 digest of each decoded list equals the digest of the
+literal arrays on `main`;
+- counts of ranges and code points;
+- sorted, disjoint and merged ranges;
+- no surrogate halves;
+- decomposable graphemes are a subset of the autonomous ones and
+decompose under NFD into distinct strings;
+- each function always returns the same instance.
+
+Properties check that the encoder and the decoder round-trip any sorted,
+disjoint and non-adjacent ranges, and that the encoder only outputs
+printable ASCII characters.
+
+### Sizes per arbitrary
+
+Sizes when bundling each arbitrary alone with the rolldown setup of
+fast-check (raw = current output format, min = with `minify: true`),
+`main` → this PR:
+
+| Arbitrary | Raw | Min | Min + gzip |
+| --- | ---: | ---: | ---: |
+| `stringMatching` | 119.4 → 109.8 kB | 59.1 → 49.4 kB | 20.8 → 17.1 kB
+|
+| `json` | 123.0 → 113.4 kB | 56.8 → 47.1 kB | 18.7 → 14.9 kB |
+| `jsonValue` | 122.5 → 112.9 kB | 56.6 → 46.9 kB | 18.7 → 14.9 kB |
+| `object` | 121.7 → 112.1 kB | 56.5 → 46.8 kB | 18.5 → 14.8 kB |
+| `anything` | 121.5 → 111.8 kB | 56.4 → 46.7 kB | 18.5 → 14.8 kB |
+| `webUrl` | 91.7 → 82.0 kB | 43.6 → 33.9 kB | 14.9 → 11.3 kB |
+| `webAuthority` | 86.0 → 76.4 kB | 41.9 → 32.2 kB | 14.4 → 10.8 kB |
+| `emailAddress` | 75.9 → 66.2 kB | 37.2 → 27.6 kB | 13.2 → 9.7 kB |
+| `domain` | 74.4 → 64.7 kB | 36.7 → 27.0 kB | 13.0 → 9.5 kB |
+| `ipV6` | 73.0 → 63.3 kB | 36.6 → 26.9 kB | 12.8 → 9.3 kB |
+| `webPath`, `webQueryParameters`, `webFragments`, `webSegment` | −9.7
+kB | −9.7 kB | −3.5 kB |
+| `string` | 58.4 → 48.7 kB | 29.3 → 19.6 kB | 10.8 → 7.4 kB |
+
+The other 62 arbitraries are unchanged.
+
+### Relation with #7743
+
+#7743 stops shipping the tables with `domain`, `emailAddress`, `ipV6`,
+the `web*` arbitraries and `stringMatching`. If both are merged, the
+gains above remain for `string`, `json`, `jsonValue`, `object` and
+`anything`.
+
+Both PRs edit `StringUnitArbitrary.ts`, and #7743 still reads the two
+constants this PR turns into functions. Whichever is merged second has
+to be updated wherever `StringUnitArbitrary.ts` and its spec read them.
+
+### Checks run locally
+
+- Full test suite of `fast-check` (`CI=true`, with a global seed): 211
+files, 2,919 tests passed
+- Typecheck, oxlint, oxfmt: ok
+- Equivalence check against `main` on self-contained bundles: 50
+arbitrary/constraint cases × 5 seeds, all identical
+- cases include every `string` unit, `json`, `anything`, `domain`,
+`emailAddress`, `ipV6`, all `web*` and several `stringMatching` regexes
+- compared: values from `fc.sample`, the failure report of `fc.assert`
+(counterexample, path, number of shrinks), and shrinks without context
+- Six one-token mutations of the decoder (shift, mask, base, offset,
+threshold, starting index): each one makes the spec fail
+
+## Checklist
+
+— _Don't delete this checklist and make sure you do the following before
+opening the PR_
+
+- [ ] I have a full understanding of every line in this PR — whether the
+code was hand-written, AI-generated (our [AI
+Policy](https://github.com/dubzzz/fast-check/blob/main/AI_POLICY.md)),
+copied from external sources or produced by any other tool
+- [ ] I flagged the impact of my change (minor / patch / major) either
+by running `pnpm run bump` or by following the instructions from the
+changeset bot
+- [ ] I kept this PR focused on a single concern and did not bundle
+unrelated changes
+- [ ] I followed the [gitmoji](https://gitmoji.dev/) specification for
+the name of the PR, including the package scope (e.g. `🐛(vitest)
+Something...`) when the change targets a package other than `fast-check`
+- [ ] I added relevant tests and they would have failed without my PR
+(when applicable)
+
+https://claude.ai/code/session_01ArvSvPWVuUg88Cthiey5nX
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
+
+Changelog entry:
+
+---
+"fast-check": patch
+---
+
+⚡️ Store Unicode grapheme ranges in a compact form

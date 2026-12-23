@@ -1,0 +1,16 @@
+Partial upsert of an existing row no longer fails on an omitted NOT NULL column
+
+* Fix partial upsert of existing row omitting a NOT NULL column
+
+The native INSERT ... ON CONFLICT DO UPDATE path failed with
+IntegrityError when an upsert omitted a NOT NULL column without a
+default, because SQLite checks NOT NULL on the would-be inserted row
+before the conflict clause applies.
+
+When the target table has such columns missing from the statement,
+add them to the INSERT column list filled by a scalar subquery against
+the existing row, and leave them out of DO UPDATE SET. Existing rows
+keep their value; a genuinely new row gets NULL from the subquery and
+still fails the constraint. SQL for the common case is unchanged.
+
+* Look up NOT NULL columns once per upsert_all() call, not per chunk

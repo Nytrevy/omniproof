@@ -1,0 +1,5 @@
+Reject forbidden control characters in generated comments
+
+* Reject forbidden control characters in generated comments
+
+* Centralize comment line-break validation

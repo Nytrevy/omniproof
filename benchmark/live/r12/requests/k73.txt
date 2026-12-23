@@ -1,0 +1,1 @@
+feat(ranges): add VersionRange.snap_bounds

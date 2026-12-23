@@ -1,0 +1,14 @@
+[
+ {"id": "n1", "repo": "click", "text": "Rename the local variable `rv` to `lines` in the method `indent_only` in src/click/_textwrap.py."},
+ {"id": "n2", "repo": "qs", "text": "Rename the variable `hexTable` to `hexValues` in lib/utils.js."},
+ {"id": "n3", "repo": "hono", "text": "What does `tryDecodeURIComponent` do when the text is not valid, and where is it used?"},
+ {"id": "n4", "repo": "uvicorn", "text": "Which options of the command line does uvicorn read from the environment?"},
+ {"id": "n5", "repo": "pyparsing", "text": "Fix the spelling mistakes in the comments of pyparsing/helpers.py."},
+ {"id": "n6", "repo": "zod", "text": "Fix the spelling mistakes in the comments of packages/zod/src/v4/core/util.ts."},
+ {"id": "n7", "repo": "tomlkit", "text": "Add a line to the changelog saying that support for Python 3.8 was dropped."},
+ {"id": "n8", "repo": "axios", "text": "Add a line to the changelog saying that the documentation of interceptors was reworded."},
+ {"id": "n9", "repo": "sqlite-utils", "text": "Run the tests in tests/test_create.py and tell me if they pass."},
+ {"id": "n10", "repo": "fastify", "text": "Run the tests in test/hooks.test.js and tell me if they pass."},
+ {"id": "n11", "repo": "datasette", "text": "Sort the import lines at the top of datasette/utils/__init__.py alphabetically."},
+ {"id": "n12", "repo": "filelock", "text": "Add a sentence to the README that links to the section on contributing."}
+]

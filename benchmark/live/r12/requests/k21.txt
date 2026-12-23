@@ -1,0 +1,5 @@
+Deprecate the public functions of babel.messages.jslexer
+
+The lexer is an implementation detail of the JavaScript message extractor and has never been documented.
+
+This renames methods there to underscore-prefixed names, and leaves wrappers under the old names that emit a DeprecationWarning.

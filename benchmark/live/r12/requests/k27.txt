@@ -1,0 +1,7 @@
+Insert and upsert APIs return row_paths alongside rows
+
+The same format as the row_paths table extra: the path of each returned row, in order, or null for a row with a null primary key. The insert dialog uses it to find the new row, in place of working the path out in JavaScript, which could not handle binary keys or floats in untyped key columns. rowPathFromRowData() is gone.
+
+Changelog entry:
+
+- New ``?_extra=row_paths`` table extra: the path of each row in ``rows``, as used in its row page URL, in the same order. The :ref:`insert <TableInsertView>` and :ref:`upsert <TableUpsertView>` APIs return the same ``row_paths`` list alongside ``rows`` when rows are returned.

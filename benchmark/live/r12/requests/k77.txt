@@ -1,0 +1,13 @@
+Improve support for postgresql_include
+
+Added support for the PostgreSQL ``postgresql_include`` option (requires
+SQLAlchemy 2.0.41 or later) to the :meth:`.Operations.create_primary_key`
+and :meth:`.Operations.create_unique_constraint` operations.
+The :meth:`.Operations.create_primary_key` method and its batch
+counterpart additionally now accept dialect-specific
+keyword arguments.  Pull request courtesy anneheartrecord.
+
+Pull-request: 
+Pull-request-sha: 436854cf75c43d980f6bbae19b95fdceeb987ee8
+
+Change-Id: If95a296a2b8c77b6d64bd676ae617dc335d4d1b8

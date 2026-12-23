@@ -1,0 +1,52 @@
+fix: parse IPv6 hostname from request.host
+
+Fix IPv6 hostname parsing when an absolute-form request target names a
+different host. Parse bracketed IPv6 values from `request.host`, reject
+URL components and whitespace in those values, and exclude IPv6
+addresses from subdomains even when `subdomainOffset` is zero.
+
+Share the HTTP URL-prefix and invalid IPv6 host-character patterns as
+module constants. Regression tests cover direct and trusted forwarded
+hosts, malformed host values, and IPv4-mapped IPv6 addresses.
+
+Validation: 495 tests pass and `npm run lint` passes. Differential
+legibility and structure checks introduce no new diagnostics; existing
+baseline diagnostics remain.
+
+## Summary by Sourcery
+
+Fix request hostname and subdomain handling for bracketed IPv6 host
+values.
+
+Bug Fixes:
+- Correct IPv6 hostname parsing from direct and trusted forwarded hosts
+independently of absolute-form request targets.
+- Reject malformed IPv6 host values containing URL components or
+whitespace.
+- Prevent IPv6 and IPv4-mapped IPv6 addresses from being reported as
+subdomains.
+
+Enhancements:
+- Centralize HTTP URL-prefix and invalid IPv6 host-character patterns as
+shared request module constants.
+
+Tests:
+- Add regression coverage for forwarded hosts, malformed IPv6 values,
+and IPv4-mapped IPv6 subdomain handling.
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+* Improved hostname handling for IPv6 addresses, including requests with
+absolute-form URLs and trusted forwarded-host values.
+* Invalid bracketed IPv6 host values now return an empty hostname
+instead of causing parsing errors.
+* IPv6 addresses, including IPv4-mapped addresses, are no longer treated
+as sources of subdomains.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->

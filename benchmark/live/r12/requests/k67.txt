@@ -1,0 +1,11 @@
+fix(v4): report an issue every union option shares once, beside the union
+
+* fix(v4): report an issue every union option shares once, beside the union
+
+When every option of a union failed, each option's issue list went into `invalid_union.errors` in full. Options that parse the same child each carried the child's whole error, so a recursive union failing at every level built an error that doubles per level: 348 bytes of JSON produced a 466 MB `error.message`, and `JSON.stringify(error.issues)` or `.format()` walked every path.
+
+An issue every option reports identically is now reported once, at its own path, beside the union. An option left with no issues of its own is the closest match, so the union then reports only the shared issues. Options that word an issue differently keep their own copies.
+
+* perf(v4): keep the union's shared-issue matching linear and off the common path
+
+* docs: point zod/mini recursive unions at the memoizer or z.discriminatedUnion

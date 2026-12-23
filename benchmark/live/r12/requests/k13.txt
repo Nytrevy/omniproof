@@ -1,0 +1,3 @@
+fix: support async OpenAI response debug logging
+
+* fix: support async OpenAI response debug logging

@@ -1,0 +1,13 @@
+fix[round]: round decimals as they are written
+
+* fix[round]: round decimals as they are written
+
+Multiplying by a power of ten can move a value across a half boundary
+(1.005 * 100 is 100.49999999999999), so round(1.005, 2) returned 1.
+Compare the value against the half boundary divided back by the
+multiplier, which is correctly rounded, and return numbers without a
+fractional part as they are.
+
+* fix[round]: drop the docs and JSDoc description changes
+
+* fix[round]: compare the scaled value with >= 2 ** 52

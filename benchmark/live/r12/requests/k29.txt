@@ -1,0 +1,5 @@
+feat(ranges): add VersionRange.from_bounds
+
+* feat(ranges): add VersionRange.from_bounds
+
+* docs(ranges): clarify filtering of raw bounds

@@ -1,0 +1,35 @@
+perf: do not read req.headers in the route handler
+
+I think we can hit 100k here  😄
+
+<img width="1267" height="474" alt="Screenshot 2026-12-15 at 00 06 07"
+src="https://github.com/user-attachments/assets/9c88fc41-c17a-481f-af24-933ffd358bae"
+/>
+
+---
+
+### Changes
+
+- Read the `connection` header only when keep-alive connections are
+actually tracked, i.e. `forceCloseConnections: true` on a server without
+`closeAllConnections()`. The noop container never tracked anything
+- Keep the `accept-version` stashed by the default route on the request
+itself, under the same internal symbol, instead of inside `req.headers`
+(req.headers run the getter that builds it)
+- Return a shared empty `ContentType` for a missing header instead of
+going through the cache
+- Reuse one options object for the serializer lookup
+
+### Benchmarks
+
+Local, Apple M5 Pro, Node.js v26.13.0.
+
+**Method of `fastify/benchmarks`** (server identical to
+`benchmarks/fastify.cjs`, `autocannon -c 100 -d 40 -p 10
+localhost:3000`, one warm-up round and one measured round, builds
+alternated):
+
+| | run 1 | run 2 | run 3 | mean (req/s) |
+| :-- | --: | --: | --: | --: |
+| `main` | 295,781 | 298,528 | 299,744 | 298,018 |
+| this PR | 312,768 | 309,101 | 302,061 | 307,977 |

@@ -1,0 +1,14 @@
+[Fix] `parse`: do not reuse a stale value after a decoder returns null for a key
+
+`val` is function-scoped,
+so a parameter whose key decodes to `null`
+still ran the previous parameter's value through the later steps.
+With `comma`, a negative `arrayLimit`, and `plainObjects`,
+that value is a null-prototype overflow object,
+and `interpretNumericEntities` threw converting it to a string.
+Such a parameter is now skipped as soon as its key decodes to `null`.
+
+Addresses #647 (finding 13).
+
+Backport of 9bd5eb85bec32bf9da27a13aa07339ce07b09eb5 from #657.
+Adapted for v6.13: the line has no empty-key check for a key without `=`, so the `null` check is added on its own, and its `parseArrayValue` takes no current-length argument.

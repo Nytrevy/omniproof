@@ -1,0 +1,12 @@
+[Fix] `stringify`: `arrayFormat: comma`: serialize a Date in a nested array with `serializeDate`
+
+The comma format joins a nested array into the same value,
+but only the top-level elements went through `serializeDate`,
+so a Date in a nested array was written as locale text.
+Nested arrays that `join` walks now have their Dates serialized too,
+without mutating the input,
+and a cycle still joins as empty.
+
+See #647, finding 9.
+
+Backport of 004d57dcb15c7fb863cc329b313a19ba2dcd42ee.

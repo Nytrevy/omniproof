@@ -1,0 +1,5 @@
+fix(v4): copy a path a transform pushes before any receiver prefixes it
+
+Receivers prefix issue paths in place since #6710, so a transform, preprocess function or codec that pushed a raw issue with a path it reuses had that array grow on every parse: ["k"] became ["a", "k"] and then ["a", "a", "k"]. The object JIT copied the path before #6710, so sync parses, z.compile and decode regressed; async parses, jitless and zod/mini already grew on 4.6.7.
+
+The issues a transform adds now get their own path, as a check's do. A transform that adds none pays one length comparison.

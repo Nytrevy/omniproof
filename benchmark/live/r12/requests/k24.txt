@@ -1,0 +1,7 @@
+fix(jsx): escape scriptNonce in Suspense and ErrorBoundary scripts
+
+* fix(jsx): escape scriptNonce in Suspense and ErrorBoundary scripts
+
+* test(jsx): count script tags with a string search instead of a regular expression
+
+CodeQL flagged the /<script[^>]*>/g pattern in the scriptNonce test. The test now counts the escaped script tag with a plain string search.

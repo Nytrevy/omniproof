@@ -1,0 +1,1 @@
+Fix #489: Do not let TTLCache items expire before items set earlier.

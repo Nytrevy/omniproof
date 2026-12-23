@@ -1,0 +1,9 @@
+Respect an explicit --stop-after 0 in insert/upsert
+
+* Respect an explicit --stop-after 0 in insert/upsert
+
+The insert path guarded the itertools.islice truncation with a truthiness check on stop_after, so an explicit 0 was treated like omitting the flag and every row was inserted. Use an is-not-None check instead, matching the rows --limit fix in #965. Omitting the flag still means unlimited; negative values keep their existing islice ValueError behavior. Adds regression tests for both insert and upsert with --stop-after 0.
+
+* Handle empty text stream in --text --convert after --stop-after
+
+With --stop-after 0 the sliced docs stream is empty, and the --text convert special case called next() on it unguarded, raising a bare StopIteration. Catch StopIteration and leave docs empty (convert function not called), matching the lazy lines/generic convert paths. Adds a regression test for --text --convert --stop-after 0.

@@ -1,5 +1,7 @@
 # Round 11: is a new text better than the published one? (plan registered before the runs, result at the end)
 
+<sub>"0.6.0" below is the working name of the build that was released as 0.5.2. The plan is left as it was registered.</sub>
+
 **Why.** 0.6.0 changes `SKILL.md`: one short confirmation when the user's reply can be read in two ways or rejects half of the lines; what the user adds becomes a test; conflicts
 with existing tests go into the first message; examples can describe a state or an action, not only a call; the riskiest guesses come first; "just do it" is respected. The numbers of
 [round 10](../ask/README.md) belong to the 0.5.1 text, so the new text needs its own.
@@ -46,7 +48,7 @@ with the same verdicts. 418 hidden tests count: 2 of g153 do not pass reliably o
 | Hidden tests failing, mean share per task | 18.6% | 13.2% | 13.2% |
 | Hidden tests failing, total | 81 | 63 | 57 |
 | Tasks fully right | 37 | 44 | 45 |
-| Old tests broken (tasks) | 12 (6) | 16 (7) | 7 (6) |
+| Old tests broken (tasks), corrected | 2 (2) | 12 (3) | 2 (2) |
 | Runs that wrote to the user more than once | 2 | 5 | 16 |
 | Median cost | $0.0136 | $0.0191 | $0.0198 |
 | Median time | 69 s | 103 s | 102 s |
@@ -56,7 +58,11 @@ with the same verdicts. 418 hidden tests count: 2 of g153 do not pass reliably o
 | 1. at most 2 points above old | +0.1 points | met |
 | 2. lower than none, p < 0.05 | 5.3 points lower, p = 0.25 | **not met** |
 | 3. median cost at most 1.15 × old | 1.04 | met |
-| 4. breaks no more old tests than old | 7 against 16 | met |
+| 4. breaks no more old tests than old | 2 against 12 | met |
+
+**Correction (23 December 2026).** The two lines on old tests first read 12 (6), 16 (7), 7 (6) and 7 against 16. `judge10.py` counted every test that passes after the maintainers' change and
+passed before it with the old test files, including tests whose content the maintainers changed at the same time. Those fail on the untouched project too, so they are not breakage. The runs were
+recounted against the untouched project; `judged.jsonl` keeps the judge's original numbers. Found while preparing round 12, whose judge separates the two.
 
 **How to read it.**
 
@@ -64,7 +70,7 @@ with the same verdicts. 418 hidden tests count: 2 of g153 do not pass reliably o
   measured text stays.
 - The confirmation did what it was written for: three times as many second messages. That did not lower the failures.
 - **g139 weighs most against both texts:** 6 of 6 hidden tests fail with the skill, none without it. The simulated user described the wanted result only in part; the agent alone met the new tests but
-  broke 6 old ones. The task counts like any other.
+  failed 6 that the maintainers had rewritten. The task counts like any other.
 - The old text and the agent alone were compared in round 10 too. The sum of both rounds is in [RESULTS.md](../RESULTS.md); it was decided on after the runs.
 
 Every run: `judged.jsonl`. Every message and reply: `asked.jsonl`.

@@ -1,0 +1,5 @@
+fix[percentile, median]: return NaN when the array contains NaN
+
+* fix[percentile, median]: return NaN when the array contains NaN
+
+* docs[percentile, median, medianBy]: split NaN and Infinity behavior into separate paragraphs

@@ -1,0 +1,21 @@
+Handle hidden edges when weight functions return None
+
+* Skip edges when a weight function returns None in Bellman-Ford, Goldberg-Radzik, Johnson and betweenness
+
+Dijkstra and A* already treat a None return from a weight function as a
+hidden edge. Bellman-Ford, Goldberg-Radzik, Johnson's reweighting and the
+Dijkstra helper used by betweenness centrality added the None to a distance
+and raised TypeError. Skip the edge in each of them, and in the negative
+self-loop checks.
+
+* Strengthen hidden-edge regression tests
+
+* Handle hidden edge weights in shortest simple paths
+
+* Document hidden edges in weighted algorithms
+
+* Revert "Handle hidden edge weights in shortest simple paths"
+
+This reverts commit 8d734e83ac1f6f69687a7368228dfeeab76f06e2.
+
+* Finish weighted hidden-edge docstrings

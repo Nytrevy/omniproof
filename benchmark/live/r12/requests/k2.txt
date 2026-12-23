@@ -1,0 +1,11 @@
+[Perf] `utils`: walk the elements of sparse arrays, not their holes
+
+Parsed arrays stay sparse until `compact`,
+and `a[n]` alone yields one element with `n` holes before it,
+so `compactQueue` and `arrayToObject` looping over every index below `length` made each such array cost O(n)
+(20,000 keys like `bK[20000]=` took about 5 seconds with a matching `arrayLimit`).
+They now walk only the array's own index keys,
+which also stops them reading values inherited from `Array.prototype` through holes.
+
+Backport of 6a4529519ff4129263dde98fc50074bec248b20e from #653.
+Adapted for v6.3: `compact` is still recursive here, so its array loop walks the indices, and the test defines the `Array.prototype` accessor by hand instead of adding the `mock-property` and `has-property-descriptors` dev deps.

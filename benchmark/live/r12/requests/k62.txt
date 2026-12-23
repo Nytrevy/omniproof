@@ -1,0 +1,5 @@
+Fix FTS4 triggers for updates and deletes
+
+* Fix FTS4 triggers for updates and deletes
+* Fix trigger suffix type inference
+* Update trigger introspection tests for FTS4

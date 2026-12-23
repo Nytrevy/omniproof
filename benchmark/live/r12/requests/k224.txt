@@ -1,0 +1,21 @@
+perf: Get trap fast paths
+
+* perf: Only check draftability in the get trap for values that can become drafts
+
+Move the isDraftable check and the mutating-array-method deferral inside the
+branch that creates child drafts. Newly assigned values are returned as-is
+without the prototype check.
+
+* perf: Cache whether a draft's base is itself a draft
+
+Store baseIsDraft_ on proxy state at creation, so the get trap can read
+base_[prop] directly instead of probing the base for DRAFT_STATE on each read.
+
+* perf: Check own properties before array method interception
+
+Own properties (array indices, length) are read before checking for an
+intercepted array method, and non-mutating methods skip the operation
+bookkeeping. An own property that shadows an array method name now wins over
+the array methods plugin's interceptor.
+
+* perf: Test get trap and array method fast paths
