@@ -108,6 +108,13 @@ counts as it stands. If the spending limit (`R12_BUDGET`, $110) stops the round,
 agents of all four arms of the first datasette task spent 17 to 25 minutes on it. The prompt of these 13 tasks now says, in every arm, to run only the test files that are needed. The four runs of that task
 were set aside and repeated. A run that hits the time limit reports no cost: it now counts as more expensive than the median, not as free.
 
+**Changed after the activation runs, with the 608 main runs finished and none of their results read.** The `CLAUDE.md` variant is void and is repeated. Claude Code loads a project's `CLAUDE.md` only
+in a folder that the user has trusted, and the work folder is not one: asked, Claude had not received the line. (Round 8 had met the same thing; the check was missing here.) The void result was 1 of 12
+real requests on Haiku and 0 of 12 on Sonnet. `act12.py` now asks Claude first whether the file arrives and stops if it does not; the 48 runs are repeated in a trusted folder (`R12_ACT`). The other three
+variants stand. `AGENTS.md` is not loaded at the start by Claude Code in either kind of folder, so that variant shows what Claude does when it comes across the file by itself. Rule 4 is unchanged.
+
+**The main runs are not affected:** there every arm gets its text with `--append-system-prompt`.
+
 ## Cost
 
 About **$75** at list price, between $50 and $110. For Haiku this uses the mean cost per run in rounds 10 and 11; for Sonnet it is a calculation, not a measurement: Haiku's tokens at Sonnet's prices.

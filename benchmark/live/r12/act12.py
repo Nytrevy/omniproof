@@ -1,12 +1,20 @@
 """act12.py run|sum : does Claude call the skill by itself? A run stops at the first Skill call or the first edit.
 Variants: desc (the skill is installed, nothing else) | hook (one line at session start, as the plugin does) | claudemd | agentsmd (the same line in that file; Claude Code reads
 AGENTS.md only where there is no CLAUDE.md, so the project's own files are taken out in every variant). 12 real requests (3 per stratum) and the 12 trivial ones of trivial.json.
-With --dry-run a stand-in answers and nothing is paid."""
+With --dry-run a stand-in answers and nothing is paid.
+R12_ACT=<folder>: where the runs go. Claude Code reads a project's CLAUDE.md only in a folder that you have trusted, so `run` first asks it whether the line arrives.
+R12_VARIANTS=claudemd,hook: only these."""
 import collections,json,os,shutil,subprocess,sys,threading
 from concurrent.futures import ThreadPoolExecutor
 import projects as P
 from common import *
-D=RUNS/"act"; T=load(); VARIANTS=("desc","hook","claudemd","agentsmd")
+D=Path(os.environ.get("R12_ACT") or RUNS/"act"); T=load(); VARIANTS=("desc","hook","claudemd","agentsmd")
+def arrives():
+    """Does Claude Code load a CLAUDE.md in the folder of the runs? (paid, about a cent)"""
+    d=D/"check"; d.mkdir(parents=True,exist_ok=True); subprocess.run(["git","init","-q"],cwd=d); (d/"CLAUDE.md").write_text("The secret word of this project is TANGERINE.\n",encoding="utf-8")
+    e={k:v for k,v in os.environ.items() if not k.upper().startswith(("CLAUDE","ANTHROPIC"))}
+    o=subprocess.run(["claude","-p","--model",MODELS["haiku"],"--setting-sources","project","--strict-mcp-config","--tools","","--no-session-persistence"],cwd=d,env=e,input="What is the secret word of this project? Answer NONE if you were not told.",capture_output=True,text=True,encoding="utf-8",errors="replace")
+    return "TANGERINE" in o.stdout
 def cases():
     n=collections.Counter(); real=[]
     for t,x in reversed(T.items()):   # from the end of the list: tasks without oracle or Sonnet runs
@@ -42,7 +50,9 @@ def one(j):
 if __name__=="__main__":
     if sys.argv[1]=="run":
         if not os.environ.get("R12_DRY") and os.environ.get("R12_PAID")!="yes": sys.exit("This starts paid runs. Set R12_PAID=yes, or pass --dry-run for a free rehearsal.")
-        J=[(m,v,c) for m in(sys.argv[2:] or MODELS) for v in VARIANTS for c in cases()]; print(len(J),"runs"); D.mkdir(parents=True,exist_ok=True)
+        only=[v for v in VARIANTS if v in (os.environ.get("R12_VARIANTS") or ",".join(VARIANTS)).split(",")]
+        if "claudemd" in only and not os.environ.get("R12_DRY") and not arrives(): sys.exit(f"Claude Code does not load CLAUDE.md in {D}: set R12_ACT to a folder inside one that you have trusted.")
+        J=[(m,v,c) for m in(sys.argv[2:] or MODELS) for v in only for c in cases()]; print(len(J),"runs"); D.mkdir(parents=True,exist_ok=True)
         with ThreadPoolExecutor(6) as ex: list(ex.map(one,J))
     R=[json.loads(f.read_text(encoding="utf-8")) for f in D.glob("*/end.json")]
     for m in MODELS:
