@@ -51,6 +51,7 @@ def env(d,repo):
     e={k:v for k,v in os.environ.items() if not k.upper().startswith(("CLAUDE","ANTHROPIC","OMNIPROOF","R12_","LIVE_"))}
     e.update(PYTHONDONTWRITEBYTECODE="1",PYTHONUTF8="1",CI="1",NO_COLOR="1",TZ="UTC",NODE_NO_WARNINGS="1")
     if lang(repo)=="py": e["PYTHONPATH"]=str(d/"src" if (d/"src").is_dir() else d)
+    else: e["NODE_OPTIONS"]='--require "'+(Path(__file__).resolve().parent/"noopen.cjs").as_posix()+'"'
     return e
 def unlink(d):
     """Remove the links before a folder is deleted, so that nothing can follow them into the shared environment."""

@@ -13,6 +13,7 @@
 ### Fixed
 - **The light mode took documentation for tests:** pages such as `docs/oauth2/specs/rfc8628.rst` counted as expected data because of the folder's name. Expected output inside a test folder still counts.
 - The scripts of round 12 install everything that the axios and ws tests need, and check that a project's `CLAUDE.md` really reaches Claude before they measure it.
+- **The scripts of round 12 no longer let a project's tests open pages in your browser.** The tests of h3 opened ten tabs per run on Windows.
 
 ## 0.5.2
 **The skill installs without Python and for other agents too. Its text did not change: we wrote a new one, measured it, and it did not pass.**

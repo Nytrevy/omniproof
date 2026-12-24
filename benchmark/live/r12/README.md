@@ -180,6 +180,9 @@ after the clean-up stand. The axios environment is rebuilt. **Do not put `R12_WO
 
 The damaged folders had raised the failures of every arm alike: 35.1, 27.2, 26.5 and 26.6% in the void judging, against 28.4, 20.5, 19.7 and 20.0%. The differences are the same.
 
+**A side effect.** During this round the tests of h3 opened pages of h3.dev in the browser of the computer, ten per run: h3's own guard against that does not work when Windows hands over `SYSTEMROOT` in capitals. It changed no
+result. `noopen.cjs`, added afterwards, stops it.
+
 **What could not be checked.** The agents' commands were not recorded, so we cannot prove that none of them looked at the maintainers' version. No file of an agent names that folder, and the
 access times that the clean-up and our own search had left intact (86% of its files) show no reading during the runs. The account's own global `CLAUDE.md` was loaded in every arm, as in all earlier rounds,
 because the runs lie inside the user's home folder. It asks for short answers and few tokens, and says to ask first if a task is expensive and ambiguous. That may raise the number of questions in every arm, `none` included.
