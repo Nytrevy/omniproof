@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4
+### Fixed
+- **The light mode's PowerShell hook no longer depends on how the plugin's folder is quoted.** With Claude Code 2.1.353 it did start from a folder with a space (`C:\Users\Joao Silva\...`), because Claude Code hands the
+  folder over as a variable. Pasted in as text, the path would have been cut at the space. The hook now reads the folder from the environment, and tests start it from folders with spaces, an apostrophe, parentheses and
+  `&`, in `sh` and in PowerShell.
+
 ## 0.5.3
 **We ran the third live round. Asking first helps Claude Haiku again, and two free sentences do it as well as the skill, so the README now recommends the sentences first.** `SKILL.md` did not change.
 

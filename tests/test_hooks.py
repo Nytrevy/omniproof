@@ -20,7 +20,9 @@ def commands(path):
     return {event: h["command"] for event, groups in hooks.items() for g in groups for h in g["hooks"]}
 
 
-def run(shell, command, event="", **env):
+def run(shell, command, event="", inline=False, **env):
+    if inline:  # the folder pasted into the command as text, before any shell parses it
+        command = command.replace("${CLAUDE_PLUGIN_ROOT}", env["CLAUDE_PLUGIN_ROOT"])
     if shell == "sh":
         argv = ["sh" if os.name != "nt" else _bash(), "-c", command]
     else:  # Claude Code rewrites the placeholder for PowerShell
@@ -35,17 +37,32 @@ def test_the_reminder_prints_one_plain_line(shell):
     assert out.stdout.strip().startswith("Before you write code") and len(out.stdout.strip().splitlines()) == 1
 
 
-@pytest.mark.parametrize("shell", SHELLS)
-def test_the_guard_starts_in_either_shell(shell, tmp_path):
-    plugin, project = tmp_path / "plugin in here", tmp_path / "project"
+def start_guard(shell, tmp_path, folder, change=lambda command: command, inline=False):
+    plugin, project = tmp_path / folder / "guard", tmp_path / "project"
     shutil.copytree(REPO / "guard", plugin, ignore=shutil.ignore_patterns("__pycache__"))
     (project / "tests").mkdir(parents=True)
     (project / "tests/test_a.py").write_text("def test_a():\n    assert 1 == 1\n", encoding="utf-8")
     event = {"hook_event_name": "SessionStart", "session_id": "s1", "cwd": str(project), "source": "startup"}
-    out = run(shell, commands("guard/hooks/hooks.json")["SessionStart"], json.dumps(event), CLAUDE_PLUGIN_ROOT=str(plugin),
-              OMNIPROOF_GUARD_DIR=str(tmp_path / "state"))
+    out = run(shell, change(commands("guard/hooks/hooks.json")["SessionStart"]), json.dumps(event), inline,
+              CLAUDE_PLUGIN_ROOT=str(plugin), OMNIPROOF_GUARD_DIR=str(tmp_path / "state"))
     assert out.returncode == 0, out.stderr
     assert "existing tests" in json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"]  # nothing else on stdout
+
+
+@pytest.mark.parametrize("inline", [False, True], ids=["variable", "text"])
+@pytest.mark.parametrize("folder", ["plugin", "Joao Silva", "D'Avila (x) & y"])
+@pytest.mark.parametrize("shell", SHELLS)
+def test_the_guard_starts_in_either_shell(shell, folder, inline, tmp_path):
+    """A Windows profile can be called C:/Users/Joao Silva. Claude Code hands the folder over as a variable; pasted in as text it must work too."""
+    start_guard(shell, tmp_path, folder, inline=inline)
+
+
+@pytest.mark.skipif("powershell" not in SHELLS or not shutil.which("py"), reason="needs PowerShell and the py launcher")
+def test_the_guard_starts_through_the_py_launcher(tmp_path):
+    def without_python(command):
+        assert command.count("Get-Command python ") == 1
+        return command.replace("Get-Command python ", "Get-Command no-such-python ")
+    start_guard("powershell", tmp_path, "Joao Silva", without_python)
 
 
 def test_every_guard_event_runs_the_same_command():

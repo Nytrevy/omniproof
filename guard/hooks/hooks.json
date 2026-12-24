@@ -1,12 +1,12 @@
 {
-  "description": "OMNIPROOF guard: existing tests are not changed without asking the user. Claude Code runs the command with sh, or with PowerShell on Windows without Git Bash, so it is written to be valid in both: each shell sees the other's half as a string or a comment.",
+  "description": "OMNIPROOF guard: existing tests are not changed without asking the user. Claude Code runs the command with sh, or with PowerShell on Windows without Git Bash, so it is written to be valid in both: each shell sees the other's half as a string or a comment. The PowerShell half reads the folder from the environment: single quotes would stop Claude Code's ${env:} rewrite from expanding, and a bare path breaks at a space.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python ${CLAUDE_PLUGIN_ROOT}/guard.py hook } else { py -3 ${CLAUDE_PLUGIN_ROOT}/guard.py hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
+            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook } else { py -3 (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
             "timeout": 60
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python ${CLAUDE_PLUGIN_ROOT}/guard.py hook } else { py -3 ${CLAUDE_PLUGIN_ROOT}/guard.py hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
+            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook } else { py -3 (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
             "timeout": 60
           }
         ]
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python ${CLAUDE_PLUGIN_ROOT}/guard.py hook } else { py -3 ${CLAUDE_PLUGIN_ROOT}/guard.py hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
+            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook } else { py -3 (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
             "timeout": 60
           }
         ]
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python ${CLAUDE_PLUGIN_ROOT}/guard.py hook } else { py -3 ${CLAUDE_PLUGIN_ROOT}/guard.py hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
+            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook } else { py -3 (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
             "timeout": 60
           }
         ]
@@ -52,7 +52,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python ${CLAUDE_PLUGIN_ROOT}/guard.py hook } else { py -3 ${CLAUDE_PLUGIN_ROOT}/guard.py hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
+            "command": "echo \"\\\" | Out-Null; if (Get-Command python -ErrorAction SilentlyContinue) { python (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook } else { py -3 (Join-Path $env:CLAUDE_PLUGIN_ROOT guard.py) hook }; exit $LASTEXITCODE <#\" >/dev/null; p=python3; \"$p\" -c \"\" >/dev/null 2>&1 || p=python; \"$p\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\" hook #>",
             "timeout": 60
           }
         ]
