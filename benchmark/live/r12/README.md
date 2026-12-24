@@ -1,11 +1,63 @@
-# Round 12: a user who is not an oracle, more than Python libraries, a second model (registered, running)
+# Round 12: a user who is not an oracle, more than Python libraries, a second model
 
-**Status: started on 2026-12-23, not judged.** Tasks, texts, scripts and decision rules were fixed in the commit that added this folder, before any run. `drive12.sh` refuses to start without `R12_PAID=yes`.
+**Status: finished on 2026-12-23.** Tasks, texts, scripts and decision rules were fixed in the commit that added this folder, before any run. What had to change on the way is listed under "Decision", each point committed before a result was read.
 
 **Scope, fixed before the first run.** The maintainer chose the cheaper version named under "Cost": on Sonnet only `none` and `old` run (80 runs instead of 160). Rule 2c therefore cannot be met, so **the
 new text cannot be adopted in this round**, whatever it does on Haiku. Rules 1, 3 and 4 are unchanged. The spending limit drops from $110 to $80. The tables below show the plan as first registered. A file `scope` with the word `cheap` in the work folder selects this version for every script.
 
-**Why.** Rounds 10 and 11 left four gaps: only Claude Haiku, only Python libraries, a user who always knew the answer, and no price limit against the two free sentences of the
+## Result
+
+**Asking first helps Claude Haiku again, with a less helpful user and beyond Python libraries. Two free sentences do it as well as the skill, for less. On Claude Sonnet neither a gain nor a loss was measurable.**
+
+| Haiku, realistic user, 96 tasks | none | short (two sentences) | old (the skill) | new text |
+|---|---|---|---|---|
+| Hidden tests failing, mean share per task | 28.4% | 20.5% | 19.7% | 20.0% |
+| Tasks fully right | 50 | 59 | 57 | 57 |
+| Existing tests broken | 73 in 8 tasks | 22 in 8 | 22 in 8 | 11 in 8 |
+| Existing tests weakened without permission | 3 runs | 0 | 1 | 1 |
+| Median cost | $0.0179 | $0.0194 | $0.0269 | $0.0249 |
+| Median time | 119 s | 126 s | 171 s | 161 s |
+
+| Difference in failing tests | Points [95% interval] | Better, worse, equal | p |
+|---|---|---|---|
+| skill - none | -8.7 [-15.6, -2.3] | 18, 8, 70 | 0.0135 |
+| two sentences - none | -7.9 [-14.0, -2.3] | 18, 7, 71 | 0.0073 |
+| skill - two sentences | -0.8 [-6.1, +4.2] | 10, 11, 75 | 0.77 |
+| new text - skill | +0.2 [-5.1, +6.0] | 10, 11, 75 | 0.93 |
+
+62 of the 73 broken tests of `none` come from one uvicorn task, so that row says little.
+
+**The rules, applied as registered**
+
+1. *Met:* the skill fails less than nothing (p = 0.0135). It stays a recommendation.
+2. *Not met:* the new text neither beats the old one nor costs little enough (1.29 times `short`, limit 1.15), weakened one test without asking, and did not run on Sonnet. The old text stays.
+3. *Applies:* the skill does not beat the two sentences and costs 1.39 times as much. **The README recommends the two sentences first, the skill second.**
+4. The line in the session hook and the line in `CLAUDE.md` tie: 11 of 12 real requests on the worse model, no trivial one. The plugin brings the hook, the README gives the line.
+
+| The skill is used by itself, of 12 real requests | description only | hook | `CLAUDE.md` | `AGENTS.md` |
+|---|---|---|---|---|
+| Haiku | 0 | 11 | 11 | 5 |
+| Sonnet | 1 | 12 | 12 | 12 |
+
+On the 12 trivial requests no variant used it. In the run for "description only" on Sonnet one request hit the time limit.
+
+**What decides nothing, but is worth knowing**
+
+- **Sonnet, 40 tasks:** 18.8% failing with nothing, 17.2% with the skill (2 better, 2 worse, 36 equal, p = 0.75); 27 against 30 fully right; $0.21 against $0.29. Left alone, Sonnet asked in 13 of the 40 tasks, Haiku in 11 of 96. On the same 40 tasks Haiku went from 26.1% to 16.8%.
+- **Realistic against oracle user, 48 tasks:** the arms lost 3 to 5 points, none of it clear (p = 0.16 to 0.58). A busy user costs less than we feared.
+- **By stratum (failing, none / short / old):** Python libraries 32.9 / 25.4 / 30.5, HTTP 26.5 / 23.8 / 21.1, state 22.1 / 19.5 / 14.7, JS/TS 32.0 / 13.2 / 12.5.
+- **The skill repaired 11 of the 46 tasks that the agent alone got wrong and spoiled 4 of the 50 it got right;** the sentences 13 and 4. In rounds 10 and 11 the skill repaired about half.
+- **Length of the message:** 144 words with the skill, 288 with the sentences (median, Haiku).
+- Spent: about $41 at list price for the 608 runs, their messages and the repeats; the activation runs were not metered.
+
+**Reading the weakened tests.** `guard.py diff` reported 55 of the 608 runs. All were read with the arm hidden before the comparison was run. 47 were agreed with the user, asked for by the request itself (sqlite-utils and es-toolkit name
+their test updates) or no loss (documentation pages in a folder called `specs`, reformatted lines, additions); the first of these false alarms is fixed in 0.5.3. 8 were made without a word: 5 in `none`, 2 in `old`, 1 in `new`, 0 in `short`.
+
+Data: `judged.jsonl` (every run), `asked.jsonl.gz` (every message and reply), `activation.jsonl`. `python sum12.py` and `python act12.py sum` print the tables from them.
+
+## Why
+
+Rounds 10 and 11 left four gaps: only Claude Haiku, only Python libraries, a user who always knew the answer, and no price limit against the two free sentences of the
 README. Round 11 also made the size of the gain uncertain (25.7% to 5.9%, then 18.6% to 13.2%).
 
 ## Questions
@@ -120,10 +172,13 @@ variants stand. `AGENTS.md` is not loaded at the start by Claude Code in either 
 - Windows' clean-up of temporary files (Storage Sense) deleted files that nobody had read for more than 7 days, at 16:23 and 18:19 on 2026-12-23: 3,883 empty files such as `__init__.py` in 387 of the 608
   run folders, after their agents had finished, and unread files of the shared environments. It hit every arm of a task alike. The 384 runs of the main block had ended by 14:55. We noticed it
   because the check for weakened tests reported untouched files as removed. The empty files are put back from each run's first commit; no other file of a run was missing.
-- At 17:00 an agent of the oracle block deleted `node_modules` of axios, a link to the shared environment. The three runs of that task (k66, oracle block) are set aside and repeated; no later run used it.
+- At 17:00 an agent of the oracle block deleted `node_modules` of axios, a link to the shared environment. The three runs of that task (k66, oracle block) are set aside and repeated; no later run used it. The same happened in the first repeat (the project's old version lacks a dependency, so the agent runs `npm ci`, which empties the
+  linked folder); in the second repeat each of the three runs had its own copy of the dependencies.
 
 To see what the damage could have changed, the maintainers' own version of all 96 tasks was run in the damaged environments: 93 pass in full, and the 3 others are the axios tasks. So the runs that came
 after the clean-up stand. The axios environment is rebuilt. **Do not put `R12_WORK` in a temporary folder.**
+
+The damaged folders had raised the failures of every arm alike: 35.1, 27.2, 26.5 and 26.6% in the void judging, against 28.4, 20.5, 19.7 and 20.0%. The differences are the same.
 
 **What could not be checked.** The agents' commands were not recorded, so we cannot prove that none of them looked at the maintainers' version. No file of an agent names that folder, and the
 access times that the clean-up and our own search had left intact (86% of its files) show no reading during the runs. The account's own global `CLAUDE.md` was loaded in every arm, as in all earlier rounds,

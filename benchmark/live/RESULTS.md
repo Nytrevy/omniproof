@@ -7,7 +7,7 @@ result is judged by **hidden checks** the agents never see.
 Version numbers 0.5 to 0.10 in this file are development builds that were never published; release 0.5.0 contains all of them
 (see [the development log](../../docs/DEVELOPMENT_LOG.md)). In round 11, "0.6.0" is the working name of release 0.5.2.
 
-Round 12 is [planned and registered](r12/README.md), with its tasks and scripts, and has not been run.
+The latest is [round 12](#round-12-a-less-helpful-user-more-kinds-of-projects-a-second-model-december-2026).
 
 ## Protocol
 
@@ -432,7 +432,27 @@ one that confirms unclear replies. Plan, decision rule, messages and runs: [ask2
   untouched project either. No other number and no decision changes; for both rounds together the count is 3 against 3.
 - **In both rounds the skill repaired about half of what the agent alone got wrong** (13 of 21, 11 of 23). It spoiled 1 and 4 tasks that were right without it.
 
+## Round 12: a less helpful user, more kinds of projects, a second model (December 2026)
+
+**The gain held on Haiku. The two free sentences reach it too, for less money; on Sonnet no difference was measurable.** 96 tasks of 35 projects (Python libraries, HTTP services, stateful code, JS/TS), all from after the
+training data of both models. The simulated user corrects most of what is wrong, passes over some of it and answers "your call" to the rest. Plan, rules, messages and runs: [r12/](r12/README.md).
+
+| Haiku, 96 tasks | Alone | **Two sentences** | **Skill** | Longer text |
+|---|---|---|---|---|
+| Hidden tests failing, mean share per task | 28.4% | **20.5%** | **19.7%** | 20.0% |
+| Tasks fully right | 50 | **59** | **57** | 57 |
+| Median cost | $0.0179 | **$0.0194** | **$0.0269** | $0.0249 |
+| Median time | 119 s | **126 s** | **171 s** | 161 s |
+
+- **Skill against alone:** better in 18 tasks, worse in 8, equal in 70 (p = 0.0135). Two sentences against alone: 18, 7 and 71 (p = 0.0073).
+- **Skill against the two sentences:** 10, 11 and 75 (p = 0.77), at 1.39 times the cost. By the registered rule the README now recommends the sentences first.
+- **Sonnet, 40 tasks:** 18.8% alone, 17.2% with the skill (p = 0.75). It gets more right alone and asks by itself in a third of the tasks.
+- **Reminder:** without one the skill is used in 0 (Haiku) and 1 (Sonnet) of 12 real requests; with one line at session start or in `CLAUDE.md` in 11 and 12, and in no trivial one.
+- The longer text was no better and stays out. Windows deleted files of the work folder before the first judging; everything was judged again before any result was read.
+
 ## What this shows, honestly
+
+- **Round 12: asking first is what helps, not the skill around it.** Three rounds agree on the direction for Haiku. The skill adds a shorter message, silence on trivial edits, installation as a plugin and proof mode, not more correct work than two sentences.
 
 - **Round 11: the gain is real in the sum of both rounds, and its size is uncertain.** It lies between "large" (round 10) and "too small to prove with 60 tasks" (round 11).
 

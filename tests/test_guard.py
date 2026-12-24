@@ -124,7 +124,9 @@ def test_other_languages_line_by_line():
 @pytest.mark.parametrize("rel,yes", [
     ("tests/test_a.py", True), ("a_test.go", True), ("src/x.spec.ts", True), ("tests/data/x.json", True), ("conftest.py", True),
     ("src/FooTest.java", True), ("src/__tests__/x.js", True), ("src/contest.py", False), ("src/latest.js", False),
-    ("docs/testing.md", False), ("src/test_utils/x.py", False)])
+    ("docs/testing.md", False), ("src/test_utils/x.py", False),
+    ("docs/oauth2/specs/rfc8628.rst", False), ("doc/spec/index.md", False), ("tests/docs/page.md", True), ("spec/docs/a.txt", True),
+    ("docs/specs/conf_test.py", True), ("docs/tests/run.py", True), ("specs/api.md", True)])
 def test_what_counts_as_a_test_file(rel, yes):
     assert guard.is_test_file(rel) is yes
 

@@ -54,7 +54,7 @@ if __name__=="__main__":
         if "claudemd" in only and not os.environ.get("R12_DRY") and not arrives(): sys.exit(f"Claude Code does not load CLAUDE.md in {D}: set R12_ACT to a folder inside one that you have trusted.")
         J=[(m,v,c) for m in(sys.argv[2:] or MODELS) for v in only for c in cases()]; print(len(J),"runs"); D.mkdir(parents=True,exist_ok=True)
         with ThreadPoolExecutor(6) as ex: list(ex.map(one,J))
-    R=[json.loads(f.read_text(encoding="utf-8")) for f in D.glob("*/end.json")]
+    R=[json.loads(f.read_text(encoding="utf-8")) for f in D.glob("*/end.json")] or [json.loads(l) for l in (G/"activation.jsonl").read_text(encoding="utf-8").splitlines()]   # without runs of your own: the published ones
     for m in MODELS:
         for v in VARIANTS:
             x=[r for r in R if r["model"]==m and r["variant"]==v]

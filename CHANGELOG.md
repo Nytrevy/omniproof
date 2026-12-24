@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.3
+**We ran the third live round. Asking first helps Claude Haiku again, and two free sentences do it as well as the skill, so the README now recommends the sentences first.** `SKILL.md` did not change.
+
+### Measured
+- **96 new tasks of 35 projects** (Python libraries, HTTP services, stateful code, JS/TS), with a user who answers only part of the questions. Hidden tests failing on Haiku: 28.4% with nothing, 20.5% with the two
+  sentences, 19.7% with the skill. Both beat nothing (p = 0.007 and 0.01); they do not differ from each other (p = 0.77), and the skill costs 1.39 times as much as the sentences.
+- **Claude Sonnet, 40 tasks: no measurable gain** (18.8% against 17.2%, p = 0.75).
+- **The reminder line works on both models:** 11 of 12 real requests on Haiku and 12 of 12 on Sonnet, no trivial one; without it 0 and 1. The line in `CLAUDE.md` does as well as the plugin's hook.
+- The longer `SKILL.md` was tried once more and was no better. Rules, limits, what went wrong on the way and every run: [benchmark/live/r12/README.md](benchmark/live/r12/README.md).
+
+### Fixed
+- **The light mode took documentation for tests:** pages such as `docs/oauth2/specs/rfc8628.rst` counted as expected data because of the folder's name. Expected output inside a test folder still counts.
+- The scripts of round 12 install everything that the axios and ws tests need, and check that a project's `CLAUDE.md` really reaches Claude before they measure it.
+
 ## 0.5.2
 **The skill installs without Python and for other agents too. Its text did not change: we wrote a new one, measured it, and it did not pass.**
 

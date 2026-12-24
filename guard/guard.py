@@ -34,6 +34,7 @@ from pathlib import Path
 SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "venv", ".venv", "env", "__pycache__", ".tox", ".nox", "dist", "build",
              "target", "vendor", "site-packages", ".omniproof", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".next", ".gradle", ".hypothesis", "htmlcov"}
 TEST_DIRS = {"test", "tests", "spec", "specs", "__tests__", "__snapshots__", "testdata"}
+DOC_DIRS, PROSE = {"doc", "docs", "documentation"}, {".md", ".mdx", ".rst", ".adoc", ".txt"}
 TEST_NAME = re.compile(r"(^(test_.*|.*_test|tests|conftest)\.py$)|(\.(test|spec)\.[cm]?[jt]sx?$)|(_test\.(go|rb|exs?|dart)$)"
                        r"|(_spec\.rb$)|((Test|Tests|TestCase|IT|Spec)\.(java|kt|cs|php|scala|swift)$)|(\.snap$)")
 CODE = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts", ".go", ".rs", ".rb", ".java", ".kt", ".cs", ".php",
@@ -45,7 +46,12 @@ MAX_FILE, MAX_TOTAL, WALK_SECONDS, KEEP_DAYS = 2_000_000, 60_000_000, 10, 14
 
 def is_test_file(rel: str) -> bool:
     parts = rel.replace("\\", "/").split("/")
-    return bool(TEST_NAME.search(parts[-1])) or any(p in TEST_DIRS for p in parts[:-1])
+    if TEST_NAME.search(parts[-1]):
+        return True
+    known = [p for p in parts[:-1] if p in TEST_DIRS or p in DOC_DIRS]
+    if known and known[0] in DOC_DIRS and os.path.splitext(parts[-1])[1].lower() in PROSE:
+        return False  # docs/oauth2/specs/rfc8628.rst explains a specification; tests/docs/page.md is expected output
+    return any(p in TEST_DIRS for p in known)
 
 
 def read(p: Path) -> str | None:
