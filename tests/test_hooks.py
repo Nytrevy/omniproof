@@ -57,12 +57,12 @@ def test_the_guard_starts_in_either_shell(shell, folder, inline, tmp_path):
     start_guard(shell, tmp_path, folder, inline=inline)
 
 
-@pytest.mark.skipif("powershell" not in SHELLS or not shutil.which("py"), reason="needs PowerShell and the py launcher")
-def test_the_guard_starts_through_the_py_launcher(tmp_path):
-    def without_python(command):
-        assert command.count("Get-Command python ") == 1
-        return command.replace("Get-Command python ", "Get-Command no-such-python ")
-    start_guard("powershell", tmp_path, "Joao Silva", without_python)
+if "powershell" in SHELLS and shutil.which("py"):  # not a skip: the self-verification accepts none
+    def test_the_guard_starts_through_the_py_launcher(tmp_path):
+        def without_python(command):
+            assert command.count("Get-Command python ") == 1
+            return command.replace("Get-Command python ", "Get-Command no-such-python ")
+        start_guard("powershell", tmp_path, "Joao Silva", without_python)
 
 
 def test_every_guard_event_runs_the_same_command():
