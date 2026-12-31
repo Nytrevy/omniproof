@@ -12,4 +12,4 @@ Once, by the owner of the project, signed in to PyPI: under **Your account > Pub
 | Workflow name | `publish.yml` |
 | Environment name | `pypi` |
 
-Then, for each release: **Actions > publish to PyPI > Run workflow**, with the release tag. A version on PyPI can never be replaced, only followed by a new one.
+Then, for each version: **Actions > publish to PyPI > Run workflow**, with the version in `pyproject.toml`. A GitHub release is not needed. A version on PyPI can never be replaced, only followed by a new one.
