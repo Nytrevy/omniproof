@@ -1,12 +1,12 @@
 # Publishing to PyPI
 
-The package is the proof-mode engine: the `omniproof` command. The skill itself is installed as a plugin or from a clone, see the [README](../README.md).
+The package is the proof-mode engine: the `omniproof` command. It is called `omniproof-skill` there, because `omni-proof` is an unrelated project. The skill itself is installed as a plugin or from a clone, see the [README](../README.md).
 
 Once, by the owner of the project, signed in to PyPI: under **Your account > Publishing**, add a pending publisher for GitHub.
 
 | Field | Value |
 |---|---|
-| PyPI project name | `omniproof` |
+| PyPI project name | `omniproof-skill` |
 | Owner | `Nytrevy` |
 | Repository name | `omniproof` |
 | Workflow name | `publish.yml` |

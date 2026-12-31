@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5
+### Added
+- **The engine can be published to PyPI as `omniproof-skill`;** the command stays `omniproof`. The similarly named `omni-proof` on PyPI is not ours. How: [docs/PUBLISHING.md](docs/PUBLISHING.md).
+
 ## 0.5.4
 ### Fixed
 - **The light mode's PowerShell hook no longer depends on how the plugin's folder is quoted.** With Claude Code 2.1.353 it did start from a folder with a space (`C:\Users\Joao Silva\...`), because Claude Code hands the
