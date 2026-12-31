@@ -7,6 +7,7 @@ BASE = "https://github.com/Nytrevy/omniproof/blob/"
 
 
 def absolute(text: str, ref: str) -> str:
+    text = re.sub(r"(!\[[^\]]*\])\((?!https?://)([^)\s]+)\)", lambda m: f"{m[1]}({BASE.replace('/blob/', '/raw/')}{ref}/{m[2]})", text)
     return re.sub(r"\]\((?!https?://|#|mailto:)([^)\s]+)\)", lambda m: f"]({BASE}{ref}/{m[1]})", text)
 
 

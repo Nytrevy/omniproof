@@ -7,6 +7,8 @@
 Most agent work that comes back wrong was built well from a wrong guess. The remedy is to make the agent show you its guesses in one short message, while
 they still cost one reply to fix. Two sentences are enough for that; the skill packages them.
 
+![The agent lists four guesses, the user corrects two of them, and all 27 hidden tests pass; without the skill 21 of 27 did](demo/omniproof.gif)
+
 | 96 real changes to 35 open source projects, Claude Haiku | Nothing | **Two sentences** | **The skill** |
 |---|---|---|---|
 | Hidden tests failing (mean per task) | 28.4% | **20.5%** | **19.7%** |
