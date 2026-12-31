@@ -1,0 +1,51 @@
+name: publish to PyPI
+# Started by hand: Actions > publish to PyPI > Run workflow, with a release tag.
+# No token: PyPI trusts this workflow once the project owner registers it (docs/PUBLISHING.md).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v0.5.4"
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v5     # the tools of main ...
+        with:
+          path: main
+      - uses: actions/checkout@v5     # ... build the code of the tag
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: src
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: |
+          mkdir -p src/tools && cp main/tools/pypi_readme.py src/tools/
+          cd src
+          grep -qx "version = \"${TAG#v}\"" pyproject.toml
+          python tools/pypi_readme.py "$TAG"
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dist
+          path: src/dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
